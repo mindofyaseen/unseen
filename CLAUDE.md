@@ -1,0 +1,48 @@
+# Unseen: guide for coding agents
+
+Unseen turns any browser into a hardware-free spatial audio, haptic, Braille and 3D relief STEM lab for blind and low-vision students, where blind students and sighted teachers work together. Built for the AWS "Amplify Your Ideas" hackathon (#social-good, due 2027-01-15) and designed to grow into a full product.
+
+## Read first
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design and AWS architecture
+- [docs/TACTILE_SCHEMA.md](docs/TACTILE_SCHEMA.md): the data contract everything speaks
+- [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
+- [docs/FEATURES.md](docs/FEATURES.md): feature list, tiers and status
+- [docs/API_HANDOFF.md](docs/API_HANDOFF.md): frontend ownership, imports and accessibility contract
+
+## Planned repo layout
+
+```
+apps/web/            Next.js app, the Amplify Gen 3 app root (amplify.jsonc, migrations/)
+  app/(site)/        UI pages (frontend team)
+  app/api/           route handlers (core team)
+  server/            server-only logic: ai, verify, realtime, media, guard, db (core team)
+packages/
+  tactile-schema/    Zod schema + JSON Schema for Tactile JSON
+  engine/            headless sonification, haptics, navigation, speech
+  braille/           Nemeth and UEB via liblouis (WASM)
+  relief/            STL relief export
+  sdk/               typed client for API and realtime
+infra/               CloudFormation for S3, AppSync Events, IAM, Scheduler, Budgets
+tools/
+  persona-sim/       Blind Persona Simulator
+  eval/              golden diagram set and scoring
+docs/
+```
+
+## Stack
+
+TypeScript monorepo (npm workspaces). Next.js on AWS Amplify Gen 3 (`aws amplifygen3`), Postgres with RLS, Better Auth, Data API. Amazon Bedrock, AWS AppSync Events, Amazon Polly, Amazon S3, EventBridge Scheduler. Frontend: Three.js, WebGL, GLSL.
+
+## Rules
+
+- Load the matching Agent Toolkit skill before AWS work (`aws-amplify`, `amazon-bedrock`, `aws-serverless` and others). Never guess AWS commands or limits.
+- Never mix Amplify Gen 2 (`npx ampx`) and Gen 3 (`aws amplifygen3`) commands.
+- Every table: grants, RLS and policies in its migration. Never edit an applied migration.
+- Secrets only through `aws amplifygen3 var set --secret`. Never in code, `NEXT_PUBLIC_*` or committed files.
+- Always set `maxTokens` on Bedrock calls. Validate all model output with the Tactile schema.
+- Server routes must finish well under 60 seconds.
+- Ask a human before: production deploys, `git push`, deleting data or AWS resources, `local reset`.
+- Audio must carry every feature alone. Never make a task depend on vision or vibration.
+- Docs and code comments in clear English. No em dashes, no en dashes and no Oxford commas.
+- When the API or packages change, update `docs/API_HANDOFF.md` in the same change.

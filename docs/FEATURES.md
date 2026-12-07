@@ -1,0 +1,55 @@
+# Features, Backlog and Status
+
+The single list of every feature and idea. New ideas go to "Inbox" first, then get a tier.
+
+**Tiers:** `T0` hackathon must-have, `T1` hackathon stretch, `T2` Phase 2 (Feb to Q2 2027), `T3` 2028 vision.
+**Status columns:** Backend (core logic and API), Tests, UI. The backend is "done" for a feature when Backend and Tests are both checked and it works in the headless reference client. Legend: `-` not started, `wip`, `done`.
+
+## Core features
+
+| ID | Feature | Tier | Backend | Tests | UI |
+|---|---|---|---|---|---|
+| F01 | Blindfold Challenge (3 static diagrams, headphone check, scoring) | T0 | - | - | - |
+| F02 | Engine: cursor, landmarks, stereo pan + pitch sonification | T0 | - | - | - |
+| F03 | Engine: haptics (vibration, gamepad rumble, audio pulse fallback) | T0 | - | - | - |
+| F04 | Engine: speech via ARIA live and Web Speech | T0 | - | - | - |
+| F05 | Photo to Tactile: upload, extract, verify, confidence | T0 | - | - | - |
+| F06 | Equation to Tactile (type an equation, exact result, no AI) | T0 | - | - | - |
+| F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | - | - | - |
+| F08 | Voice commands (Web Speech recognition) | T1 | - | - | - |
+| F09 | Solve and Draw Back homework with auto-grading and replay | T0 | - | - | - |
+| F10 | Live Classroom (AppSync Events, 6 digit code, fallback polling) | T0 | - | - | - |
+| F11 | Braille export (Nemeth and UEB via liblouis) SVG and PDF | T0 | - | - | - |
+| F12 | STL relief export with calibrated heights | T0 | - | - | - |
+| F13 | Open Tactile Library with search and teacher verification | T0 | - | - | - |
+| F14 | Auth: teacher accounts, student guest mode | T0 | - | - | - |
+| F15 | AI Audio Tutor (Socratic, grounded on the document, Guardrails) | T1 | - | - | - |
+| F16 | Polly narrated audio tours with speech marks | T1 | - | - | - |
+| F17 | Impact dashboard (diagrams converted, challenges, library size) | T1 | - | - | - |
+| F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | - | - | - |
+| F19 | Subjects: CS trees, graphs, flowcharts | T1 | - | - | - |
+| F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
+| F21 | Golden diagram evaluation set | T0 | - | - | - |
+| F22 | Headless reference client | T0 | - | - | - |
+| F23 | Daily keep-warm ping + uptime alarm | T0 | - | - | - |
+| F24 | Budget circuit breaker + rate limits | T0 | - | - | - |
+| F25 | Public Tactile JSON standard + read API | T1 | - | - | - |
+| F26 | Offline PWA (cache chapters and audio) | T2 | - | - | - |
+| F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
+| F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
+| F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
+| F30 | Batch textbook PDF converter (Step Functions) | T2 | - | - | - |
+| F31 | Chemistry 3D molecules, biology layers, topography | T3 | - | - | - |
+| F32 | Embosser and swell-form presets, 3D printer slicer presets | T2 | - | - | - |
+
+## Inbox (unsorted ideas)
+
+- Shareable Blindfold score card for social sharing.
+- Gamepad as a $20 haptic device (any game controller with rumble).
+- Real user testing sessions with a blind school in Pakistan, with quotes for the article.
+
+## Open questions
+
+- Urdu speech: Polly has no Urdu voice. Options: OS Web Speech voices, Hindi neural voice for spoken Hindustani, or a third-party TTS. Needs a test with real users.
+- Free plan monthly BCU-hour limit: read it from `aws amplifygen3 app get` after the app exists.
+- Nova 2 Lite image input support for the render-back verifier: confirm with a test call.

@@ -1,0 +1,48 @@
+# Architecture Decision Log
+
+Short records of decisions and why. Newest last. Change a decision by adding a new entry that supersedes the old one.
+
+## ADR-001 Amplify Gen 3 as the core platform
+**Decision:** Next.js app on AWS Amplify Gen 3 Basic plan with its Postgres, Better Auth and Data API.
+**Why:** Hackathon requirement, $0 per month, preview and production separation built in.
+
+## ADR-002 AppSync Events for live classroom realtime
+**Decision:** AWS AppSync Events (managed WebSocket pub/sub). Students subscribe with a read-only API key on an unguessable channel. Only our server publishes, signed with IAM. Postgres snapshot polling is the fallback.
+**Why:** Amplify Gen 3 has no WebSockets or realtime. AppSync Events is serverless, costs about $1 per million operations and makes Unseen a clear AWS showcase.
+**Alternatives rejected:** Data API polling only (slow, wakes database constantly), API Gateway WebSocket + Lambda (more parts to run).
+**Revisit:** Let the teacher's browser publish directly with OIDC tokens to remove one hop.
+
+## ADR-003 Least-privilege role first, then `full` mode
+**Decision:** Create our own IAM role for each Amplify environment before creating the app, then use `full` role-permissions mode on that role.
+**Why:** AppSync Events and Polly need a `custom` integration, which requires `full` mode. On a CLI-created role that would expose `PowerUserAccess`.
+
+## ADR-004 AI pipeline as short client-driven steps
+**Decision:** Extract and verify run as separate idempotent route calls, each under 45 seconds, with state in `ai_jobs`.
+**Why:** Server functions stop at 60 seconds and there are no background workers.
+**Revisit:** Batch textbook conversion (Phase 2) moves to Step Functions or Lambda Durable Functions.
+
+## ADR-005 Model routing
+**Decision:** Claude Sonnet 4.6 (`us.anthropic.claude-sonnet-4-6`) extracts. Amazon Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) verifies and tutors. Qwen3-VL is the backup verifier.
+**Why:** These are the vision-capable models this account can call today (tested 2026-12-07). A different model family as verifier reduces correlated mistakes. Nova keeps tutor cost low.
+**Revisit:** Claude 5.x models return AccessDenied on this account; request access and re-evaluate with the golden set.
+
+## ADR-006 Audio first, haptics optional
+**Decision:** Every interaction is fully usable with audio alone. Haptics use the Vibration API where present, Gamepad rumble when a controller is connected, and a low-frequency audio pulse otherwise.
+**Why:** Laptops and iOS Safari have no Vibration API, and most judges use laptops.
+
+## ADR-007 Static Blindfold Challenge
+**Decision:** The challenge ships as static assets with all logic in the browser.
+**Why:** The backend can be paused or cold. The first impression must never wait for it.
+
+## ADR-008 Exports generated in the browser
+**Decision:** Braille SVG and PDF and STL meshes are built client-side.
+**Why:** Zero server cost, works offline, no 60 second limit.
+
+## ADR-009 Speech: screen reader first, Polly for narration
+**Decision:** Live readouts go through ARIA live (user's own screen reader) or Web Speech. Polly neural voices narrate tours, cached in S3.
+**Why:** Blind users rely on their own screen reader settings. Polly gives consistent narration at near zero cost when cached.
+**Known gap:** Polly has no Urdu voice (checked 2026-12-07).
+
+## ADR-010 Non-Amplify resources in CloudFormation
+**Decision:** S3 bucket, AppSync Events API, IAM role, Scheduler, Lambda pinger, Guardrail and Budgets live in one CloudFormation stack per environment under `infra/`.
+**Why:** Reproducible, reviewable and needs no extra tooling or bootstrap.
