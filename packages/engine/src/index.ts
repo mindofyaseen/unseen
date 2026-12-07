@@ -64,3 +64,6 @@ export {
   type ReviewQuestion,
 } from "./questions";
 export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, type Layer, type SoundId, type SoundSpec } from "./sounds";
+export { circuitLandmarks, parseValue, solveCircuit, speakQuantity, type CircuitSolution, type ComponentResult } from "./circuit";
+export { docFromBarChart, docFromTree, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
+export { PRESET_CATEGORIES, presetById, presets, type Preset, type PresetCategory } from "./presets";

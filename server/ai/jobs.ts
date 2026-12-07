@@ -1,5 +1,5 @@
 import "server-only";
-import { verifyTactileDoc, type VerificationReport } from "@unseen/engine";
+import { circuitLandmarks, solveCircuit, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import { query } from "../db";
 import { readImage } from "../media";
@@ -211,6 +211,20 @@ export async function runCheck(id: string): Promise<StepResult> {
       const fnIds = new Set(doc.elements.filter((e) => e.type === "function").map((e) => e.id));
       const keep = doc.landmarks.filter((lm) => !lm.on?.some((ref) => fnIds.has(ref)));
       doc = { ...doc, landmarks: [...keep, ...report.correctedLandmarks] };
+    }
+
+    // Circuits: replace guessed node labels with exact voltages and currents from the solver.
+    if (doc.elements.some((e) => e.type === "edge" && e.component && e.component !== "wire")) {
+      const solution = solveCircuit(doc);
+      if (solution.ok) {
+        const ids = new Set(doc.elements.filter((e) => e.type === "node" || e.type === "edge").map((e) => e.id));
+        const keep = doc.landmarks.filter((lm) => !lm.on?.some((ref) => ids.has(ref)) && lm.kind !== "node");
+        doc = { ...doc, landmarks: [...keep, ...circuitLandmarks(doc, solution)] };
+        report.checks.push({ id: "circuit.solved", status: "pass", message: "Voltages and currents were computed exactly from the circuit" });
+      } else {
+        report.checks.push({ id: "circuit.solved", status: "warn", message: `Voltages could not be computed: ${solution.reason}` });
+        report.summary.warn++;
+      }
     }
 
     let review: CrosscheckResult | null = null;

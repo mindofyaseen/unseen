@@ -1,0 +1,193 @@
+import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type TactileDocInput } from "@unseen/tactile-schema";
+import { fixtures } from "@unseen/tactile-schema/fixtures";
+import { deriveFunctionLandmarks } from "./analysis";
+import { circuitLandmarks, solveCircuit } from "./circuit";
+import { docFromEquations } from "./equation";
+import { docFromBarChart, docFromTree, polygonLandmarks } from "./shapes";
+
+/**
+ * Verified example library: real diagrams for seven STEM categories (F18, F19).
+ * Every landmark is computed by the engine (math, circuit solver, geometry), so the presets are
+ * exactly right and double as regression tests.
+ */
+
+export type PresetCategory = "functions" | "circuits" | "geometry" | "statistics" | "motion" | "cs" | "calculus";
+
+export const PRESET_CATEGORIES: { id: PresetCategory; title: string }[] = [
+  { id: "functions", title: "Math functions" },
+  { id: "circuits", title: "Physics circuits" },
+  { id: "geometry", title: "Geometry" },
+  { id: "statistics", title: "Statistics and charts" },
+  { id: "motion", title: "Physics motion and waves" },
+  { id: "cs", title: "Computer science trees and graphs" },
+  { id: "calculus", title: "Calculus and tangents" },
+];
+
+export interface Preset {
+  category: PresetCategory;
+  doc: TactileDoc;
+}
+
+const verified = { source: { kind: "template" as const }, confidence: "high" as const, verification: { status: "teacher_verified" as const } };
+
+/** Add computed function landmarks to a document whose curves are functions. */
+function withFunctionLandmarks(input: TactileDocInput): TactileDoc {
+  const doc = assertTactileDoc(input);
+  return assertTactileDoc({ ...input, landmarks: [...doc.landmarks, ...deriveFunctionLandmarks(doc)] });
+}
+
+function withCircuitLandmarks(input: TactileDocInput): TactileDoc {
+  const doc = assertTactileDoc(input);
+  const solution = solveCircuit(doc);
+  if (!solution.ok) throw new Error(`preset ${doc.id}: ${solution.reason}`);
+  return assertTactileDoc({ ...input, landmarks: circuitLandmarks(doc, solution) });
+}
+
+function cubic(): TactileDoc {
+  const r = docFromEquations({ equations: ["x^3 - 3x"], xRange: [-3, 3], yRange: [-5, 5], id: "preset-cubic", title: "Cubic y = x^3 - 3x" });
+  if (!r.ok) throw new Error(r.error);
+  return assertTactileDoc({ ...r.doc, meta: { ...r.doc.meta, ...verified } });
+}
+
+const seriesCircuit: TactileDocInput = {
+  schema: TACTILE_SCHEMA_ID,
+  id: "preset-series-circuit",
+  meta: { title: "Two resistors in series (a voltage divider)", subject: "physics.circuits", locale: "en", ...verified },
+  space: { dimensions: 2, x: { min: -1, max: 9, label: "x" }, y: { min: -1, max: 5, label: "y" } },
+  elements: [
+    { id: "nA", type: "node", at: [0, 0], label: "bottom left" },
+    { id: "nB", type: "node", at: [0, 4], label: "top left" },
+    { id: "nC", type: "node", at: [8, 4], label: "top right" },
+    { id: "nD", type: "node", at: [8, 0], label: "bottom right" },
+    { id: "bat", type: "edge", from: "nA", to: "nB", component: "battery", value: "12 V", label: "12 volt battery" },
+    { id: "r1", type: "edge", from: "nB", to: "nC", component: "resistor", value: "200 ohm", label: "R1" },
+    { id: "r2", type: "edge", from: "nC", to: "nD", component: "resistor", value: "100 ohm", label: "R2" },
+    { id: "w1", type: "edge", from: "nD", to: "nA", component: "wire" },
+  ],
+  narration: { summary: "A 12 volt battery drives R1, 200 ohms, then R2, 100 ohms, one after the other. The same current flows through both.", tour: [] },
+};
+
+const rightTriangle = (): TactileDoc => {
+  const points: [number, number][] = [
+    [0, 0],
+    [4, 0],
+    [0, 3],
+  ];
+  const { landmarks, measures } = polygonLandmarks("tri", points);
+  return assertTactileDoc({
+    schema: TACTILE_SCHEMA_ID,
+    id: "preset-right-triangle",
+    meta: { title: "Right triangle with sides 3, 4 and 5", subject: "math.geometry", locale: "en", ...verified },
+    space: { dimensions: 2, x: { min: -1, max: 5, label: "x" }, y: { min: -1, max: 4, label: "y" }, grid: { major: 1 } },
+    elements: [{ id: "tri", type: "polygon", points, label: "triangle ABC" }],
+    landmarks,
+    narration: { summary: `A ${measures.kind}. Its sides are 4, 5 and 3, its area is ${measures.area} and its perimeter is ${measures.perimeter}. The right angle is at corner A.`, tour: [] },
+  });
+};
+
+const rhombus = (): TactileDoc => {
+  const points: [number, number][] = [
+    [0, 0],
+    [3, 0],
+    [4.8, 2.4],
+    [1.8, 2.4],
+  ];
+  const { landmarks, measures } = polygonLandmarks("quad", points);
+  return assertTactileDoc({
+    schema: TACTILE_SCHEMA_ID,
+    id: "preset-rhombus",
+    meta: { title: "Rhombus with all sides 3", subject: "math.geometry", locale: "en", ...verified },
+    space: { dimensions: 2, x: { min: -1, max: 6, label: "x" }, y: { min: -1, max: 3.5, label: "y" }, grid: { major: 1 } },
+    elements: [{ id: "quad", type: "polygon", points, label: "rhombus ABCD" }],
+    landmarks,
+    narration: { summary: `A ${measures.kind}. All four sides are 3. Opposite angles are equal. Its area is ${measures.area}.`, tour: [] },
+  });
+};
+
+const projectile: TactileDocInput = {
+  schema: TACTILE_SCHEMA_ID,
+  id: "preset-projectile",
+  meta: { title: "Projectile motion: a ball thrown at an angle", subject: "physics.motion", locale: "en", ...verified },
+  space: { dimensions: 2, x: { min: 0, max: 25, label: "distance", unit: "m" }, y: { min: -1, max: 12, label: "height", unit: "m" }, grid: { major: 5 } },
+  params: [
+    { id: "v", label: "launch speed in metres per second", value: 15, min: 5, max: 15, step: 1 },
+    { id: "t", label: "launch angle in degrees", value: 45, min: 15, max: 75, step: 5 },
+  ],
+  elements: [{ id: "path", type: "function", expr: "x*tan(t*pi/180) - 9.8*x^2/(2*v^2*cos(t*pi/180)^2)", domain: [0, 25], label: "flight path", sound: "triangle" }],
+  narration: { summary: "The path of a ball thrown at 15 metres per second and 45 degrees. It rises to its highest point, then falls back to the ground. Change speed and angle to hear the path change.", tour: [] },
+};
+
+const wave: TactileDocInput = {
+  schema: TACTILE_SCHEMA_ID,
+  id: "preset-wave",
+  meta: { title: "A wave: amplitude and wavelength", subject: "physics.waves", locale: "en", ...verified },
+  space: { dimensions: 2, x: { min: 0, max: 12, label: "position", unit: "m" }, y: { min: -5, max: 5, label: "displacement", unit: "m" }, grid: { major: 1 } },
+  params: [
+    { id: "amp", label: "amplitude in metres", value: 2, min: 0.5, max: 4, step: 0.5 },
+    { id: "wl", label: "wavelength in metres", value: 4, min: 2, max: 8, step: 1 },
+  ],
+  elements: [{ id: "w", type: "function", expr: "amp*sin(2*pi*x/wl)", label: "wave", sound: "sine" }],
+  narration: { summary: "A wave with amplitude 2 metres and wavelength 4 metres. Crests are peaks, troughs are valleys. Change the sliders to stretch or squash the wave.", tour: [] },
+};
+
+const tangent: TactileDocInput = {
+  schema: TACTILE_SCHEMA_ID,
+  id: "preset-tangent",
+  meta: { title: "Tangent line to y = x^2", subject: "math.calculus", locale: "en", ...verified },
+  space: { dimensions: 2, x: { min: -3, max: 3, label: "x" }, y: { min: -3, max: 9, label: "y" }, grid: { major: 1 } },
+  params: [{ id: "a", label: "point of contact a", value: 1, min: -2, max: 2, step: 0.5 }],
+  elements: [
+    { id: "f", type: "function", expr: "x^2", label: "the curve y equals x squared", sound: "sine" },
+    { id: "tl", type: "function", expr: "2*a*x - a^2", label: "the tangent line with slope 2a", sound: "triangle" },
+  ],
+  narration: { summary: "The curve y equals x squared and its tangent line at x equals 1. The line touches the curve at one point, where both have slope 2. Move a to slide the point of contact.", tour: [] },
+};
+
+const sorting = () =>
+  docFromBarChart({
+    id: "preset-rainfall",
+    title: "Monthly rainfall in millimetres",
+    categories: ["January", "February", "March", "April", "May", "June"],
+    values: [18, 25, 41, 35, 22, 64],
+    unit: "millimetres",
+    valueLabel: "rainfall",
+  });
+
+const bst = () =>
+  docFromTree({
+    id: "preset-bst",
+    title: "Binary search tree",
+    subject: "cs.trees",
+    root: {
+      label: "8",
+      children: [
+        { label: "3", children: [{ label: "1" }, { label: "6", children: [{ label: "4" }, { label: "7" }] }] },
+        { label: "10", children: [{ label: "14", children: [{ label: "13" }] }] },
+      ],
+    },
+  });
+
+let cache: Preset[] | null = null;
+
+/** All presets, built once. */
+export function presets(): Preset[] {
+  cache ??= [
+    { category: "functions", doc: assertTactileDoc(fixtures.parabola) },
+    { category: "functions", doc: assertTactileDoc(fixtures.sineCosine) },
+    { category: "functions", doc: cubic() },
+    { category: "circuits", doc: withCircuitLandmarks(fixtures.parallelResistors) },
+    { category: "circuits", doc: withCircuitLandmarks(seriesCircuit) },
+    { category: "geometry", doc: rightTriangle() },
+    { category: "geometry", doc: rhombus() },
+    { category: "statistics", doc: sorting() },
+    { category: "motion", doc: withFunctionLandmarks(projectile) },
+    { category: "motion", doc: withFunctionLandmarks(wave) },
+    { category: "cs", doc: bst() },
+    { category: "calculus", doc: withFunctionLandmarks(tangent) },
+  ];
+  return cache;
+}
+
+export function presetById(id: string): Preset | undefined {
+  return presets().find((p) => p.doc.id === id);
+}
