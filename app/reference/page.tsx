@@ -22,6 +22,9 @@ export default function Page() {
           <Link href="/reference/explore">Explore by sound</Link>: graphs and circuits with landmarks, both navigation
           modes and live parameter sliders.
         </li>
+        <li>
+          <Link href="/reference/photo">Photo to Tactile</Link>: photograph a graph or circuit and explore it.
+        </li>
       </ul>
     </main>
   );

@@ -55,6 +55,12 @@ describe("verifyTactileDoc", () => {
     expect(ids(d)).toContain("geometry.bounds:warn"); // 1 of 10 outside
   });
 
+  it("allows labels such as titles in the margins", () => {
+    const d = structuredClone(parabola);
+    d.elements.push({ id: "title", type: "label", at: [2, 8.5], text: "y = x^2 - 4x + 3" });
+    expect(ids(d)).not.toContain("geometry.bounds:warn");
+  });
+
   it("checks circuits: split pieces, open loops, missing sources and values", () => {
     const open: TactileDocInput = structuredClone(fixtures.parallelResistors);
     open.elements = open.elements.filter((e) => !["w1", "w4", "bat"].includes(e.id));
