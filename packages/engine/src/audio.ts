@@ -1,5 +1,5 @@
 import type { CueEvent, Explorer, ToneFrame } from "./explorer";
-import type { CueKind } from "./sonify";
+import { renderSound, soundDuration, soundForCue, type SoundId } from "./sounds";
 
 /**
  * Web Audio renderer: turns explorer events into sound. Browser only.
@@ -17,31 +17,6 @@ import type { CueKind } from "./sonify";
  */
 
 export type SoundStyle = "musical" | "precise";
-
-interface CueSound {
-  freqs: number[];
-  type: OscillatorType;
-  duration: number;
-  gain: number;
-  /** Seconds between the notes of an arpeggio. */
-  stagger?: number;
-  /** Reverb send 0 to 1. */
-  wet?: number;
-}
-
-// C major pentatonic, so cues stay consonant with the musical voice.
-const CUE_SOUNDS: Record<CueKind, CueSound> = {
-  "x-axis": { freqs: [1567.98], type: "triangle", duration: 0.04, gain: 0.22, wet: 0.1 }, // wood click
-  "y-axis": { freqs: [1174.66], type: "triangle", duration: 0.04, gain: 0.22, wet: 0.1 },
-  grid: { freqs: [2637.02], type: "sine", duration: 0.02, gain: 0.06, wet: 0 }, // soft tick
-  boundary: { freqs: [110, 116.54], type: "sawtooth", duration: 0.14, gain: 0.16, wet: 0 }, // low buzz, deliberately rough
-  clipped: { freqs: [146.83], type: "triangle", duration: 0.1, gain: 0.12, wet: 0 },
-  landmark: { freqs: [1318.51, 1975.53], type: "sine", duration: 0.6, gain: 0.26, stagger: 0.05, wet: 0.45 }, // bell
-  element: { freqs: [659.25, 880], type: "triangle", duration: 0.14, gain: 0.18, stagger: 0.06, wet: 0.25 },
-  lock: { freqs: [523.25, 659.25, 783.99], type: "sine", duration: 0.3, gain: 0.22, stagger: 0.07, wet: 0.35 },
-  success: { freqs: [523.25, 659.25, 783.99, 1046.5], type: "sine", duration: 0.7, gain: 0.26, stagger: 0.09, wet: 0.5 },
-  error: { freqs: [293.66, 277.18], type: "triangle", duration: 0.22, gain: 0.18, stagger: 0.12, wet: 0.2 },
-};
 
 const PENTATONIC = new Set([0, 2, 4, 7, 9]); // C D E G A
 
@@ -214,31 +189,21 @@ export class AudioRenderer {
   }
 
   playCue(cue: CueEvent): void {
+    this.play(soundForCue(cue.kind, cue.landmark?.kind), cue.pan);
+  }
+
+  /** Play any sound from the library (see sounds.ts) at a stereo position. */
+  play(id: SoundId, pan = 0): void {
     const { ctx, master, reverbIn } = this;
     if (!ctx || !master || !reverbIn) return;
-    const sound = CUE_SOUNDS[cue.kind];
-    const start = ctx.currentTime + 0.005;
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = cue.pan;
-    pan.connect(master);
-    if (sound.wet) {
-      const send = ctx.createGain();
-      send.gain.value = sound.wet;
-      pan.connect(send).connect(reverbIn);
-    }
-    sound.freqs.forEach((freq, i) => {
-      const t0 = start + i * (sound.stagger ?? 0);
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = sound.type;
-      osc.frequency.value = freq;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(sound.gain * loudnessBalance(freq), t0 + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + sound.duration);
-      osc.connect(g).connect(pan);
-      osc.start(t0);
-      osc.stop(t0 + sound.duration + 0.02);
-    });
+    renderSound(ctx, id, { dest: master, wet: reverbIn, pan });
+  }
+
+  /** Play a sound and resolve when it has finished. */
+  async playAndWait(id: SoundId, pan = 0): Promise<void> {
+    await this.start();
+    this.play(id, pan);
+    await wait(soundDuration(id) * 1000);
   }
 
   /** Play a sweep from (lowHz, pan) to (highHz, pan) over `seconds`. Used by the legend. */
@@ -256,23 +221,23 @@ export class AudioRenderer {
   /** Play a left then right tone so the user can confirm headphones are on the right way round. */
   async headphoneCheck(): Promise<void> {
     await this.start();
-    this.playCue({ kind: "element", pan: -1 });
-    await wait(700);
-    this.playCue({ kind: "element", pan: 1 });
+    this.play("confirm", -1);
+    await wait(600);
+    this.play("confirm", 1);
   }
 
   /**
-   * The sound legend: each meaning is spoken, then played. The caller passes `speak`, which should
-   * resolve when the sentence has been spoken (or after a fixed pause for screen readers).
+   * The quick sound legend, about 5 seconds of sound: each meaning is named in two or three
+   * words, then played. `speak` should resolve when the words have been heard.
    */
   legendSteps(): LegendStep[] {
     return [
-      { say: "Higher sound means higher on the graph. Listen: low to high.", play: () => this.sweep(220, 880, 0, 0, 1.6) },
-      { say: "Left and right in your headphones mean left and right on the graph.", play: () => this.sweep(440, 440, -0.9, 0.9, 1.6) },
-      { say: "A wooden click means you crossed an axis.", play: () => this.playCue({ kind: "x-axis", pan: 0 }) },
-      { say: "A soft tick is a grid line.", play: () => this.playCue({ kind: "grid", pan: 0 }) },
-      { say: "A bell means an important point, like a vertex or a root.", play: () => this.playCue({ kind: "landmark", pan: 0 }) },
-      { say: "A low buzz means the edge of the graph.", play: () => this.playCue({ kind: "boundary", pan: 0 }) },
+      { say: "High is up.", play: () => this.sweep(220, 880, 0, 0, 1.1) },
+      { say: "Left to right.", play: () => this.sweep(440, 440, -0.9, 0.9, 1.1) },
+      { say: "Axis.", play: () => this.playAndWait("axis-x") },
+      { say: "Top of a curve.", play: () => this.playAndWait("peak") },
+      { say: "Zero point.", play: () => this.playAndWait("root") },
+      { say: "Edge.", play: () => this.playAndWait("boundary") },
     ];
   }
 
@@ -281,7 +246,7 @@ export class AudioRenderer {
     for (const step of this.legendSteps()) {
       await speak(step.say);
       await step.play();
-      await wait(500);
+      await wait(150);
     }
   }
 

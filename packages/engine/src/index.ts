@@ -63,3 +63,4 @@ export {
   type ReviewOutcome,
   type ReviewQuestion,
 } from "./questions";
+export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, type Layer, type SoundId, type SoundSpec } from "./sounds";
