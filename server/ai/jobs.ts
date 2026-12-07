@@ -113,6 +113,12 @@ async function recordUsage(id: string, model: string, inputTokens: number, outpu
 
 // ---------------------------------------------------------------- steps
 
+/** Errors worth retrying: our own deadline, throttling and temporary service faults (amazon-bedrock skill). */
+export function isTransient(error: unknown): boolean {
+  const name = (error as { name?: string } | null)?.name ?? "";
+  return ["AbortError", "TimeoutError", "ThrottlingException", "ModelTimeoutException", "ServiceUnavailableException", "InternalServerException"].includes(name);
+}
+
 export type StepResult = { ok: true; job: JobRow } | { ok: false; status: number; error: string };
 
 /** Step 1: extract with the vision model (or reuse a finished job for the same image). */
@@ -155,6 +161,10 @@ export async function runExtract(id: string): Promise<StepResult> {
 
     const result = await extractTactileDoc({ image: image.bytes, format: image.format, id, hint: job.hint ?? undefined });
     await recordUsage(id, result.usage.model, result.usage.inputTokens, result.usage.outputTokens, result.usage.costMicros);
+    if (!result.ok && result.timedOut) {
+      await query(`update public.ai_jobs set status = 'created', updated_at = now() where id = $1 and status = 'extracting'`, [id]);
+      return { ok: false, status: 503, error: "model_busy_retry" };
+    }
     if (!result.ok) {
       await fail(id, result.issues ? `${result.error}: ${result.issues.map((i) => `${i.path} ${i.message}`).join("; ")}` : result.error);
       return { ok: false, status: 422, error: "extraction_failed" };
@@ -167,6 +177,11 @@ export async function runExtract(id: string): Promise<StepResult> {
     return { ok: true, job: rows[0]! };
   } catch (error) {
     console.error(JSON.stringify({ msg: "extract step failed", id, error: String(error) }));
+    if (isTransient(error)) {
+      // Slow or throttled model: put the job back so a retry of this step starts fresh.
+      await query(`update public.ai_jobs set status = 'created', updated_at = now() where id = $1 and status = 'extracting'`, [id]);
+      return { ok: false, status: 503, error: "model_busy_retry" };
+    }
     await fail(id, "The diagram could not be read. Try a sharper, straight-on photo.");
     return { ok: false, status: 502, error: "extraction_error" };
   }

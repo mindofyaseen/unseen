@@ -85,7 +85,15 @@ export default function PhotoClient() {
       if (!created.ok) throw new Error(created.data.error ?? "could not start");
 
       setProgress("Reading the diagram. This takes about 20 seconds.");
-      let current = await step(created.data.id, "extract", ["extracted", "checking", "done"]);
+      let current: Job;
+      try {
+        current = await step(created.data.id, "extract", ["extracted", "checking", "done"]);
+      } catch (error) {
+        // model_busy_retry: the AI service was slow; one automatic retry.
+        if (!(error instanceof Error && error.message === "model_busy_retry")) throw error;
+        setProgress("The AI service is busy. Trying once more.");
+        current = await step(created.data.id, "extract", ["extracted", "checking", "done"]);
+      }
       if (current.status === "failed") throw new Error(current.error ?? "extraction failed");
 
       setProgress("Checking the result with the math and a second AI model.");
