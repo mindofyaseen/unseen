@@ -22,3 +22,16 @@ describe("guard helpers", () => {
     expect(windowStart(new Date("2026-12-07T10:42:13Z"), 3600).toISOString()).toBe("2026-12-07T10:00:00.000Z");
   });
 });
+
+describe("withEnvMax", () => {
+  it("overrides the maximum only with a positive integer", async () => {
+    const { withEnvMax, LIMITS } = await import("./guard");
+    process.env.TEST_MAX = "50";
+    expect(withEnvMax(LIMITS.aiJob, "TEST_MAX").max).toBe(50);
+    process.env.TEST_MAX = "-3";
+    expect(withEnvMax(LIMITS.aiJob, "TEST_MAX").max).toBe(LIMITS.aiJob.max);
+    process.env.TEST_MAX = "abc";
+    expect(withEnvMax(LIMITS.aiJob, "TEST_MAX").max).toBe(LIMITS.aiJob.max);
+    delete process.env.TEST_MAX;
+  });
+});

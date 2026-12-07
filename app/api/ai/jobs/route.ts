@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createJob, publicJob } from "@/server/ai/jobs";
 import { hasBackend } from "@/server/db";
-import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
+import { LIMITS, clientIp, hit, subjectFor, withEnvMax } from "@/server/guard";
 import { json } from "@/server/http";
 import { isUploadKey } from "@/server/media";
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: "invalid_body" }, 400);
   try {
     const subject = subjectFor(clientIp(request.headers));
-    const { allowed } = await hit(subject, LIMITS.aiJob);
+    const { allowed } = await hit(subject, withEnvMax(LIMITS.aiJob, "UNSEEN_AI_JOBS_PER_DAY"));
     if (!allowed) return json({ error: "rate_limited" }, 429);
     const job = await createJob(subject, parsed.data.imageKey, parsed.data.hint);
     return json(publicJob(job), 201);
