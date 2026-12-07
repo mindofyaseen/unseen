@@ -46,3 +46,15 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 ## ADR-010 Non-Amplify resources in CloudFormation
 **Decision:** S3 bucket, AppSync Events API, IAM role, Scheduler, Lambda pinger, Guardrail and Budgets live in one CloudFormation stack per environment under `infra/`.
 **Why:** Reproducible, reviewable and needs no extra tooling or bootstrap.
+
+## ADR-011 Next.js app at the repo root, packages as workspaces
+**Decision:** The Next.js app and `amplify.jsonc` live at the repository root. Shared logic lives in `packages/*` (npm workspaces) that ship TypeScript source, compiled by Next.js through `transpilePackages`.
+**Why:** Amplify Gen 3 runs `npm ci` and the Next.js adapter from the app root. A root app keeps one lock file and one install with no monorepo build tricks. Packages stay UI-agnostic and testable on their own.
+
+## ADR-012 Server data access through db-js, browser access through the Data API
+**Decision:** Server code queries Postgres with `pg` through `@aws-amplifygen3/db-js` (`server/db.ts`). Tables that only the server writes get RLS with no policies and no grants for `anon` or `authenticated`. Browser code uses the Data API, where RLS applies.
+**Why:** db-js connects as `amplify_admin`, which bypasses RLS, so every server query decides access in code. Server-only tables cannot be reached from the public Data API at all.
+
+## ADR-013 Development runs against cloud environments
+**Decision:** No local Docker backend. Iterate on the `preview` environment, release to `production` with a human yes.
+**Why:** The user wants live AWS from day one, and the cloud is where the judges will run it.

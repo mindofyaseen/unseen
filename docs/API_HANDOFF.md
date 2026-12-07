@@ -8,12 +8,12 @@ Status: v1 draft. The packages below are designed but **not implemented yet**. S
 
 | Path | Owner | Notes |
 |---|---|---|
-| `apps/web/app/(site)/**` | Frontend | pages, layouts, routes for the UI |
-| `apps/web/components/**` | Frontend | React components |
-| `apps/web/scenes/**`, `apps/web/shaders/**` | Frontend | Three.js scenes, GLSL |
-| `apps/web/styles/**`, `apps/web/public/assets/**` | Frontend | CSS, images, models |
-| `apps/web/app/api/**`, `apps/web/server/**` | Core | do not edit, open an issue instead |
-| `apps/web/migrations/**`, `apps/web/amplify.jsonc` | Core | do not edit |
+| `app/(site)/**` | Frontend | pages, layouts, routes for the UI |
+| `components/**` | Frontend | React components |
+| `scenes/**`, `shaders/**` | Frontend | Three.js scenes, GLSL |
+| `styles/**`, `public/assets/**` | Frontend | CSS, images, models |
+| `app/api/**`, `server/**` | Core | do not edit, open an issue instead |
+| `migrations/**`, `amplify.jsonc`, `next.config.ts`, `app/layout.tsx` | Core | do not edit |
 | `packages/**`, `infra/**`, `tools/**` | Core | import from packages, never copy their code |
 | `docs/**` | Both | propose changes by PR |
 
@@ -76,3 +76,4 @@ Need a new API field, event or command? Open a GitHub issue labeled `contract` d
 ## 6. Changelog
 
 - 2026-12-07: first draft of ownership, imports and accessibility contract.
+- 2026-12-07: app lives at the repo root (ADR-011). `@unseen/tactile-schema` v1 is implemented with fixtures `parabola`, `sineCosine` and `parallelResistors` (`@unseen/tactile-schema/fixtures`). `GET /api/health` is live.

@@ -82,7 +82,7 @@ flowchart LR
 | `@unseen/relief` | Tactile document to raised-relief mesh. Binary STL export with calibrated bump heights (0.6 to 1.2 mm). Runs client-side so export costs nothing. |
 | `@unseen/sdk` | Typed client for `/api/*`, the Data API and the classroom realtime channel (with polling fallback). The only way the UI talks to the backend. |
 
-### 4.2 Server (Next.js route handlers in `apps/web/app/api`, logic in `apps/web/server`)
+### 4.2 Server (Next.js route handlers in `app/api`, logic in `server/`)
 
 Thin route handlers call server-only modules:
 

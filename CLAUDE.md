@@ -10,13 +10,14 @@ Unseen turns any browser into a hardware-free spatial audio, haptic, Braille and
 - [docs/FEATURES.md](docs/FEATURES.md): feature list, tiers and status
 - [docs/API_HANDOFF.md](docs/API_HANDOFF.md): frontend ownership, imports and accessibility contract
 
-## Planned repo layout
+## Repo layout
 
 ```
-apps/web/            Next.js app, the Amplify Gen 3 app root (amplify.jsonc, migrations/)
-  app/(site)/        UI pages (frontend team)
-  app/api/           route handlers (core team)
-  server/            server-only logic: ai, verify, realtime, media, guard, db (core team)
+(repo root)          Next.js app and Amplify Gen 3 app root: amplify.jsonc, migrations/
+app/(site)/          UI pages (frontend team)
+app/api/             route handlers (core team)
+server/              server-only logic: db, health, ai, verify, realtime, media, guard (core team)
+components/ scenes/ shaders/ styles/   frontend team
 packages/
   tactile-schema/    Zod schema + JSON Schema for Tactile JSON
   engine/            headless sonification, haptics, navigation, speech
@@ -33,6 +34,12 @@ docs/
 ## Stack
 
 TypeScript monorepo (npm workspaces). Next.js on AWS Amplify Gen 3 (`aws amplifygen3`), Postgres with RLS, Better Auth, Data API. Amazon Bedrock, AWS AppSync Events, Amazon Polly, Amazon S3, EventBridge Scheduler. Frontend: Three.js, WebGL, GLSL.
+
+## Commands
+
+- `npm run check`: typecheck, lint and unit tests (CI runs these plus `npm run build`)
+- `aws amplifygen3 deploy`: deploy to `preview` (never `-e production` without a human yes)
+- `aws cloudformation deploy --template-file infra/environment.yaml ...`: per-environment role and bucket
 
 ## Rules
 
