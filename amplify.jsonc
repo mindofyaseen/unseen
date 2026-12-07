@@ -1,0 +1,19 @@
+{
+  // Amplify Gen 3 app config. Env vars and secrets never go here: use `aws amplifygen3 var set`.
+  "name": "unseen",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Unseen",
+      "emailAndPassword": { "enabled": true }
+    }
+  }
+}

@@ -1,0 +1,184 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Unseen per-environment AWS resources that live outside Amplify Gen 3:
+  the least-privilege IAM role the Amplify environment runs as and the private media bucket.
+  See docs/ARCHITECTURE.md section 4.4 and ADR-003.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: unseen
+    AllowedPattern: "^[a-z0-9][a-z0-9-]{0,39}$"
+  EnvName:
+    Type: String
+    AllowedValues: [preview, production]
+  BedrockModelPrefixes:
+    Type: CommaDelimitedList
+    Description: Foundation model id prefixes the app may invoke.
+    Default: "anthropic.claude-sonnet-4-6,amazon.nova-2-lite,qwen.qwen3-vl"
+
+Conditions:
+  IsProduction: !Equals [!Ref EnvName, production]
+
+Resources:
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${AppName}-media-${AWS::AccountId}-${EnvName}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: !If [IsProduction, Enabled, Suspended]
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-unpublished-uploads
+            Status: Enabled
+            Prefix: uploads/
+            ExpirationInDays: 30
+          - Id: expire-scratch
+            Status: Enabled
+            Prefix: tmp/
+            ExpirationInDays: 1
+          - Id: abort-incomplete-multipart
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins:
+              - !Sub "https://${AppName}.amplify.app"
+              - !Sub "https://*--${AppName}.amplify.app"
+              - "http://localhost:3000"
+            AllowedHeaders: ["*"]
+            ExposedHeaders: [ETag]
+            MaxAge: 3600
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt MediaBucket.Arn
+              - !Sub "${MediaBucket.Arn}/*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+
+  AmplifyEnvironmentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AppName}-${EnvName}-amplify"
+      Description: !Sub "Least-privilege role for the ${AppName} ${EnvName} Amplify Gen 3 environment"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: amplifygen3.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                "aws:SourceAccount": !Ref AWS::AccountId
+                "aws:SourceArn": !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/${EnvName}"
+      Policies:
+        - PolicyName: amplify-baseline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PushLogs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/build:log-stream:*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local:log-stream:*"
+              - Sid: CreateLogGroups
+                Effect: Allow
+                Action: logs:CreateLogGroup
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/build:*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local:*"
+              - Sid: CacheInvalidation
+                Effect: Allow
+                Action: [amplifygen3:StartCacheRevalidation, amplifygen3:ResetCache]
+                Resource: !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/${EnvName}/deployment/*"
+              - Sid: BackendConnect
+                Effect: Allow
+                Action: amplifygen3:Connect
+                Resource: !Sub "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/${EnvName}/branch/*"
+                Condition:
+                  StringEquals: { "aws:ResourceAccount": !Ref AWS::AccountId }
+              - Sid: BackendDatabaseToken
+                Effect: Allow
+                Action: signin:CreateOAuth2Token
+                Resource: !Sub "arn:aws:signin:${AWS::Region}:${AWS::AccountId}:service-principal/amplifygen3.amazonaws.com"
+        - PolicyName: unseen-services
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BedrockInvokeApprovedModels
+                Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub
+                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
+                    - Prefix: !Select [0, !Ref BedrockModelPrefixes]
+                  - !Sub
+                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
+                    - Prefix: !Select [1, !Ref BedrockModelPrefixes]
+                  - !Sub
+                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
+                    - Prefix: !Select [2, !Ref BedrockModelPrefixes]
+                  - !Sub
+                    - "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.${Prefix}*"
+                    - Prefix: !Select [0, !Ref BedrockModelPrefixes]
+                  - !Sub
+                    - "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.${Prefix}*"
+                    - Prefix: !Select [1, !Ref BedrockModelPrefixes]
+              - Sid: BedrockApplyGuardrails
+                Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*"
+              - Sid: MediaObjects
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${MediaBucket.Arn}/*"
+              - Sid: MediaList
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt MediaBucket.Arn
+              - Sid: PollySynthesize
+                Effect: Allow
+                Action: polly:SynthesizeSpeech
+                Resource: "*"
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt AmplifyEnvironmentRole.Arn
+  MediaBucketName:
+    Value: !Ref MediaBucket
