@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Reference client | Unseen",
+  description: "Plain, fully accessible pages that exercise every Unseen feature without the 3D interface.",
+};
+
+export default function Page() {
+  return (
+    <main id="main">
+      <h1>Unseen reference client</h1>
+      <p>
+        These plain pages exercise every core feature with no visual design. They are the accessibility baseline and the
+        proof that the backend and engine work before the 3D interface is layered on top.
+      </p>
+      <ul>
+        <li>
+          <Link href="/reference/challenge">Blindfold Challenge</Link>: find the vertex of a parabola by sound alone.
+        </li>
+      </ul>
+    </main>
+  );
+}

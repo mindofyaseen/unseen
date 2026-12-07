@@ -1,0 +1,50 @@
+/**
+ * @unseen/engine: the headless sensory runtime of Unseen.
+ *
+ * Pure logic (expr, analysis, sonify, explorer, challenge, keymap) runs anywhere, including tests
+ * and the Blind Persona Simulator. AudioRenderer and Haptics are browser-only adapters.
+ */
+export { compileExpr, tryCompileExpr, ExprError, type CompiledExpr, type Scope } from "./expr";
+export {
+  deriveFunctionLandmarks,
+  findExtrema,
+  findIntersections,
+  findRoots,
+  functionOf,
+  paramScope,
+  roundTo,
+  sample,
+  speakNumber,
+  speakPoint,
+  type Fn1,
+} from "./analysis";
+export {
+  DEFAULT_SONIFY,
+  diagonal,
+  frequencyToY,
+  gridCrossings,
+  normalizedDistance,
+  proximityGain,
+  xToPan,
+  yToFrequency,
+  type CueKind,
+  type SonifyConfig,
+} from "./sonify";
+export {
+  Explorer,
+  createExplorer,
+  type Command,
+  type CueEvent,
+  type ExplorerEvents,
+  type ExplorerMode,
+  type ExplorerOptions,
+  type Speech,
+  type StepScale,
+  type Timbre,
+  type ToneFrame,
+} from "./explorer";
+export { BlindfoldChallenge, DEFAULT_CHALLENGES, ratingFor, scoreFromError, type ChallengeResult, type ChallengeSpec } from "./challenge";
+export { KEY_BINDINGS, keyToAction, type KeyAction, type KeyBinding, type KeyInput } from "./keymap";
+export { AudioRenderer, type AudioRendererOptions } from "./audio";
+export { HAPTIC_PATTERNS, Haptics, detectHapticDriver, type HapticDriverKind } from "./haptics";
+export { SpeechBridge, type SpeechBridgeOptions, type SpeechMode } from "./speech";
