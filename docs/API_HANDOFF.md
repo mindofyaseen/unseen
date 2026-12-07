@@ -61,6 +61,10 @@ Also from `@unseen/engine`:
 
 - `docFromEquations({ equations: ["x^2 - 4x + 3"], xRange: [-2, 6] })` builds an exact document with landmarks, no AI.
 - `verifyTactileDoc(doc)` returns `{ checks, confidence, correctedLandmarks, summary }`. Show warn and fail checks to teachers.
+- `presets()` and `PRESET_CATEGORIES`: twelve verified diagrams in seven categories (functions, circuits, geometry, statistics, motion and waves, CS trees, calculus). `presetById(id)`.
+- `solveCircuit(doc)` (exact DC node voltages and currents; a battery goes `from` minus `to` plus) and `circuitLandmarks(doc, solution)`. `measurePolygon`, `polygonLandmarks`, `docFromBarChart`, `docFromTree`.
+- Sounds: `SOUND_LIBRARY` (38 earcons, one per meaning), `audio.play(id, pan)`, `audio.playLegend(speak)` (the 5 second guide), `soundForScore(score)`, `audio.setStyle("musical" | "precise")`. Use `precise` when a score depends on pitch.
+- Homework: `new HomeworkSession(doc, task)` wraps an explorer and adds `mark()`, `connect()`, `undo()`, `submit()` (answer, replay log, duration, instant grade). Events `marks`, `edges`, `message`. `keyToAction` returns `mark` (M), `connect` (C) and `undo` (U or Backspace). `gradeHomework`, `validateTask`, `drawBackTask(doc)` (strips connections for a rebuild task) and `buildReplay(doc, task, actions)` for the teacher view.
 
 ### HTTP API (implemented, live on preview)
 
@@ -77,6 +81,10 @@ All responses are JSON with `cache-control: no-store`. Errors look like `{ "erro
 | `POST /api/ai/jobs/{id}/extract` | | 200 job (`extracted`) | about 20 seconds |
 | `POST /api/ai/jobs/{id}/check` | | 200 job (`done`) | about 2 seconds |
 | `GET /api/ai/jobs/{id}` | | 200 job | the id is the capability |
+| `GET /api/diagrams/presets` | | 200 `{ categories: [{ id, title, docs }] }` | static |
+| `POST /api/assignments` | `{ title, doc, task, dueAt? }` | 201 `{ id, code }` | signed-in teacher with a profile; 401 `sign_in_required`, 403 `teacher_profile_required`, 400 with the reason |
+| `GET /api/assignments/{code}` | | 200 `{ title, doc, task, open, dueAt }` | no sign-in; the task target (answer key) is never sent |
+| `POST /api/assignments/{code}/submit` | `{ studentName, answer, actions, durationMs }` | 201 `{ grade }` | the server grades again; 409 `closed`; 30 per hour per device |
 
 A job is `{ id, status, confidence, doc, report, crosscheck, error, createdAt }`. Status moves `created`, `extracting`, `extracted`, `checking`, `done` or `failed`. Steps are idempotent. If a step answers 502 or 504, the server is still working: poll `GET /api/ai/jobs/{id}` every 2 seconds. 503 `daily_ai_budget_reached` means the daily AI budget is spent.
 
@@ -113,9 +121,22 @@ Unseen is a product for blind users. A beautiful UI that a screen reader cannot 
 
 Need a new API field, event or command? Open a GitHub issue labeled `contract` describing the user story. The core team updates the package and this file.
 
+### Data API (browser, row level security)
+
+Create the client with `backend()` from `lib/backend.ts` (it sets `sessionStore: "cookie"` so server routes see the sign-in). Sign in with `backend().auth.signIn.email`.
+
+| Table | Signed out | Signed-in teacher |
+|---|---|---|
+| `diagrams` | read published | read published and own; insert, update and delete own (needs a `teachers` row). Publishing needs `verification = teacher_verified`. Search: `.textSearch("search", q, { type: "websearch", config: "english" })` |
+| `teachers` | none | read, insert and update own profile |
+| `assignments` | none | read, update (`title`, `open`, `due_at`) and delete own; create through `POST /api/assignments` |
+| `submissions` | none | read and delete those on own assignments; students submit through the API |
+
 ## 6. Changelog
 
 - 2026-12-07: first draft of ownership, imports and accessibility contract.
 - 2026-12-07: `@unseen/engine` implemented (explorer, audio, haptics, speech, keymap, Blindfold Challenge). `POST /api/challenge/runs` and `GET /api/challenge/runs` (stats). Reference client at `/reference/challenge`.
 - 2026-12-07: app lives at the repo root (ADR-011). `@unseen/tactile-schema` v1 is implemented with fixtures `parabola`, `sineCosine` and `parallelResistors` (`@unseen/tactile-schema/fixtures`). `GET /api/health` is live.
 - 2026-12-07: `preview` is live. Photo to Tactile API (`/api/uploads`, `/api/ai/jobs/**`), Equation to Tactile (`/api/diagrams/from-equation`), engine `docFromEquations`, `verifyTactileDoc` and review question helpers. Reference clients `/reference/explore` (loads `?job=<id>`) and `/reference/photo`. Security headers with a CSP that allows `*.amazonaws.com` and `*.amplify.app` in `connect-src`.
+- 2026-12-07: seven category preset library, circuit solver, geometry, chart and tree builders, sound library and legend. `GET /api/diagrams/presets`.
+- 2026-12-07: Phase 4. Teacher sign-in, Data API tables `teachers`, `diagrams`, `assignments`, `submissions` with RLS. Homework API (`/api/assignments/**`) and engine homework exports. Reference pages `/reference/teacher`, `/reference/library`, `/reference/homework`; explore loads `?diagram=<id>`.

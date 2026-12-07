@@ -72,3 +72,8 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Decision:** At the end of every major phase and every infrastructure or backend milestone, load the `aws-well-architected-review` skill and run a full review of all six pillars plus the Generative AI Lens. Repeat after fixes until every pillar scores 5 of 5 or each remaining gap has a written reason. Tracked findings and the review log live in [WELL_ARCHITECTED.md](WELL_ARCHITECTED.md).
 **Why:** The architecture spans Amplify, Postgres, Bedrock, S3, AppSync Events and scheduled jobs. Small gaps compound, and the judges look for AWS best practice.
 **Revisit:** Never. The cadence can change, the rule stays.
+
+## ADR-017 Students are guests; the server grades homework
+**Decision:** Students open homework with a six character code and a name, with no account. They never touch the database through the Data API. The server hides the task target (the answer key), grades the submitted answer again and inserts the submission. Teachers have accounts; writing to the library needs a teacher profile, and only a `teacher_verified` diagram can be published (a table check constraint).
+**Why:** Accounts are a barrier for blind children on shared school devices, and a score computed in the browser could be forged. Codes skip 0, O, 1 and I so they are unambiguous aloud and in Braille.
+**Revisit:** When schools ask for student progress over time, add optional student accounts linked by the teacher.

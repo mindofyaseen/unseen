@@ -3,7 +3,7 @@
 The single list of every feature and idea. New ideas go to "Inbox" first, then get a tier.
 
 **Tiers:** `T0` hackathon must-have, `T1` hackathon stretch, `T2` Phase 2 (Feb to Q2 2027), `T3` 2028 vision.
-**Status (2026-12-07):** `preview` is live with Postgres, the Blindfold Challenge API, Equation to Tactile and the Photo to Tactile pipeline (Qwen3-VL extract, deterministic verify, Nova blind review). 106 unit tests pass. Audio has not yet been checked in a real browser.
+**Status (2026-12-07):** `preview` is live with Postgres, the Blindfold Challenge, Equation and Photo to Tactile, a 38 sound earcon library, a verified example library in seven STEM categories with an exact DC circuit solver, teacher sign-in, the Open Tactile Library and Solve and Draw Back homework. 148 unit tests pass. Signed-in flows still need a browser check on preview.
 
 **Status columns:** Backend (core logic and API), Tests, UI. The backend is "done" for a feature when Backend and Tests are both checked and it works in the headless reference client. Legend: `-` not started, `wip`, `done`.
 
@@ -17,19 +17,19 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F04 | Engine: speech via ARIA live and Web Speech | T0 | done | - | - |
 | F05 | Photo to Tactile: upload, extract, verify, confidence | T0 | done | done | wip |
 | F06 | Equation to Tactile (type an equation, exact result, no AI) | T0 | done | done | - |
-| F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | wip | done | - |
+| F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | done | done | wip |
 | F08 | Voice commands (Web Speech recognition) | T1 | - | - | - |
-| F09 | Solve and Draw Back homework with auto-grading and replay | T0 | - | - | - |
+| F09 | Solve and Draw Back homework with auto-grading and replay | T0 | done | done | wip |
 | F10 | Live Classroom (AppSync Events, 6 digit code, fallback polling) | T0 | - | - | - |
 | F11 | Braille export (Nemeth and UEB via liblouis) SVG and PDF | T0 | - | - | - |
 | F12 | STL relief export with calibrated heights | T0 | - | - | - |
-| F13 | Open Tactile Library with search and teacher verification | T0 | - | - | - |
-| F14 | Auth: teacher accounts, student guest mode | T0 | - | - | - |
+| F13 | Open Tactile Library with search and teacher verification | T0 | done | done | wip |
+| F14 | Auth: teacher accounts, student guest mode | T0 | done | done | wip |
 | F15 | AI Audio Tutor (Socratic, grounded on the document, Guardrails) | T1 | - | - | - |
 | F16 | Polly narrated audio tours with speech marks | T1 | - | - | - |
 | F17 | Impact dashboard (diagrams converted, challenges, library size) | T1 | - | - | - |
-| F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | wip | wip | - |
-| F19 | Subjects: CS trees, graphs, flowcharts | T1 | - | - | - |
+| F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | done | done | wip |
+| F19 | Subjects: CS trees, graphs, flowcharts | T1 | wip | wip | wip |
 | F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
 | F21 | Golden diagram evaluation set | T0 | - | - | - |
 | F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
