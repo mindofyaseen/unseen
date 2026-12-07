@@ -1,0 +1,52 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { query } from "./db";
+
+/**
+ * Fixed-window rate limits backed by public.usage_counters (server-only table).
+ * Used for every public write and every paid call (Bedrock, Polly).
+ */
+
+export interface Limit {
+  /** Name of the limited action, for example "challenge_run" or "ai_extract". */
+  bucket: string;
+  /** Maximum events per window. */
+  max: number;
+  /** Window length in seconds. */
+  windowSec: number;
+}
+
+export const LIMITS = {
+  challengeRun: { bucket: "challenge_run", max: 60, windowSec: 3600 },
+} as const satisfies Record<string, Limit>;
+
+/** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */
+export function clientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]!.trim();
+  return headers.get("x-real-ip") ?? "unknown";
+}
+
+/** Hash an identifier so raw IPs are never stored. */
+export function subjectFor(id: string): string {
+  const salt = process.env.UNSEEN_HASH_SALT ?? "unseen-default-salt";
+  return "ip:" + createHash("sha256").update(salt).update(id).digest("base64url").slice(0, 32);
+}
+
+export function windowStart(now: Date, windowSec: number): Date {
+  const ms = windowSec * 1000;
+  return new Date(Math.floor(now.getTime() / ms) * ms);
+}
+
+/** Count one event and report whether it is allowed. */
+export async function hit(subject: string, limit: Limit, now = new Date()): Promise<{ allowed: boolean; count: number }> {
+  const { rows } = await query<{ count: number }>(
+    `insert into public.usage_counters (subject, bucket, window_start, count)
+     values ($1, $2, $3, 1)
+     on conflict (subject, bucket, window_start) do update set count = public.usage_counters.count + 1
+     returning count`,
+    [subject, limit.bucket, windowStart(now, limit.windowSec)],
+  );
+  const count = rows[0]?.count ?? limit.max + 1;
+  return { allowed: count <= limit.max, count };
+}

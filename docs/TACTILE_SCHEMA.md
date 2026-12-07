@@ -36,7 +36,7 @@ Design rule: **new subjects add templates, not code.** Every diagram in every su
 
 | `type` | Fields | Used for |
 |---|---|---|
-| `function` | `expr` (math.js syntax), `domain`, `samples?` | graphs with a known equation (exact, preferred) |
+| `function` | `expr` (math.js compatible subset, see below), `domain?` | graphs with a known equation (exact, preferred) |
 | `curve` | `points[]`, `closed` | graphs without an equation, outlines |
 | `point` | `at [x, y]`, `style` | plotted points, roots |
 | `segment` | `from`, `to` | lines, vectors, geometry sides |
@@ -47,6 +47,10 @@ Design rule: **new subjects add templates, not code.** Every diagram in every su
 | `region` | `bounds`, `fill` (texture id) | shaded areas, inequalities |
 
 Every element has `id`, optional `label`, optional `sound` (timbre override) and optional `relief` (`height_mm`, `texture`).
+
+### Expression syntax
+
+`@unseen/engine` compiles expressions with its own safe parser (no eval): numbers, `x`, param ids, `pi`, `e`, `tau`, `+ - * / ^` (and `**`), parentheses, implicit multiplication (`2x`, `a(x-h)^2 + k`) and the functions `sin cos tan asin acos atan sinh cosh tanh sqrt cbrt abs exp ln log log10 log2 floor ceil round sign min max pow`.
 
 ## Landmarks
 
