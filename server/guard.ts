@@ -22,6 +22,10 @@ export const LIMITS = {
   aiJob: { bucket: "ai_job", max: 10, windowSec: 86_400 },
   /** Presigned upload URLs per visitor. */
   upload: { bucket: "upload", max: 30, windowSec: 3600 },
+  /** Homework submissions per student device per hour. */
+  submission: { bucket: "submission", max: 30, windowSec: 3600 },
+  /** Assignments a teacher creates per hour. */
+  assignment: { bucket: "assignment", max: 60, windowSec: 3600 },
 } as const satisfies Record<string, Limit>;
 
 /** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */

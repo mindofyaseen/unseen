@@ -9,7 +9,14 @@ export interface KeyInput {
   metaKey?: boolean;
 }
 
-export type KeyAction = { kind: "command"; command: Command } | { kind: "lock" } | { kind: "help" } | { kind: "repeat" };
+export type KeyAction =
+  | { kind: "command"; command: Command }
+  | { kind: "lock" }
+  | { kind: "help" }
+  | { kind: "repeat" }
+  | { kind: "mark" }
+  | { kind: "undo" }
+  | { kind: "connect" };
 
 export interface KeyBinding {
   keys: string;
@@ -27,6 +34,9 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { keys: "D", action: "describe the diagram" },
   { keys: "R", action: "repeat the last message" },
   { keys: "Space or Enter", action: "lock a guess or place a mark" },
+  { keys: "M", action: "homework: mark this point" },
+  { keys: "C", action: "homework: select a junction, then C again on another to connect them" },
+  { keys: "U or Backspace", action: "homework: undo the last mark or connection" },
   { keys: "H or ?", action: "help" },
 ];
 
@@ -72,6 +82,16 @@ export function keyToAction(e: KeyInput, mode: ExplorerMode): KeyAction | null {
     case " ":
     case "Enter":
       return { kind: "lock" };
+    case "m":
+    case "M":
+      return { kind: "mark" };
+    case "c":
+    case "C":
+      return e.ctrlKey || e.metaKey ? null : { kind: "connect" }; // leave Ctrl+C to copy
+    case "u":
+    case "U":
+    case "Backspace":
+      return { kind: "undo" };
     case "h":
     case "H":
     case "?":

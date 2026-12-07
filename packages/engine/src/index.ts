@@ -67,3 +67,19 @@ export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, 
 export { circuitLandmarks, parseValue, solveCircuit, speakQuantity, type CircuitSolution, type ComponentResult } from "./circuit";
 export { docFromBarChart, docFromTree, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
 export { PRESET_CATEGORIES, presetById, presets, type Preset, type PresetCategory } from "./presets";
+export {
+  HomeworkSession,
+  buildReplay,
+  gradeHomework,
+  validateTask,
+  drawBackTask,
+  type ConnectTarget,
+  type GradeItem,
+  type GradeResult,
+  type HomeworkAction,
+  type HomeworkAnswer,
+  type MarkTarget,
+  type MoveTarget,
+  type ParamsTarget,
+  type ReplayStep,
+} from "./homework";
