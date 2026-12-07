@@ -18,7 +18,7 @@ export interface Limit {
 
 export const LIMITS = {
   challengeRun: { bucket: "challenge_run", max: 60, windowSec: 3600 },
-  /** Photo to Tactile jobs per visitor. Paid Bedrock calls, so tight. */
+  /** Photo to Tactile jobs per visitor per day. Paid Bedrock calls, so tight (UNSEEN_AI_JOBS_PER_DAY overrides). */
   aiJob: { bucket: "ai_job", max: 10, windowSec: 86_400 },
   /** Presigned upload URLs per visitor. */
   upload: { bucket: "upload", max: 30, windowSec: 3600 },
@@ -53,4 +53,10 @@ export async function hit(subject: string, limit: Limit, now = new Date()): Prom
   );
   const count = rows[0]?.count ?? limit.max + 1;
   return { allowed: count <= limit.max, count };
+}
+
+/** A limit with its maximum taken from an environment variable when that holds a positive integer. */
+export function withEnvMax(limit: Limit, variable: string): Limit {
+  const n = Number(process.env[variable]);
+  return Number.isInteger(n) && n > 0 ? { ...limit, max: n } : limit;
 }
