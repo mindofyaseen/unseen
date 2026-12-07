@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { assertTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
+import { assertTactileDoc, parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, speakPoint } from "@unseen/engine";
 
@@ -10,7 +10,7 @@ import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToActi
  * both navigation modes and live parameter sliders (the same path the Live Classroom will use).
  */
 
-const DOCS: Record<string, TactileDoc> = Object.fromEntries(
+const FIXTURE_DOCS: Record<string, TactileDoc> = Object.fromEntries(
   Object.values(fixtures).map((f) => {
     const doc = assertTactileDoc(f);
     return [doc.id, doc];
@@ -18,7 +18,8 @@ const DOCS: Record<string, TactileDoc> = Object.fromEntries(
 );
 
 export default function ExploreClient() {
-  const [docId, setDocId] = useState(Object.keys(DOCS)[0]!);
+  const [DOCS, setDocs] = useState<Record<string, TactileDoc>>(FIXTURE_DOCS);
+  const [docId, setDocId] = useState(Object.keys(FIXTURE_DOCS)[0]!);
   const [voice, setVoice] = useState(true);
   const [active, setActive] = useState(false);
   const [params, setParams] = useState<Record<string, number>>({});
@@ -71,6 +72,20 @@ export default function ExploreClient() {
     hapticsRef.current?.detach();
     setActive(false);
   }
+
+  // ?job=<id> loads a Photo to Tactile result next to the fixtures.
+  useEffect(() => {
+    const jobId = new URLSearchParams(window.location.search).get("job");
+    if (!jobId) return;
+    void fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}`)
+      .then((r) => r.json())
+      .then((job: { doc?: unknown }) => {
+        const parsed = parseTactileDoc(job.doc);
+        if (!parsed.ok) return;
+        setDocs((d) => ({ [parsed.doc.id]: parsed.doc, ...d }));
+        setDocId(parsed.doc.id);
+      });
+  }, []);
 
   useEffect(() => () => {
     explorerRef.current?.dispose();

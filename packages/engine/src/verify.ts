@@ -112,8 +112,8 @@ function checkGeometry(doc: TactileDoc, checks: Check[]): void {
         ? el.points
         : el.type === "segment"
           ? [el.from, el.to]
-          : el.type === "point" || el.type === "node" || el.type === "label"
-            ? [el.at]
+          : el.type === "point" || el.type === "node"
+            ? [el.at] // labels are left out: titles and axis names belong in the margins
             : [];
     for (const p of pts) {
       total++;
