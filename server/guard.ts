@@ -18,6 +18,10 @@ export interface Limit {
 
 export const LIMITS = {
   challengeRun: { bucket: "challenge_run", max: 60, windowSec: 3600 },
+  /** Photo to Tactile jobs per visitor. Paid Bedrock calls, so tight. */
+  aiJob: { bucket: "ai_job", max: 10, windowSec: 86_400 },
+  /** Presigned upload URLs per visitor. */
+  upload: { bucket: "upload", max: 30, windowSec: 3600 },
 } as const satisfies Record<string, Limit>;
 
 /** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */
