@@ -26,6 +26,14 @@ export const LIMITS = {
   submission: { bucket: "submission", max: 30, windowSec: 3600 },
   /** Assignments a teacher creates per hour. */
   assignment: { bucket: "assignment", max: 60, windowSec: 3600 },
+  /** Live classes a teacher starts per hour. */
+  classCreate: { bucket: "class_create", max: 30, windowSec: 3600 },
+  /** Teacher changes per minute (the client coalesces slider moves to at most 10 per second). */
+  classChange: { bucket: "class_change", max: 700, windowSec: 60 },
+  /** Joins per network per hour. Generous because a whole school often shares one IP. Also slows code guessing. */
+  classJoin: { bucket: "class_join", max: 600, windowSec: 3600 },
+  /** Student signals and snapshot polls per network per minute (30 students polling every 2 s fit easily). */
+  classStudent: { bucket: "class_student", max: 2400, windowSec: 60 },
 } as const satisfies Record<string, Limit>;
 
 /** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */

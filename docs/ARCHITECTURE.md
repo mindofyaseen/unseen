@@ -146,12 +146,12 @@ Each step is idempotent, finishes in under 45 seconds and records its result in 
 
 ### 5.3 Live Inclusive Classroom
 
-1. Teacher (signed in) calls `POST /api/classrooms`. Server creates a 6 digit code and a random 128 bit channel id.
-2. Student calls `POST /api/classrooms/join` with the code and gets the channel path, the AppSync Events endpoint, a subscribe-only API key and the current snapshot.
-3. Teacher moves a slider. The SDK coalesces changes (max 10 per second) and calls `POST /api/classrooms/:id/events`. The server checks ownership and publishes to `/class/<channel>` with IAM signing. It also saves a debounced snapshot in Postgres.
-4. Each student's engine applies the change and re-sonifies at once, so the curve morphs in their ears while sighted peers watch it morph on the projector.
-5. Students send back "found it" or "help" signals through `POST /api/classrooms/:id/signals`, published to the teacher's channel.
-6. If the WebSocket drops, the SDK falls back to polling the snapshot every 2 seconds and keeps retrying the socket.
+1. Teacher (signed in) calls `POST /api/classrooms`. Server creates a 6 digit code and two random 128 bit channel ids: one for the students and one for the teacher's signals. A class expires after 4 hours, and starting a new one closes the teacher's previous class.
+2. Student calls `POST /api/classrooms/<code>/join` with a name and gets the students' channel path, the AppSync Events endpoints, the subscribe-only API key and the current snapshot.
+3. Teacher moves a slider. The client coalesces changes (max 10 per second) and calls `PATCH /api/classrooms/<code>`. The server checks ownership, saves the snapshot with a new version in Postgres, then publishes to `/class/<channel>` with IAM signing.
+4. Each student's engine applies the change and re-sonifies at once, so the curve morphs in their ears while sighted peers watch it morph on the projector. Measured on preview: about 1.3 seconds from the teacher's request to the student's event, including the database write.
+5. Students send back "found it" or "help" signals through `POST /api/classrooms/<code>/signals`, published to the teacher's channel.
+6. If the WebSocket drops, the client polls `GET /api/classrooms/<code>` every 2 seconds and keeps retrying the socket with backoff. Events carry a version, so a late or repeated event never rolls the state back.
 
 Payloads are tiny JSON (well under the 5 KB metering unit), so one class of 30 students for an hour costs fractions of a cent.
 

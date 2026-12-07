@@ -23,7 +23,11 @@ Each finding stays open until it is implemented, tested and verified on `preview
 
 **Verify:** a test subscribes to `/class/*` and to a random id and expects both to be rejected; a test publishes with the API key and expects rejection.
 
-**Status:** open
+**Implemented (2026-12-08):** `infra/environment.yaml` creates the Event API (`DefaultPublishAuthModes` IAM, `DefaultSubscribeAuthModes` API key), the `class` namespace with `PublishAuthModes: AWS_IAM`, `SubscribeAuthModes: API_KEY` and an `onSubscribe` handler that rejects any path with `*` and any path other than `/class/<32 lowercase hex>`. The environment role may only `appsync:EventPublish` on that namespace. Students get a channel id only by joining with the class code; teachers get a separate signal channel id.
+
+**Verified live on preview (2026-12-08):** subscribing to `/class/*` and `/class/*/*` is rejected; so are a short id, an uppercase id and a three-segment path. A valid random id is accepted (unguessable ids are the isolation). Publishing with the API key returns HTTP 401. The Phase 5 end-to-end check (32 of 32) confirms that IAM publishing from the server reaches subscribers and that another teacher cannot read or change a class.
+
+**Status:** done (preview). Production needs the same stack update, which waits for a human yes.
 
 ### WA-2 Prompt injection defense for vision extraction (Phase 3, Security, GenAI Lens)
 

@@ -85,6 +85,23 @@ All responses are JSON with `cache-control: no-store`. Errors look like `{ "erro
 | `POST /api/assignments` | `{ title, doc, task, dueAt? }` | 201 `{ id, code }` | signed-in teacher with a profile; 401 `sign_in_required`, 403 `teacher_profile_required`, 400 with the reason |
 | `GET /api/assignments/{code}` | | 200 `{ title, doc, task, open, dueAt }` | no sign-in; the task target (answer key) is never sent |
 | `POST /api/assignments/{code}/submit` | `{ studentName, answer, actions, durationMs }` | 201 `{ grade }` | the server grades again; 409 `closed`; 30 per hour per device |
+| `POST /api/classrooms` | `{ title, doc }` | 201 `{ id, code, snapshot, events }` | signed-in teacher with a profile. Starts a live class with a 6 digit code and closes the teacher's previous one. `events` is the teacher's own signal channel |
+| `POST /api/classrooms/{code}/join` | `{ name }` | 200 `{ snapshot, events }` | no sign-in. `events` is the students' channel; null when realtime is off (then poll) |
+| `GET /api/classrooms/{code}` | | 200 `{ snapshot }` | the polling fallback; 404 once the class ends or expires (4 hours) |
+| `PATCH /api/classrooms/{code}` | one or more of `{ params, doc, title, message, end: true }` | 200 `{ snapshot }` | the class's teacher only (404 for others). Values are clamped to each param's range; unknown params 400 |
+| `POST /api/classrooms/{code}/signals` | `{ name, kind: "found" or "help" or "left" }` | 201 | no sign-in; pushed to the teacher |
+| `GET /api/classrooms/{code}/signals?after={id}` | | 200 `{ signals }` | the teacher's polling fallback |
+
+#### Live Classroom realtime contract
+
+Types live in `lib/classroomProtocol.ts`; the browser client is `LiveChannel` in `lib/liveChannel.ts` (use it, do not open sockets yourself).
+
+- `snapshot`: `{ code, title, doc, params, version, open, message }`. The snapshot in Postgres is the truth; events are hints.
+- Students' channel events: `{ type: "params", version, values }`, `{ type: "doc", version }` (fetch the snapshot, the doc is not pushed), `{ type: "message", version, text }`, `{ type: "end", version }`. Ignore any event whose `version` is not newer than what you have.
+- Teacher's channel events: `{ type: "signal", id, name, kind, at }` with `kind` `joined`, `found`, `help` or `left`.
+- `new LiveChannel({ connection: events, onEvent, onStatus, poll }).start()` subscribes over AppSync Events with the public API key, and while the socket is down calls `poll()` every 2 seconds and retries with backoff. Status is `connecting`, `live`, `polling` or `closed`; announce `polling` so a blind student knows the class is still followed.
+- Coalesce teacher slider moves to at most 10 requests per second (see `LiveClass` in `app/reference/teacher/TeacherClient.tsx`).
+- Accessibility: play `param` on a teacher change, `teacher` plus speech for a message, `join` and `leave` on entry and end. Reference student page: `/reference/join` (`?code=` prefills the code).
 
 A job is `{ id, status, confidence, doc, report, crosscheck, error, createdAt }`. Status moves `created`, `extracting`, `extracted`, `checking`, `done` or `failed`. Steps are idempotent. If a step answers 502 or 504, the server is still working: poll `GET /api/ai/jobs/{id}` every 2 seconds. 503 `daily_ai_budget_reached` means the daily AI budget is spent.
 
@@ -160,3 +177,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-07: seven category preset library, circuit solver, geometry, chart and tree builders, sound library and legend. `GET /api/diagrams/presets`.
 - 2026-12-07: Phase 4. Teacher sign-in, Data API tables `teachers`, `diagrams`, `assignments`, `submissions` with RLS. Homework API (`/api/assignments/**`) and engine homework exports. Reference pages `/reference/teacher`, `/reference/library`, `/reference/homework`; explore loads `?diagram=<id>`.
 - 2026-12-07: Temporary preview UI (landing page, top navigation, per-page guidance, 2D diagram canvas) and `/reference/equation`. Explore accepts `?preset=<id>` and `?local=1`. See "Temporary preview UI" above.
+- 2026-12-08: Phase 5 Live Inclusive Classroom. `/api/classrooms/**`, AppSync Events `class` namespace with the channel lock (WA-1), `lib/classroomProtocol.ts`, `lib/liveChannel.ts`, teacher "Live class" section and `/reference/join`.

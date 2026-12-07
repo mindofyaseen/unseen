@@ -20,7 +20,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | done | done | wip |
 | F08 | Voice commands (Web Speech recognition) | T1 | - | - | - |
 | F09 | Solve and Draw Back homework with auto-grading and replay | T0 | done | done | wip |
-| F10 | Live Classroom (AppSync Events, 6 digit code, fallback polling) | T0 | - | - | - |
+| F10 | Live Classroom (AppSync Events, 6 digit code, fallback polling) | T0 | done | done | wip |
 | F11 | Braille export (Nemeth and UEB via liblouis) SVG and PDF | T0 | - | - | - |
 | F12 | STL relief export with calibrated heights | T0 | - | - | - |
 | F13 | Open Tactile Library with search and teacher verification | T0 | done | done | wip |

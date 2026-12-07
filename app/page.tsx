@@ -57,6 +57,14 @@ const FEATURES = [
     cta: "Do homework",
   },
   {
+    icon: "🏫",
+    title: "Live Inclusive Classroom",
+    text: "The teacher moves the graph on the projector and every blind student hears it change at the same moment.",
+    tips: ["Teacher starts it from the teacher studio", "Students join with a 6 digit code", "Found it and Need help signals"],
+    href: "/reference/join",
+    cta: "Join a live class",
+  },
+  {
     icon: "📚",
     title: "Open Tactile Library",
     text: "Search diagrams published by teachers and explore any of them by sound.",
@@ -67,7 +75,6 @@ const FEATURES = [
 ];
 
 const NEXT = [
-  "Live Inclusive Classroom (teacher moves the graph, every student hears it)",
   "Nemeth and UEB Braille, SVG and PDF",
   "3D-printable relief (STL)",
   "Polly neural audio tours",

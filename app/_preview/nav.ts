@@ -54,7 +54,17 @@ export const NAV: NavItem[] = [
     steps: [
       "Create a teacher account or sign in.",
       "Add diagrams to your library, mark them as checked and publish them.",
-      "Create homework, share the 6 digit code and replay how each student solved it.",
+      "Create homework, share the 6 character code and replay how each student solved it.",
+      "Live class (at the bottom): start a class, read out the 6 digit code and move the sliders while students listen.",
+    ],
+  },
+  {
+    href: "/reference/join",
+    label: "Join class",
+    steps: [
+      "Type the 6 digit code your teacher shows and your name, then press Join class.",
+      "Focus the sound area and explore with the arrow keys. When the teacher moves a slider you hear the curve change at once.",
+      "Press I found it or I need help. Your teacher hears it.",
     ],
   },
   {
