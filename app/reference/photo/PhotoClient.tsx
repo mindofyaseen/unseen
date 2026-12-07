@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { parseTactileDoc } from "@unseen/tactile-schema";
+import DiagramCanvas from "../../_preview/DiagramCanvas";
 
 /**
  * Reference Photo to Tactile client (F05, F07). Shows the exact call sequence the real UI uses:
@@ -133,15 +135,19 @@ export default function PhotoClient() {
       {job?.status === "done" && job.doc && (
         <section aria-labelledby="result-heading">
           <h2 id="result-heading">{job.doc.meta.title}</h2>
+          {(() => {
+            const parsed = parseTactileDoc(job.doc);
+            return parsed.ok ? <DiagramCanvas doc={parsed.doc} /> : null;
+          })()}
           <p>{job.doc.narration?.summary}</p>
           <p>
             <strong>Confidence: {job.confidence}.</strong>{" "}
             {job.confidence === "high" ? "Every check agreed." : job.confidence === "medium" ? "Mostly right. A teacher should glance at it." : "Probably wrong somewhere. A teacher must review it before a student relies on it."}
           </p>
           <h3>Checks</h3>
-          <ul>
+          <ul className="pv-checks">
             {job.report?.checks.map((c, i) => (
-              <li key={i}>
+              <li key={i} className={`pv-check-${c.status}`}>
                 {c.status}: {c.message}
               </li>
             ))}

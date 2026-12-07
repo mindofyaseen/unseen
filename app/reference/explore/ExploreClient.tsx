@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
+import { LOCAL_DOC_KEY } from "../localDoc";
+import DiagramCanvas from "../../_preview/DiagramCanvas";
 import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
@@ -22,6 +24,7 @@ export default function ExploreClient() {
   const [active, setActive] = useState(false);
   const [params, setParams] = useState<Record<string, number>>({});
   const [status, setStatus] = useState("");
+  const [cursor, setCursor] = useState<[number, number] | null>(null);
 
   const politeRef = useRef<HTMLDivElement>(null);
   const assertiveRef = useRef<HTMLDivElement>(null);
@@ -55,7 +58,10 @@ export default function ExploreClient() {
     audio.attach(explorer);
     speech.attach(explorer);
     haptics.attach(explorer);
-    explorer.on("cursor", ({ at, mode }) => setStatus(`${mode} mode at ${speakPoint(at)}`));
+    explorer.on("cursor", ({ at, mode }) => {
+      setStatus(`${mode} mode at ${speakPoint(at)}`);
+      setCursor([at[0], at[1]]);
+    });
     explorer.on("params", ({ values }) => setParams({ ...values }));
     setParams(explorer.params);
     setActive(true);
@@ -70,7 +76,31 @@ export default function ExploreClient() {
     speechRef.current?.detach();
     hapticsRef.current?.detach();
     setActive(false);
+    setCursor(null);
   }
+
+  // ?preset=<doc id> selects an example; ?local=1 loads a document handed over in sessionStorage (Equation to Tactile).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const preset = q.get("preset");
+    let local: TactileDoc | null = null;
+    if (q.get("local") === "1") {
+      try {
+        const parsed = parseTactileDoc(JSON.parse(sessionStorage.getItem(LOCAL_DOC_KEY) ?? "null"));
+        if (parsed.ok) local = parsed.doc;
+      } catch {
+        local = null;
+      }
+    }
+    // Applied after the first paint, like the fetch-based loaders below.
+    void Promise.resolve().then(() => {
+      if (local) {
+        const doc = local;
+        setDocs((d) => ({ [doc.id]: doc, ...d }));
+        setDocId(doc.id);
+      } else if (preset && FIXTURE_DOCS[preset]) setDocId(preset);
+    });
+  }, []);
 
   // ?diagram=<id> loads a library diagram (RLS: published ones, or your own).
   useEffect(() => {
@@ -139,7 +169,7 @@ export default function ExploreClient() {
               .filter((d) => !CATEGORY_OF[d.id])
               .map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.meta.source.kind === "photo" ? "Your photo" : "Library"}: {d.meta.title}
+                  {d.meta.source.kind === "photo" ? "Your photo" : d.meta.source.kind === "equation" ? "Your equation" : "Library"}: {d.meta.title}
                 </option>
               ))}
             {PRESET_CATEGORIES.map((c) => (
@@ -183,8 +213,10 @@ export default function ExploreClient() {
         }}
       />
 
+      <DiagramCanvas doc={doc} params={active ? params : undefined} cursor={active ? cursor : null} />
+
       {!active ? (
-        <button type="button" onClick={() => void begin()}>
+        <button type="button" onClick={() => void begin()} style={{ marginTop: "1rem" }}>
           Start exploring
         </button>
       ) : (

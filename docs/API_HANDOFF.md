@@ -132,6 +132,25 @@ Create the client with `backend()` from `lib/backend.ts` (it sets `sessionStore:
 | `assignments` | none | read, update (`title`, `open`, `due_at`) and delete own; create through `POST /api/assignments` |
 | `submissions` | none | read and delete those on own assignments; students submit through the API |
 
+### Temporary preview UI (replace freely)
+
+A plain, clean website for human testing until the flagship 3D interface lands. It only wraps and decorates; it changes no API, engine call or accessibility behaviour.
+
+| Piece | Where | How to replace |
+|---|---|---|
+| Landing page (hero, 7 category preview, feature cards, "coming next") | `app/page.tsx`, `app/_preview/LandingPreview.tsx` | Replace `app/page.tsx` |
+| Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
+| 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor` |
+| Styles, all scoped under `.pv-root` | `app/_preview/preview.css` | Deleted with the folder |
+
+Deleting `app/_preview/` and `app/reference/layout.tsx`, and removing the three `DiagramCanvas` imports (`explore`, `photo`, `equation` clients), leaves every feature working. The drawing is decorative: its `aria-label` says everything is also available by sound, and no task depends on it.
+
+New page and URL contracts that stay after the swap:
+
+- `/reference/equation`: Equation to Tactile with the verification report (calls `POST /api/diagrams/from-equation`).
+- `/reference/explore?preset=<doc id>` opens an example from the preset library.
+- `/reference/explore?local=1` opens a document handed over in `sessionStorage` under `LOCAL_DOC_KEY` (`app/reference/localDoc.ts`).
+
 ## 6. Changelog
 
 - 2026-12-07: first draft of ownership, imports and accessibility contract.
@@ -140,3 +159,4 @@ Create the client with `backend()` from `lib/backend.ts` (it sets `sessionStore:
 - 2026-12-07: `preview` is live. Photo to Tactile API (`/api/uploads`, `/api/ai/jobs/**`), Equation to Tactile (`/api/diagrams/from-equation`), engine `docFromEquations`, `verifyTactileDoc` and review question helpers. Reference clients `/reference/explore` (loads `?job=<id>`) and `/reference/photo`. Security headers with a CSP that allows `*.amazonaws.com` and `*.amplify.app` in `connect-src`.
 - 2026-12-07: seven category preset library, circuit solver, geometry, chart and tree builders, sound library and legend. `GET /api/diagrams/presets`.
 - 2026-12-07: Phase 4. Teacher sign-in, Data API tables `teachers`, `diagrams`, `assignments`, `submissions` with RLS. Homework API (`/api/assignments/**`) and engine homework exports. Reference pages `/reference/teacher`, `/reference/library`, `/reference/homework`; explore loads `?diagram=<id>`.
+- 2026-12-07: Temporary preview UI (landing page, top navigation, per-page guidance, 2D diagram canvas) and `/reference/equation`. Explore accepts `?preset=<id>` and `?local=1`. See "Temporary preview UI" above.
