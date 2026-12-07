@@ -1,6 +1,7 @@
 import type { Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
 import { deriveFunctionLandmarks, functionOf, paramScope } from "./analysis";
 import { tryCompileExpr } from "./expr";
+import { shortedComponents } from "./questions";
 import { diagonal } from "./sonify";
 
 /**
@@ -169,6 +170,11 @@ function checkCircuit(doc: TactileDoc, checks: Check[]): void {
       ? { id: "circuit.loop", status: "pass", message: "The circuit has a closed loop" }
       : { id: "circuit.loop", status: "warn", message: "No closed loop: current cannot flow" },
   );
+
+  const shorted = shortedComponents(doc);
+  if (shorted.length) {
+    checks.push({ id: "circuit.shorted", status: "fail", message: `Both ends of ${shorted.map((c) => [c.value, c.component].filter(Boolean).join(" ")).join(", ")} connect to the same wire, so no current flows through it. The wiring is probably misread.` });
+  }
 
   const sources = edges.filter((e) => e.component === "battery").length;
   if (sources === 0) checks.push({ id: "circuit.source", status: "warn", message: "No battery or power source found" });

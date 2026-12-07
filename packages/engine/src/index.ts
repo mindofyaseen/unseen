@@ -50,3 +50,16 @@ export { HAPTIC_PATTERNS, Haptics, detectHapticDriver, type HapticDriverKind } f
 export { SpeechBridge, type SpeechBridgeOptions, type SpeechMode } from "./speech";
 export { verifyTactileDoc, type Check, type CheckStatus, type VerificationReport } from "./verify";
 export { docFromEquations, niceStep, type EquationInput, type EquationResult } from "./equation";
+export {
+  circuitComponents,
+  circuitNets,
+  relationOf,
+  reviewQuestions,
+  scoreReview,
+  shortedComponents,
+  type CircuitComponent,
+  type Relation,
+  type ReviewAnswer,
+  type ReviewOutcome,
+  type ReviewQuestion,
+} from "./questions";

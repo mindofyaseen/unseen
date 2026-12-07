@@ -198,7 +198,7 @@ export async function runCheck(id: string): Promise<StepResult> {
     if (await budgetAvailable()) {
       try {
         const image = await readImage(job.image_key);
-        const cc = await crosscheck({ image: image.bytes, format: image.format, doc });
+        const cc = await crosscheck({ image: image.bytes, format: image.format, doc, deadline: Date.now() + 45_000 });
         await recordUsage(id, cc.usage.model, cc.usage.inputTokens, cc.usage.outputTokens, cc.usage.costMicros);
         if (cc.ok) review = cc.result;
       } catch (error) {

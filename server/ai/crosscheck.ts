@@ -1,111 +1,71 @@
 import "server-only";
 import { ConverseCommand, type Tool } from "@aws-sdk/client-bedrock-runtime";
 import { z } from "zod";
+import { reviewQuestions, scoreReview, type ReviewOutcome } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { bedrockClient, costMicros, models } from "../aws";
 import type { ExtractUsage } from "./extract";
 
 /**
- * Photo to Tactile, layer 3: a model from a different family (Amazon Nova) compares the original
- * image with a compact description of the extracted document and lists disagreements.
- * Different families make correlated mistakes less likely (ADR-005).
+ * Photo to Tactile, layer 3: blind review by a model from a different family (ADR-005).
+ *
+ * The engine derives factual questions with known answers from the extracted document
+ * (series or parallel, number of roots, turning point). The reviewer sees only the image and
+ * the questions, never our answers, and the comparison is deterministic. Asking "does this
+ * match?" was measured to fail: the reviewer flagged harmless naming and missed a parallel
+ * circuit drawn as series. Independent answers avoid that agreement bias.
  */
 
-const TOOL = "report_comparison";
+const TOOL = "answer_questions";
 
-export const CrosscheckResult = z.object({
-  agreement: z.number().min(0).max(1),
-  problems: z
-    .array(
-      z.object({
-        elementId: z.string().max(64).optional(),
-        severity: z.enum(["minor", "major"]),
-        description: z.string().max(300),
-      }),
-    )
-    .max(20),
+export type CrosscheckResult = ReviewOutcome & { reviewer: string };
+
+const Answers = z.object({
+  answers: z.array(z.object({ id: z.string().max(80), answer: z.string().max(200) })).max(20),
 });
-export type CrosscheckResult = z.infer<typeof CrosscheckResult>;
 
-const SYSTEM = `You are a careful reviewer. You compare a diagram image with a structured description that another system produced from it. Report only real disagreements you can see in the image: wrong values, missing or extra elements, wrong positions, wrong labels, wrong axis ranges. Do not report style differences. Answer only by calling ${TOOL}. "agreement" is 1 when the description matches the image perfectly and 0 when it describes a different diagram.`;
-
-/** A short, model-friendly view of the document: no styling, rounded numbers. */
-export function describeForReview(doc: TactileDoc): string {
-  const r = (n: number) => Math.round(n * 1000) / 1000;
-  const lines = [
-    `Title: ${doc.meta.title}`,
-    `Subject: ${doc.meta.subject}`,
-    `Axes: x from ${r(doc.space.x.min)} to ${r(doc.space.x.max)}, y from ${r(doc.space.y.min)} to ${r(doc.space.y.max)}`,
-    "Elements:",
-  ];
-  for (const el of doc.elements) {
-    switch (el.type) {
-      case "function":
-        lines.push(`- ${el.id}: function y = ${el.expr}${el.label ? ` (${el.label})` : ""}`);
-        break;
-      case "curve":
-        lines.push(`- ${el.id}: traced curve through ${el.points.length} points from (${el.points[0]!.map(r).join(", ")}) to (${el.points.at(-1)!.map(r).join(", ")})`);
-        break;
-      case "edge":
-        lines.push(`- ${el.id}: ${el.component ?? "connection"}${el.value ? ` ${el.value}` : ""} between ${el.from} and ${el.to}${el.label ? ` labelled ${el.label}` : ""}`);
-        break;
-      case "node":
-      case "point":
-        lines.push(`- ${el.id}: ${el.type} at (${el.at.map(r).join(", ")})${el.label ? ` labelled ${el.label}` : ""}`);
-        break;
-      case "label":
-        lines.push(`- ${el.id}: text "${el.text}" at (${el.at.map(r).join(", ")})`);
-        break;
-      case "segment":
-        lines.push(`- ${el.id}: segment from (${el.from.map(r).join(", ")}) to (${el.to.map(r).join(", ")})`);
-        break;
-      default:
-        lines.push(`- ${el.id}: ${el.type} with ${el.points.length} corners`);
-    }
-  }
-  if (doc.landmarks.length) {
-    lines.push("Landmarks:");
-    for (const lm of doc.landmarks) lines.push(`- ${lm.kind} at (${lm.at.map(r).join(", ")})`);
-  }
-  return lines.join("\n");
-}
+const SYSTEM = `You answer factual questions about a STEM diagram by looking carefully at the image. Answer each question from the image alone. Give the shortest possible answer: one of the offered choices, or a single number. If the image does not show enough to answer, answer "unsure". Never guess. Answer only by calling ${TOOL}.`;
 
 export async function crosscheck(input: {
   image: Uint8Array;
   format: "png" | "jpeg" | "webp" | "gif";
   doc: TactileDoc;
-}): Promise<{ ok: true; result: CrosscheckResult; usage: ExtractUsage } | { ok: false; error: string; usage: ExtractUsage }> {
+  deadline?: number;
+}): Promise<{ ok: true; result: CrosscheckResult | null; usage: ExtractUsage } | { ok: false; error: string; usage: ExtractUsage }> {
   const modelId = models.verify();
+  const usage: ExtractUsage = { model: modelId, inputTokens: 0, outputTokens: 0, costMicros: 0 };
+  const questions = reviewQuestions(input.doc);
+  if (questions.length === 0) return { ok: true, result: null, usage }; // nothing checkable: no cost
+
   const tools: Tool[] = [
     {
       toolSpec: {
         name: TOOL,
-        description: "Report how well the description matches the image.",
+        description: "Answer every question by id.",
         inputSchema: {
           json: {
             type: "object",
             properties: {
-              agreement: { type: "number", minimum: 0, maximum: 1 },
-              problems: {
+              answers: {
                 type: "array",
-                maxItems: 20,
                 items: {
                   type: "object",
-                  properties: {
-                    elementId: { type: "string" },
-                    severity: { type: "string", enum: ["minor", "major"] },
-                    description: { type: "string" },
-                  },
-                  required: ["severity", "description"],
+                  properties: { id: { type: "string" }, answer: { type: "string" } },
+                  required: ["id", "answer"],
                 },
               },
             },
-            required: ["agreement", "problems"],
+            required: ["answers"],
           } as never,
         },
       },
     },
   ];
+  const listed = questions
+    .map((q) => `- id "${q.id}": ${q.text}${q.kind === "choice" ? ` Choices: ${q.choices.join(", ")}.` : ""}`)
+    .join("\n");
+
+  const remaining = (input.deadline ?? Date.now() + 40_000) - Date.now();
   const response = await bedrockClient().send(
     new ConverseCommand({
       modelId,
@@ -115,25 +75,28 @@ export async function crosscheck(input: {
           role: "user",
           content: [
             { image: { format: input.format, source: { bytes: input.image } } },
-            { text: `Description produced from this image:\n${describeForReview(input.doc)}` },
+            { text: `Questions about this diagram:\n${listed}` },
           ],
         },
       ],
-      inferenceConfig: { maxTokens: 1500, temperature: 0 },
+      inferenceConfig: { maxTokens: 800, temperature: 0 },
       toolConfig: { tools, toolChoice: { tool: { name: TOOL } } },
     }),
-    { abortSignal: AbortSignal.timeout(40_000) },
+    { abortSignal: AbortSignal.timeout(Math.max(remaining, 1_000)) },
   );
-  const inTok = response.usage?.inputTokens ?? 0;
-  const outTok = response.usage?.outputTokens ?? 0;
-  const usage: ExtractUsage = { model: modelId, inputTokens: inTok, outputTokens: outTok, costMicros: costMicros(modelId, inTok, outTok) };
+  usage.inputTokens = response.usage?.inputTokens ?? 0;
+  usage.outputTokens = response.usage?.outputTokens ?? 0;
+  usage.costMicros = costMicros(modelId, usage.inputTokens, usage.outputTokens);
+
   const toolUse = response.output?.message?.content?.find((b) => b.toolUse?.name === TOOL)?.toolUse;
-  const parsed = CrosscheckResult.safeParse(toolUse?.input);
-  if (!parsed.success) return { ok: false, error: "The reviewer did not return a valid report", usage };
-  return { ok: true, result: parsed.data, usage };
+  const parsed = Answers.safeParse(toolUse?.input);
+  if (!parsed.success) return { ok: false, error: "The reviewer did not return answers", usage };
+  return { ok: true, result: { ...scoreReview(questions, parsed.data.answers), reviewer: modelId }, usage };
 }
 
-/** Combine deterministic and cross-model results into one confidence level. */
+const STRUCTURAL = /^(rel-|turning-kind|roots$|intersections$)/;
+
+/** Combine deterministic and blind-review results into one confidence level. */
 export function combineConfidence(
   deterministic: "high" | "medium" | "low",
   modelSelf: "high" | "medium" | "low",
@@ -141,10 +104,11 @@ export function combineConfidence(
 ): "high" | "medium" | "low" {
   const rank = { low: 0, medium: 1, high: 2 } as const;
   let level = Math.min(rank[deterministic], rank[modelSelf]);
-  if (review) {
-    const majors = review.problems.filter((p) => p.severity === "major").length;
-    if (review.agreement < 0.5 || majors >= 2) level = 0;
-    else if (review.agreement < 0.8 || majors === 1) level = Math.min(level, 1);
+  if (review && review.agreement !== null) {
+    // Structure (how parts connect, where a curve turns) changes what a student learns; a count is minor.
+    const structural = review.mismatches.some((m) => STRUCTURAL.test(m.id));
+    if (review.agreement < 0.5 || structural) level = 0;
+    else if (review.mismatches.length > 0) level = Math.min(level, 1);
   } else {
     level = Math.min(level, 1); // no independent check: never "high"
   }

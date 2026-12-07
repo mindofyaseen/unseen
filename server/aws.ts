@@ -41,6 +41,7 @@ export const models = {
 const PRICES: Record<string, { input: number; output: number }> = {
   "anthropic.claude-sonnet-4-6": { input: 3, output: 15 },
   "amazon.nova-2-lite": { input: 0.35, output: 2.8 },
+  "amazon.nova-pro": { input: 0.8, output: 3.2 },
   "qwen.qwen3-vl": { input: 0.6, output: 2.4 },
 };
 

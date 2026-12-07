@@ -18,7 +18,11 @@ Rules:
 2. Be faithful to the image. Never invent elements, values or labels that are not visible. If something is unreadable, leave it out and say so in narration.summary.
 3. Function graphs: when the equation is printed or can be read with certainty from labelled points, use a "function" element with "expr" in x (operators + - * / ^, functions sin cos tan sqrt abs exp ln log, constants pi and e). Otherwise trace the curve as a "curve" element with 20 to 200 points in graph coordinates.
 4. Use the diagram's own axis ranges and units for "space". Include every visible labelled point as a landmark with the correct kind (vertex, root, intercept, intersection, max, min).
-5. Circuits: every junction is a "node"; every wire or component between two junctions is an "edge" with "component" (wire, resistor, battery, capacitor, inductor, switch, bulb, diode, ammeter, voltmeter) and "value" with units exactly as printed (for example "100 ohm", "9 V"). Lay nodes out on a grid that preserves the picture's left, right, top and bottom.
+5. Circuits: topology matters more than anything else. Work in this order:
+   a. Find every junction and every corner where wires meet or turn; each is a "node" placed at its position in the picture.
+   b. Every straight wire piece and every component between two nodes is one "edge" with "component" (wire, resistor, battery, capacitor, inductor, switch, bulb, diode, ammeter, voltmeter) and "value" with units exactly as printed (for example "100 ohm", "9 V").
+   c. Components side by side between the same two rails are in PARALLEL: their edges connect to nodes on the same top rail and the same bottom rail. Components one after another along one path are in SERIES. Never turn a parallel circuit into a series one.
+   d. Before submitting, trace every closed loop and check that each edge's two ends touch exactly the wires they touch in the picture.
 6. Geometry: polygons, segments, points and labels in a coordinate frame that preserves proportions. Put measured lengths and angles in labels.
 7. Bar charts and data charts: use "polygon" bars or "curve" lines plus labels with the values.
 8. meta.subject is a dotted path such as math.functions, math.geometry, math.statistics or physics.circuits.
@@ -26,10 +30,35 @@ Rules:
 10. Set meta.confidence honestly: "low" if the photo is blurry, cropped or ambiguous.
 11. Ids start with a letter and use only letters, digits, _ or -.`;
 
-function toolSchema(): Record<string, unknown> {
-  const { $schema: _ignored, ...schema } = tactileJsonSchema();
-  void _ignored;
-  return schema;
+/** Keywords some Bedrock models' constrained decoders reject; dropping them only loosens the hint. */
+const UNSUPPORTED_KEYS = new Set(["$schema", "propertyNames"]);
+
+function stripKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripKeys);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !UNSUPPORTED_KEYS.has(k)).map(([k, v]) => [k, stripKeys(v)]));
+  }
+  return value;
+}
+
+/** The tool schema is guidance for the model; the Zod schema stays the real gate afterwards. */
+export function toolSchema(): Record<string, unknown> {
+  return stripKeys(tactileJsonSchema()) as Record<string, unknown>;
+}
+
+/**
+ * Harmless fixes for common model slips that would otherwise cost a repair round:
+ * a zero or negative grid step means "no grid", so drop it.
+ */
+export function normalizeCandidate(candidate: Record<string, unknown>): Record<string, unknown> {
+  const space = candidate.space as { grid?: Record<string, unknown> } | undefined;
+  const grid = space?.grid;
+  if (grid && typeof grid === "object") {
+    for (const k of ["major", "minor"]) {
+      if (k in grid && !(typeof grid[k] === "number" && (grid[k] as number) > 0)) delete grid[k];
+    }
+  }
+  return candidate;
 }
 
 export interface ExtractUsage {
@@ -108,7 +137,7 @@ export async function extractTactileDoc(input: {
     const toolUse = response.output?.message?.content?.find((b) => b.toolUse?.name === EXTRACT_TOOL)?.toolUse;
     if (!toolUse) return { ok: false, error: "The model did not return a document", usage, attempts: attempt };
 
-    const candidate = { ...(toolUse.input as Record<string, unknown>), schema: TACTILE_SCHEMA_ID, id: input.id };
+    const candidate = normalizeCandidate({ ...(toolUse.input as Record<string, unknown>), schema: TACTILE_SCHEMA_ID, id: input.id });
     const parsed = parseTactileDoc(candidate);
     if (parsed.ok) {
       const doc = parsed.doc;
