@@ -128,10 +128,14 @@ export async function runExtract(id: string): Promise<StepResult> {
     const image = await readImage(job.image_key);
     await query(`update public.ai_jobs set image_sha256 = $2 where id = $1`, [id, image.sha256]);
 
-    // Same image already converted: reuse it at zero cost.
+    // Same image and hint already converted with high confidence: reuse it at zero cost.
+    // Lower-confidence results are never reused, so a retry gets a fresh extraction.
     const { rows: cached } = await query<JobRow>(
-      `select * from public.ai_jobs where image_sha256 = $1 and status = 'done' and id <> $2 order by created_at desc limit 1`,
-      [image.sha256, id],
+      `select * from public.ai_jobs
+       where image_sha256 = $1 and status = 'done' and confidence = 'high' and id <> $2
+         and coalesce(hint, '') = coalesce($3, '')
+       order by created_at desc limit 1`,
+      [image.sha256, id, job.hint],
     );
     if (cached[0]?.doc) {
       const c = cached[0];
