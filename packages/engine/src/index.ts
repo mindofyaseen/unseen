@@ -48,3 +48,4 @@ export { KEY_BINDINGS, keyToAction, type KeyAction, type KeyBinding, type KeyInp
 export { AudioRenderer, type AudioRendererOptions } from "./audio";
 export { HAPTIC_PATTERNS, Haptics, detectHapticDriver, type HapticDriverKind } from "./haptics";
 export { SpeechBridge, type SpeechBridgeOptions, type SpeechMode } from "./speech";
+export { verifyTactileDoc, type Check, type CheckStatus, type VerificationReport } from "./verify";
