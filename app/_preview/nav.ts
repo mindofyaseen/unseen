@@ -1,0 +1,69 @@
+/**
+ * Temporary preview UI: the site map and the short guidance shown on each page.
+ * The flagship 3D interface replaces this folder (see docs/API_HANDOFF.md, "Temporary preview UI").
+ */
+
+export type NavItem = { href: string; label: string; steps: string[] };
+
+export const NAV: NavItem[] = [
+  { href: "/", label: "Home", steps: [] },
+  {
+    href: "/reference/challenge",
+    label: "Blindfold Challenge",
+    steps: [
+      "Play the 5 second sound legend first so you know what each sound means.",
+      "Press Start, then use the left and right arrow keys to move along the curve.",
+      "When the pitch stops rising and starts falling, you found the top. Press Enter to answer.",
+    ],
+  },
+  {
+    href: "/reference/explore",
+    label: "Explore STEM",
+    steps: [
+      "Pick a diagram from any of the seven STEM categories.",
+      "Press Start exploring, then use the arrow keys. Pitch is height, left and right ears are position.",
+      "Press L to jump between landmarks, W for where am I and H for all keys. Move the sliders to hear the shape change.",
+    ],
+  },
+  {
+    href: "/reference/photo",
+    label: "Photo",
+    steps: [
+      "Choose a clear photo of a graph or circuit (a textbook page works).",
+      "Wait about 20 seconds while AI reads it and a second check verifies it.",
+      "Read the confidence and the checks, then open it in the sound explorer.",
+    ],
+  },
+  {
+    href: "/reference/equation",
+    label: "Equation",
+    steps: [
+      "Type up to four equations, for example y = x^2 - 4x + 3.",
+      "Press Make diagram. No AI is used, so it is instant and exact.",
+      "Read the verification checks, then press Hear it to explore by sound.",
+    ],
+  },
+  {
+    href: "/reference/library",
+    label: "Library",
+    steps: ["Search diagrams that teachers have published.", "Open any result to explore it by sound."],
+  },
+  {
+    href: "/reference/teacher",
+    label: "Teacher",
+    steps: [
+      "Create a teacher account or sign in.",
+      "Add diagrams to your library, mark them as checked and publish them.",
+      "Create homework, share the 6 digit code and replay how each student solved it.",
+    ],
+  },
+  {
+    href: "/reference/homework",
+    label: "Homework",
+    steps: [
+      "Enter the code your teacher gave you and your name.",
+      "Explore the diagram by sound and do the task, for example drag the point to the top of the curve (Draw-Back).",
+      "Submit. Your teacher can replay every move you made.",
+    ],
+  },
+];

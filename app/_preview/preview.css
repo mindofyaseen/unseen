@@ -1,0 +1,337 @@
+/* Temporary preview UI styles. Scoped under .pv-root so removing app/_preview removes them all. */
+.pv-root {
+  --pv-bg: #0b0d12;
+  --pv-panel: #131a26;
+  --pv-panel-2: #18212f;
+  --pv-line: #2a3547;
+  --pv-text: #f2f4f8;
+  --pv-muted: #aab6c8;
+  --pv-accent: #8ab4ff;
+  --pv-gold: #ffd166;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.pv-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(11, 13, 18, 0.94);
+  border-bottom: 1px solid var(--pv-line);
+  backdrop-filter: blur(6px);
+}
+.pv-bar {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.pv-brand {
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--pv-text);
+  text-decoration: none;
+  margin-right: auto;
+}
+.pv-logo {
+  color: var(--pv-gold);
+}
+.pv-menu {
+  display: none;
+}
+.pv-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.pv-nav a {
+  display: block;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  color: var(--pv-muted);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.pv-nav a:hover {
+  color: var(--pv-text);
+  background: var(--pv-panel-2);
+}
+.pv-nav a[aria-current="page"] {
+  color: #0b0d12;
+  background: var(--pv-accent);
+  font-weight: 600;
+}
+@media (max-width: 860px) {
+  .pv-menu {
+    display: inline-block;
+  }
+  .pv-nav {
+    display: none;
+    width: 100%;
+  }
+  .pv-nav-open {
+    display: block;
+  }
+  .pv-nav ul {
+    flex-direction: column;
+  }
+}
+
+.pv-guide {
+  max-width: 46rem;
+  margin: 1.25rem auto 0;
+  padding: 0.9rem 1.2rem;
+  border: 1px solid #3b4d6b;
+  border-left: 4px solid var(--pv-gold);
+  border-radius: 10px;
+  background: var(--pv-panel);
+}
+.pv-guide ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.3rem;
+}
+.pv-guide li {
+  margin: 0.2rem 0;
+  color: var(--pv-muted);
+}
+
+.pv-content {
+  flex: 1;
+}
+.pv-content main {
+  max-width: 48rem;
+}
+.pv-content h1 {
+  font-size: 1.9rem;
+  margin-top: 0.5rem;
+}
+
+.pv-root select,
+.pv-root input[type="text"],
+.pv-root input[type="email"],
+.pv-root input[type="password"],
+.pv-root input[type="search"],
+.pv-root input:not([type]),
+.pv-root textarea {
+  font: inherit;
+  color: var(--pv-text);
+  background: var(--pv-panel-2);
+  border: 1px solid var(--pv-line);
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+}
+.pv-root button:hover {
+  background: #1d2e4d;
+}
+.pv-root fieldset {
+  background: var(--pv-panel);
+  padding: 0.8rem 1rem;
+}
+
+.pv-canvas {
+  width: 100%;
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--pv-line);
+}
+
+.pv-footer {
+  border-top: 1px solid var(--pv-line);
+  color: var(--pv-muted);
+  font-size: 0.9rem;
+}
+.pv-footer p {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* Landing */
+.pv-landing {
+  max-width: 72rem !important;
+}
+.pv-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 2rem;
+  align-items: center;
+  padding: 1rem 0 2rem;
+}
+@media (max-width: 860px) {
+  .pv-hero {
+    grid-template-columns: 1fr;
+  }
+}
+.pv-hero h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  margin: 0 0 0.8rem;
+}
+.pv-lead {
+  font-size: 1.15rem;
+  color: var(--pv-muted);
+}
+.pv-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1.2rem;
+}
+.pv-btn {
+  display: inline-block;
+  padding: 0.7rem 1.2rem;
+  border-radius: 10px;
+  border: 1px solid var(--pv-accent);
+  color: var(--pv-text);
+  background: #142036;
+  text-decoration: none;
+  font-weight: 600;
+}
+.pv-btn-primary {
+  background: var(--pv-accent);
+  color: #0b0d12;
+}
+.pv-btn:hover {
+  filter: brightness(1.1);
+}
+
+.pv-panel {
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 1rem;
+}
+.pv-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+.pv-tabs button {
+  font-size: 0.85rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border-color: var(--pv-line);
+  background: var(--pv-panel-2);
+}
+.pv-tabs button[aria-pressed="true"] {
+  background: var(--pv-gold);
+  color: #0b0d12;
+  border-color: var(--pv-gold);
+  font-weight: 600;
+}
+.pv-caption {
+  color: var(--pv-muted);
+  font-size: 0.95rem;
+  margin: 0.6rem 0 0;
+}
+
+.pv-section {
+  margin: 2.5rem 0;
+}
+.pv-section > h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.3rem;
+}
+.pv-section > p {
+  color: var(--pv-muted);
+  margin-top: 0;
+}
+.pv-cards {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+}
+.pv-card {
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+}
+.pv-card h3 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 1.15rem;
+}
+.pv-card p {
+  color: var(--pv-muted);
+  margin: 0 0 0.6rem;
+}
+.pv-card ul {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  color: var(--pv-muted);
+  font-size: 0.93rem;
+}
+.pv-card .pv-btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.pv-icon {
+  font-size: 1.6rem;
+}
+.pv-chip {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--pv-line);
+  color: var(--pv-muted);
+}
+.pv-chip-live {
+  border-color: #3f7d4a;
+  color: #9be38f;
+}
+.pv-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+}
+.pv-steps li {
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+  color: var(--pv-muted);
+}
+.pv-steps strong {
+  display: block;
+  color: var(--pv-text);
+  margin-bottom: 0.2rem;
+}
+
+/* Verification report */
+.pv-checks {
+  list-style: none;
+  padding: 0;
+}
+.pv-checks li {
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid var(--pv-line);
+  margin: 0.3rem 0;
+  background: var(--pv-panel);
+  border-radius: 6px;
+}
+.pv-check-pass {
+  border-left-color: #5cb85c !important;
+}
+.pv-check-warn {
+  border-left-color: #f0ad4e !important;
+}
+.pv-check-fail {
+  border-left-color: #e5534b !important;
+}

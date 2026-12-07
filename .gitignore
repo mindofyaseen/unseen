@@ -49,3 +49,9 @@ amplify.local.json
 /tmp/
 
 /amplify.local.json
+
+# Well-Architected review artifacts (confidential, never committed)
+.wa-review-run
+aws-well-architected-review-ledger/
+aws-well-architected-review-report.md
+aws-well-architected-review.json
