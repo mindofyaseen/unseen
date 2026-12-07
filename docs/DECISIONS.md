@@ -67,3 +67,8 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 ## ADR-015 Cached results only when they are trustworthy
 **Decision:** A finished job is reused for an identical image (same SHA-256 and same hint) only when its confidence is `high`.
 **Why:** Reusing a low-confidence result made a retry return the same wrong circuit. A retry must get a fresh extraction.
+
+## ADR-016 Well-Architected reviews at every milestone
+**Decision:** At the end of every major phase and every infrastructure or backend milestone, load the `aws-well-architected-review` skill and run a full review of all six pillars plus the Generative AI Lens. Repeat after fixes until every pillar scores 5 of 5 or each remaining gap has a written reason. Tracked findings and the review log live in [WELL_ARCHITECTED.md](WELL_ARCHITECTED.md).
+**Why:** The architecture spans Amplify, Postgres, Bedrock, S3, AppSync Events and scheduled jobs. Small gaps compound, and the judges look for AWS best practice.
+**Revisit:** Never. The cadence can change, the rule stays.

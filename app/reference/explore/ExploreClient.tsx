@@ -21,6 +21,8 @@ export default function ExploreClient() {
   const [DOCS, setDocs] = useState<Record<string, TactileDoc>>(FIXTURE_DOCS);
   const [docId, setDocId] = useState(Object.keys(FIXTURE_DOCS)[0]!);
   const [voice, setVoice] = useState(true);
+  const [musical, setMusical] = useState(true);
+  const [guiding, setGuiding] = useState(false);
   const [active, setActive] = useState(false);
   const [params, setParams] = useState<Record<string, number>>({});
   const [status, setStatus] = useState("");
@@ -37,6 +39,7 @@ export default function ExploreClient() {
 
   async function begin() {
     const audio = (audioRef.current ??= new AudioRenderer());
+    audio.setStyle(musical ? "musical" : "precise");
     await audio.start();
     const speech = (speechRef.current ??= new SpeechBridge({
       mode: voice ? "voice" : "screen-reader",
@@ -62,6 +65,22 @@ export default function ExploreClient() {
     setActive(true);
     explorer.command({ type: "describe" });
     requestAnimationFrame(() => stageRef.current?.focus());
+  }
+
+  async function playGuide() {
+    const audio = (audioRef.current ??= new AudioRenderer());
+    const speech = (speechRef.current ??= new SpeechBridge({
+      mode: voice ? "voice" : "screen-reader",
+      politeRegion: politeRef.current,
+      assertiveRegion: assertiveRef.current,
+    }));
+    speech.setMode(voice ? "voice" : "screen-reader");
+    setGuiding(true);
+    try {
+      await audio.playLegend((text) => speech.speak(text));
+    } finally {
+      setGuiding(false);
+    }
   }
 
   function stop() {
@@ -128,7 +147,23 @@ export default function ExploreClient() {
         </label>{" "}
         <label>
           <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Built-in voice
+        </label>{" "}
+        <label>
+          <input
+            type="checkbox"
+            checked={musical}
+            onChange={(e) => {
+              setMusical(e.target.checked);
+              audioRef.current?.setStyle(e.target.checked ? "musical" : "precise");
+            }}
+          />{" "}
+          Musical notes (off: smooth, exact pitch)
         </label>
+      </p>
+      <p>
+        <button type="button" onClick={() => void playGuide()} disabled={guiding} aria-disabled={guiding}>
+          {guiding ? "Playing the sound guide" : "Play the sound guide (1 minute)"}
+        </button>
       </p>
 
       {!active ? (

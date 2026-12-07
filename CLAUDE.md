@@ -9,6 +9,7 @@ Unseen turns any browser into a hardware-free spatial audio, haptic, Braille and
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
 - [docs/FEATURES.md](docs/FEATURES.md): feature list, tiers and status
 - [docs/API_HANDOFF.md](docs/API_HANDOFF.md): frontend ownership, imports and accessibility contract
+- [docs/WELL_ARCHITECTED.md](docs/WELL_ARCHITECTED.md): review log and tracked findings WA-1 to WA-4
 
 ## Repo layout
 
@@ -53,3 +54,4 @@ TypeScript monorepo (npm workspaces). Next.js on AWS Amplify Gen 3 (`aws amplify
 - Audio must carry every feature alone. Never make a task depend on vision or vibration.
 - Docs and code comments in clear English. No em dashes, no en dashes and no Oxford commas.
 - When the API or packages change, update `docs/API_HANDOFF.md` in the same change.
+- At the end of every major phase and every infra or backend milestone, load the `aws-well-architected-review` skill and run a full review (6 pillars plus the GenAI Lens). Repeat until every pillar scores 5 of 5. Verify the open findings in `docs/WELL_ARCHITECTED.md` (WA-1 classroom channel isolation, WA-2 prompt injection on extraction text, WA-3 model fallback, WA-4 structured AI logs) before closing a phase.
