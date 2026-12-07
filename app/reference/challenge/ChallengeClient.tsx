@@ -11,8 +11,10 @@ import {
   KEY_BINDINGS,
   SpeechBridge,
   keyToAction,
+  soundForScore,
   type ChallengeResult,
 } from "@unseen/engine";
+import SoundLegend from "../SoundLegend";
 
 /**
  * Headless reference client for the Blindfold Challenge (F01, F22).
@@ -53,11 +55,11 @@ export default function ChallengeClient() {
 
   const finish = useCallback(() => {
     const challenge = challengeRef.current;
-    if (!challenge || challenge.finished) return;
+    if (!challenge || challenge.finished || !challenge.started) return;
     stopTimer();
     const r = challenge.lock();
     audioRef.current?.silence();
-    audioRef.current?.playCue({ kind: r.score >= 60 ? "success" : "lock", pan: 0 });
+    audioRef.current?.play(soundForScore(r.score));
     hapticsRef.current?.pulse({ kind: r.score >= 60 ? "success" : "lock", pan: 0 });
     speechRef.current?.say({ text: r.summary, priority: "assertive" });
     setResult(r);
@@ -102,25 +104,47 @@ export default function ChallengeClient() {
     setResult(null);
     setPhase("playing");
     setSecondsLeft(spec.timeLimitSec);
+    requestAnimationFrame(() => stageRef.current?.focus());
+    // Prompt, a three tick countdown, then the start chord: the timer only runs after "go".
+    await speech.speak(spec.prompt, "assertive");
+    for (let i = 0; i < 3; i++) await audio.playAndWait("countdown");
+    audio.play("go");
     challenge.start();
-    speech.say({ text: spec.prompt, priority: "assertive" });
 
     stopTimer();
     const deadline = Date.now() + spec.timeLimitSec * 1000;
+    let warned = false;
     timerRef.current = setInterval(() => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setSecondsLeft(left);
-      if (left === 10) speech.say({ text: "10 seconds left", priority: "polite" });
-      if (left === 0) finish();
+      if (left === 10 && !warned) {
+        warned = true;
+        audio.play("warning");
+        speech.say({ text: "10 seconds left", priority: "polite" });
+      }
+      if (left === 0) {
+        audio.play("time-up");
+        finish();
+      }
     }, 250);
-    requestAnimationFrame(() => stageRef.current?.focus());
   }, [diagramId, spec, voice, finish]);
+
+  const getAudio = () => (audioRef.current ??= new AudioRenderer({ style: "precise" }));
+  const speakLegend = (text: string) => {
+    const speech = (speechRef.current ??= new SpeechBridge({
+      mode: voice ? "voice" : "screen-reader",
+      politeRegion: politeRef.current,
+      assertiveRegion: assertiveRef.current,
+    }));
+    speech.setMode(voice ? "voice" : "screen-reader");
+    return speech.speak(text);
+  };
 
   useEffect(() => {
     if (phase !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
       const challenge = challengeRef.current;
-      if (!challenge) return;
+      if (!challenge?.started) return; // ignore keys during the countdown
       if (e.key === "Escape") {
         e.preventDefault();
         finish();
@@ -187,6 +211,8 @@ export default function ChallengeClient() {
               {phase === "done" ? "Play again" : "Start blindfolded"}
             </button>
           </p>
+
+          <SoundLegend getAudio={getAudio} speak={speakLegend} />
 
           {result && (
             <section aria-labelledby="result-heading">

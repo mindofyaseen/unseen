@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { assertTactileDoc, parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
+import SoundLegend from "../SoundLegend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, speakPoint } from "@unseen/engine";
 
 /**
@@ -22,7 +23,6 @@ export default function ExploreClient() {
   const [docId, setDocId] = useState(Object.keys(FIXTURE_DOCS)[0]!);
   const [voice, setVoice] = useState(true);
   const [musical, setMusical] = useState(true);
-  const [guiding, setGuiding] = useState(false);
   const [active, setActive] = useState(false);
   const [params, setParams] = useState<Record<string, number>>({});
   const [status, setStatus] = useState("");
@@ -65,22 +65,6 @@ export default function ExploreClient() {
     setActive(true);
     explorer.command({ type: "describe" });
     requestAnimationFrame(() => stageRef.current?.focus());
-  }
-
-  async function playGuide() {
-    const audio = (audioRef.current ??= new AudioRenderer());
-    const speech = (speechRef.current ??= new SpeechBridge({
-      mode: voice ? "voice" : "screen-reader",
-      politeRegion: politeRef.current,
-      assertiveRegion: assertiveRef.current,
-    }));
-    speech.setMode(voice ? "voice" : "screen-reader");
-    setGuiding(true);
-    try {
-      await audio.playLegend((text) => speech.speak(text));
-    } finally {
-      setGuiding(false);
-    }
   }
 
   function stop() {
@@ -160,11 +144,18 @@ export default function ExploreClient() {
           Musical notes (off: smooth, exact pitch)
         </label>
       </p>
-      <p>
-        <button type="button" onClick={() => void playGuide()} disabled={guiding} aria-disabled={guiding}>
-          {guiding ? "Playing the sound guide" : "Play the sound guide (1 minute)"}
-        </button>
-      </p>
+      <SoundLegend
+        getAudio={() => (audioRef.current ??= new AudioRenderer())}
+        speak={(text) => {
+          const speech = (speechRef.current ??= new SpeechBridge({
+            mode: voice ? "voice" : "screen-reader",
+            politeRegion: politeRef.current,
+            assertiveRegion: assertiveRef.current,
+          }));
+          speech.setMode(voice ? "voice" : "screen-reader");
+          return speech.speak(text);
+        }}
+      />
 
       {!active ? (
         <button type="button" onClick={() => void begin()}>
