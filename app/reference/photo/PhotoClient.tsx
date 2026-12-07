@@ -39,9 +39,11 @@ async function postJson<T>(url: string, body?: unknown): Promise<{ ok: boolean; 
 
 /** Run one pipeline step; if the gateway times out, the server keeps working, so poll the job. */
 async function step(id: string, name: "extract" | "check", until: Job["status"][]): Promise<Job> {
-  const r = await postJson<Job & { error?: string }>(`/api/ai/jobs/${id}/${name}`);
-  if (r.ok) return r.data;
-  if (r.status !== 502 && r.status !== 504) throw new Error(r.data.error ?? `step failed (${r.status})`);
+  // The step streams: HTTP 200 always, a failure carries `error` and `httpStatus` in the body.
+  const r = await postJson<Job & { error?: string; httpStatus?: number }>(`/api/ai/jobs/${id}/${name}`);
+  if (r.ok && !r.data.httpStatus) return r.data;
+  const code = r.data.httpStatus ?? r.status;
+  if (code !== 502 && code !== 504) throw new Error(r.data.error ?? `step failed (${code})`);
   for (let i = 0; i < 30; i++) {
     await new Promise((res) => setTimeout(res, 2000));
     const job = (await (await fetch(`/api/ai/jobs/${id}`)).json()) as Job;
