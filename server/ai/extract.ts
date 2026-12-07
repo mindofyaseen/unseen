@@ -54,9 +54,9 @@ export function normalizeCandidate(candidate: Record<string, unknown>): Record<s
   const space = candidate.space as { grid?: Record<string, unknown> } | undefined;
   const grid = space?.grid;
   if (grid && typeof grid === "object") {
-    for (const k of ["major", "minor"]) {
-      if (k in grid && !(typeof grid[k] === "number" && (grid[k] as number) > 0)) delete grid[k];
-    }
+    const ok = (v: unknown) => typeof v === "number" && v > 0;
+    if (!ok(grid.major)) delete space!.grid; // no usable major step: no grid at all
+    else if ("minor" in grid && !ok(grid.minor)) delete grid.minor;
   }
   return candidate;
 }
@@ -70,7 +70,7 @@ export interface ExtractUsage {
 
 export type ExtractResult =
   | { ok: true; doc: TactileDoc; usage: ExtractUsage; attempts: number }
-  | { ok: false; error: string; issues?: SchemaIssue[]; usage: ExtractUsage; attempts: number };
+  | { ok: false; error: string; issues?: SchemaIssue[]; usage: ExtractUsage; attempts: number; timedOut?: boolean };
 
 function issuesText(issues: SchemaIssue[]): string {
   return issues
@@ -117,7 +117,8 @@ export async function extractTactileDoc(input: {
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const remaining = deadline - Date.now();
-    if (remaining < 8_000) return { ok: false, error: "Out of time before the document validated", usage, attempts: attempt - 1 };
+    // A repair round needs real time; without it, fail fast so the client can retry the step.
+    if (remaining < (attempt === 1 ? 8_000 : 20_000)) return { ok: false, error: "Out of time before the document validated", usage, attempts: attempt - 1, timedOut: true };
     const response = await bedrockClient().send(
       new ConverseCommand({
         modelId,
