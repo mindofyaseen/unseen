@@ -36,6 +36,10 @@ export default function Page() {
           solved it.
         </li>
         <li>
+          <Link href="/reference/join">Join a live class</Link>: enter the teacher&apos;s 6 digit code and hear the diagram
+          change live.
+        </li>
+        <li>
           <Link href="/reference/homework">Homework</Link>: enter a code from your teacher and solve it by sound.
         </li>
       </ul>

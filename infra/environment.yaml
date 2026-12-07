@@ -16,6 +16,12 @@ Parameters:
     Type: CommaDelimitedList
     Description: Foundation model id prefixes the app may invoke.
     Default: "anthropic.claude-sonnet-4-6,amazon.nova-2-lite,qwen.qwen3-vl"
+  EventsApiKeyExpires:
+    Type: Number
+    Description: >
+      Expiry of the public subscribe-only AppSync Events API key, in epoch seconds rounded down to the hour.
+      At most 365 days ahead; renew by redeploying with a later value.
+    Default: 1827619200 # 2027-12-01T00:00:00Z
 
 Conditions:
   IsProduction: !Equals [!Ref EnvName, production]
@@ -86,6 +92,64 @@ Resources:
               - !Sub "${MediaBucket.Arn}/*"
             Condition:
               Bool: { "aws:SecureTransport": "false" }
+
+  # Live Inclusive Classroom realtime (ADR-002, WA-1). Students subscribe with the public API key,
+  # only the server publishes (IAM). The onSubscribe handler is the channel lock: wildcard
+  # subscriptions are a built-in feature with no off switch, so any path other than
+  # /class/<32 hex chars> is rejected.
+  EventsApi:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: !Sub "${AppName}-${EnvName}-events"
+      EventConfig:
+        AuthProviders:
+          - AuthType: API_KEY
+          - AuthType: AWS_IAM
+        ConnectionAuthModes:
+          - AuthType: API_KEY
+          - AuthType: AWS_IAM
+        DefaultPublishAuthModes:
+          - AuthType: AWS_IAM
+        DefaultSubscribeAuthModes:
+          - AuthType: API_KEY
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
+
+  EventsApiKey:
+    Type: AWS::AppSync::ApiKey
+    Properties:
+      ApiId: !GetAtt EventsApi.ApiId
+      Description: Public subscribe-only key shipped to browsers. Not a secret; isolation rests on the channel lock.
+      Expires: !Ref EventsApiKeyExpires
+
+  ClassNamespace:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt EventsApi.ApiId
+      Name: class
+      PublishAuthModes:
+        - AuthType: AWS_IAM
+      SubscribeAuthModes:
+        - AuthType: API_KEY
+      CodeHandlers: |
+        import { util } from '@aws-appsync/utils';
+
+        const HEX = '0123456789abcdef';
+
+        export function onSubscribe(ctx) {
+          const path = ctx.info.channel.path;
+          const segments = ctx.info.channel.segments;
+          const id = segments.length === 2 ? segments[1] : '';
+          const ok =
+            path.indexOf('*') === -1 &&
+            segments[0] === 'class' &&
+            id.length === 32 &&
+            id.split('').every((c) => HEX.indexOf(c) !== -1);
+          if (!ok) {
+            util.unauthorized();
+          }
+        }
 
   AmplifyEnvironmentRole:
     Type: AWS::IAM::Role
@@ -173,6 +237,14 @@ Resources:
                 Effect: Allow
                 Action: polly:SynthesizeSpeech
                 Resource: "*"
+              - Sid: ClassroomConnect
+                Effect: Allow
+                Action: appsync:EventConnect
+                Resource: !GetAtt EventsApi.ApiArn
+              - Sid: ClassroomPublish
+                Effect: Allow
+                Action: appsync:EventPublish
+                Resource: !GetAtt ClassNamespace.ChannelNamespaceArn
       Tags:
         - { Key: app, Value: !Ref AppName }
         - { Key: env, Value: !Ref EnvName }
@@ -182,3 +254,10 @@ Outputs:
     Value: !GetAtt AmplifyEnvironmentRole.Arn
   MediaBucketName:
     Value: !Ref MediaBucket
+  EventsHttpDomain:
+    Value: !GetAtt EventsApi.Dns.Http
+  EventsRealtimeDomain:
+    Value: !GetAtt EventsApi.Dns.Realtime
+  EventsApiKeyValue:
+    Description: Public subscribe-only key (set as UNSEEN_EVENTS_API_KEY; not a secret).
+    Value: !GetAtt EventsApiKey.ApiKey

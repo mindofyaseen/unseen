@@ -5,6 +5,9 @@ import { parseTactileDoc, type Task, type TactileDoc } from "@unseen/tactile-sch
 import { Explorer, PRESET_CATEGORIES, buildReplay, drawBackTask, presets, speakPoint, type GradeResult, type HomeworkAction } from "@unseen/engine";
 import { backend, friendlyError } from "@/lib/backend";
 import { useVoice } from "../useVoice";
+import type { CreateResponse, ClassSnapshot, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
+import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
+import DiagramCanvas from "../../_preview/DiagramCanvas";
 
 /**
  * Teacher reference page (F09, F13, F14): sign in, build the Open Tactile Library, set homework
@@ -92,6 +95,7 @@ export default function TeacherClient() {
             <>
               <Library setMessage={setMessage} />
               <Homework setMessage={setMessage} />
+              <LiveClass setMessage={setMessage} />
             </>
           )}
         </>
@@ -664,5 +668,220 @@ function Replay({ doc, task, submission }: { doc: TactileDoc; task: Task; submis
         </ol>
       </details>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- live classroom (F10)
+
+const SIGNAL_TEXT: Record<SignalKind, string> = { joined: "joined", found: "found it", help: "needs help", left: "left" };
+
+/**
+ * Teacher side of the Live Inclusive Classroom. Start a class, read the 6 digit code aloud,
+ * move sliders (coalesced to at most 10 changes per second) and hear who found it or needs help.
+ */
+function LiveClass({ setMessage }: { setMessage: (m: string) => void }) {
+  const { rows: library } = useMyDiagrams();
+  const voice = useVoice();
+  const { politeRef, assertiveRef } = voice;
+  const [source, setSource] = useState(`preset:${(PRESET_DOCS.find((p) => p.doc.params.length > 0) ?? PRESET_DOCS[0]!).doc.id}`);
+  const [room, setRoom] = useState<{ code: string; snapshot: ClassSnapshot } | null>(null);
+  const [values, setValues] = useState<Record<string, number>>({});
+  const [signals, setSignals] = useState<TeacherEvent[]>([]);
+  const [status, setStatus] = useState<LiveStatus>("closed");
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const channelRef = useRef<LiveChannel<TeacherEvent> | null>(null);
+  const lastIdRef = useRef(0);
+  const pendingRef = useRef<Record<string, number>>({});
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const picked: TactileDoc | undefined = source.startsWith("lib:")
+    ? library.find((r) => `lib:${r.id}` === source)?.doc
+    : PRESET_DOCS.find((p) => `preset:${p.doc.id}` === source)?.doc;
+
+  useEffect(() => () => channelRef.current?.close(), []);
+
+  function addSignals(list: TeacherEvent[]) {
+    const fresh = list.filter((s) => s.id > lastIdRef.current);
+    if (fresh.length === 0) return;
+    lastIdRef.current = Math.max(...fresh.map((s) => s.id));
+    setSignals((old) => [...fresh.reverse(), ...old].slice(0, 200));
+    for (const s of fresh) {
+      voice.audio().play(s.kind === "help" ? "teacher" : s.kind === "left" ? "leave" : s.kind === "found" ? "saved" : "join");
+      voice.speech().say({ text: `${s.name} ${SIGNAL_TEXT[s.kind]}.`, priority: s.kind === "help" ? "assertive" : "polite" });
+    }
+  }
+
+  async function send(change: Record<string, unknown>, code = room?.code) {
+    if (!code) return null;
+    const res = await fetch(`/api/classrooms/${code}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(change),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { snapshot?: ClassSnapshot; error?: string } | null;
+    if (!res?.ok || !body?.snapshot) {
+      setError(body?.error === "sign_in_required" ? "Your sign-in expired. Sign in again." : `The class did not get that change: ${body?.error ?? "server unreachable"}.`);
+      return null;
+    }
+    setError("");
+    return body.snapshot;
+  }
+
+  async function start() {
+    if (!picked) return setError("Choose a diagram.");
+    await voice.audio().start();
+    const res = await fetch("/api/classrooms", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: picked.meta.title, doc: picked }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as (CreateResponse & { error?: string }) | null;
+    if (!res?.ok || !body?.code) return setError(`The class did not start: ${body?.error ?? "server unreachable"}.`);
+    setError("");
+    setRoom({ code: body.code, snapshot: body.snapshot });
+    setValues(Object.fromEntries(picked.params.map((p) => [p.id, p.value])));
+    setSignals([]);
+    lastIdRef.current = 0;
+    setMessage(`Live class started. The code is ${body.code.split("").join(" ")}. Students open the Join class page.`);
+    channelRef.current?.close();
+    const code = body.code;
+    const channel = new LiveChannel<TeacherEvent>({
+      connection: body.events,
+      onEvent: (e) => addSignals([e]),
+      onStatus: setStatus,
+      poll: async () => {
+        const r = await fetch(`/api/classrooms/${code}/signals?after=${lastIdRef.current}`, { cache: "no-store" });
+        if (r.ok) addSignals(((await r.json()) as { signals: TeacherEvent[] }).signals);
+      },
+    });
+    channelRef.current = channel;
+    channel.start();
+  }
+
+  /** Slider moves are coalesced: at most one request every 100 ms, carrying the latest values. */
+  function move(id: string, value: number) {
+    setValues((v) => ({ ...v, [id]: value }));
+    pendingRef.current[id] = value;
+    if (timerRef.current) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      const params = pendingRef.current;
+      pendingRef.current = {};
+      void send({ params });
+    }, 100);
+  }
+
+  async function swap() {
+    if (!picked || !room) return;
+    const s = await send({ doc: picked, title: picked.meta.title });
+    if (s) {
+      setRoom({ code: room.code, snapshot: s });
+      setValues(Object.fromEntries(picked.params.map((p) => [p.id, p.value])));
+      setMessage(`The class now sees ${picked.meta.title}.`);
+    }
+  }
+
+  async function speak(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    if (await send({ message: text.trim() })) {
+      setMessage("Message sent. Every student hears it.");
+      setText("");
+    }
+  }
+
+  async function end() {
+    if (!room) return;
+    await send({ end: true });
+    channelRef.current?.close();
+    channelRef.current = null;
+    setRoom(null);
+    setStatus("closed");
+    setMessage("The class has ended.");
+  }
+
+  const doc = room?.snapshot.doc;
+  const roster = new Map<string, SignalKind>();
+  for (const s of [...signals].reverse()) roster.set(s.name, s.kind);
+
+  return (
+    <section aria-labelledby="live-h">
+      <div ref={politeRef} aria-live="polite" className="sr-only" />
+      <div ref={assertiveRef} aria-live="assertive" className="sr-only" />
+      <h2 id="live-h">Live class</h2>
+      <p>Show one diagram to the whole class. Every student hears it change the moment you move a slider.</p>
+      <p>
+        <label>
+          Diagram <DocPicker value={source} onChange={setSource} extra={library} />
+        </label>{" "}
+        {!room ? (
+          <button type="button" onClick={() => void start()}>
+            Start live class
+          </button>
+        ) : (
+          <button type="button" onClick={() => void swap()}>
+            Show this diagram to the class
+          </button>
+        )}
+      </p>
+      <p role="alert">{error}</p>
+
+      {room && doc && (
+        <>
+          <p style={{ fontSize: "1.6rem" }}>
+            Class code: <strong aria-label={room.code.split("").join(" ")}>{room.code}</strong>
+          </p>
+          <p>
+            Students open <a href={`/reference/join?code=${room.code}`}>/reference/join</a> and type the code.{" "}
+            {status === "live" ? "Live connection ready." : status === "polling" ? "Live connection lost; checking every 2 seconds." : "Connecting."}
+          </p>
+          <DiagramCanvas doc={doc} params={values} />
+          {doc.params.length > 0 && (
+            <fieldset>
+              <legend>Move these and every student hears the change</legend>
+              {doc.params.map((p) => (
+                <p key={p.id}>
+                  <label>
+                    {p.label}: {values[p.id] ?? p.value}{" "}
+                    <input
+                      type="range"
+                      min={p.min}
+                      max={p.max}
+                      step={p.step}
+                      value={values[p.id] ?? p.value}
+                      onChange={(e) => move(p.id, Number(e.target.value))}
+                    />
+                  </label>
+                </p>
+              ))}
+            </fieldset>
+          )}
+          <form onSubmit={(e) => void speak(e)}>
+            <label>
+              Say to the class <input maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+            </label>{" "}
+            <button type="submit">Send</button>
+          </form>
+          <h3>Students ({roster.size})</h3>
+          {roster.size === 0 ? (
+            <p>No one has joined yet.</p>
+          ) : (
+            <ul>
+              {[...roster].map(([n, k]) => (
+                <li key={n}>
+                  {n}: {SIGNAL_TEXT[k]}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p>
+            <button type="button" onClick={() => void end()}>
+              End class
+            </button>
+          </p>
+        </>
+      )}
+    </section>
   );
 }
