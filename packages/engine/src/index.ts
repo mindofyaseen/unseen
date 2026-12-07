@@ -45,7 +45,7 @@ export {
 } from "./explorer";
 export { BlindfoldChallenge, DEFAULT_CHALLENGES, ratingFor, scoreFromError, type ChallengeResult, type ChallengeSpec } from "./challenge";
 export { KEY_BINDINGS, keyToAction, type KeyAction, type KeyBinding, type KeyInput } from "./keymap";
-export { AudioRenderer, type AudioRendererOptions } from "./audio";
+export { AudioRenderer, loudnessBalance, quantizeToScale, type AudioRendererOptions, type LegendStep, type SoundStyle } from "./audio";
 export { HAPTIC_PATTERNS, Haptics, detectHapticDriver, type HapticDriverKind } from "./haptics";
 export { SpeechBridge, type SpeechBridgeOptions, type SpeechMode } from "./speech";
 export { verifyTactileDoc, type Check, type CheckStatus, type VerificationReport } from "./verify";

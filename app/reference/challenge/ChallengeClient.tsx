@@ -80,7 +80,7 @@ export default function ChallengeClient() {
   }, []);
 
   const start = useCallback(async () => {
-    const audio = (audioRef.current ??= new AudioRenderer());
+    const audio = (audioRef.current ??= new AudioRenderer({ style: "precise" }));
     await audio.start();
     const speech = (speechRef.current ??= new SpeechBridge({
       mode: voice ? "voice" : "screen-reader",
@@ -180,7 +180,7 @@ export default function ChallengeClient() {
           </p>
 
           <p>
-            <button type="button" onClick={() => void (audioRef.current ??= new AudioRenderer()).headphoneCheck()}>
+            <button type="button" onClick={() => void (audioRef.current ??= new AudioRenderer({ style: "precise" })).headphoneCheck()}>
               Test headphones (left, then right)
             </button>{" "}
             <button type="button" onClick={() => void start()}>

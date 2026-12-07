@@ -72,6 +72,32 @@ export class SpeechBridge {
     }
   }
 
+  /**
+   * Say something and resolve when it has probably been heard: on the utterance's end event in
+   * voice mode, or after an estimated reading time for screen readers. Used by guided sequences
+   * such as the sound legend.
+   */
+  speak(text: string, priority: Speech["priority"] = "polite"): Promise<void> {
+    const estimate = 500 + text.length * 65;
+    if (this.options.mode === "voice" && typeof speechSynthesis !== "undefined") {
+      return new Promise((resolve) => {
+        this.last = { text, priority } as Speech;
+        const region = priority === "assertive" ? this.options.assertiveRegion : this.options.politeRegion;
+        if (region) region.textContent = text;
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = this.options.lang ?? "en-US";
+        u.rate = this.options.rate ?? 1.05;
+        const done = () => resolve();
+        u.onend = done;
+        u.onerror = done;
+        setTimeout(done, estimate * 2); // some browsers never fire onend
+        speechSynthesis.speak(u);
+      });
+    }
+    this.say({ text, priority } as Speech);
+    return new Promise((r) => setTimeout(r, estimate));
+  }
+
   private cancelVoice(): void {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   }
