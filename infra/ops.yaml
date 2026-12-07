@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Unseen operations: a scheduled health ping that keeps the Amplify Gen 3 backend from pausing
+  (the free plan pauses a backend after 7 idle days) and alarms when the site is unhealthy.
+  Event Function (On-Demand) triggered by EventBridge Scheduler. See F23 and ADR-007.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: unseen
+  EnvName:
+    Type: String
+    AllowedValues: [preview, production]
+  HealthUrl:
+    Type: String
+    Description: Full URL of the environment's /api/health route.
+    AllowedPattern: "^https://.+/api/health$"
+  ScheduleExpression:
+    Type: String
+    Default: "rate(12 hours)"
+
+Resources:
+  PingerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AppName}-${EnvName}-pinger"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: logs-and-metrics
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AppName}-${EnvName}-pinger:*"
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals: { "cloudwatch:namespace": "Unseen" }
+
+  PingerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${EnvName}-pinger"
+      RetentionInDays: 30
+
+  Pinger:
+    Type: AWS::Lambda::Function
+    DependsOn: PingerLogGroup
+    Properties:
+      FunctionName: !Sub "${AppName}-${EnvName}-pinger"
+      Description: Calls /api/health so the backend stays awake, and records a Healthy metric.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 30
+      Role: !GetAtt PingerRole.Arn
+      Environment:
+        Variables:
+          HEALTH_URL: !Ref HealthUrl
+          ENV_NAME: !Ref EnvName
+      Code:
+        ZipFile: |
+          const { CloudWatchClient, PutMetricDataCommand } = require("@aws-sdk/client-cloudwatch");
+          const cw = new CloudWatchClient({});
+          exports.handler = async () => {
+            const started = Date.now();
+            let healthy = 0, status = 0, body = "";
+            try {
+              const res = await fetch(process.env.HEALTH_URL, { signal: AbortSignal.timeout(25000), headers: { "user-agent": "unseen-pinger" } });
+              status = res.status;
+              body = (await res.text()).slice(0, 500);
+              healthy = res.ok ? 1 : 0;
+            } catch (e) {
+              body = String(e);
+            }
+            const latency = Date.now() - started;
+            console.log(JSON.stringify({ msg: "health ping", status, healthy, latency, body }));
+            await cw.send(new PutMetricDataCommand({
+              Namespace: "Unseen",
+              MetricData: [
+                { MetricName: "Healthy", Value: healthy, Unit: "Count", Dimensions: [{ Name: "Env", Value: process.env.ENV_NAME }] },
+                { MetricName: "HealthLatency", Value: latency, Unit: "Milliseconds", Dimensions: [{ Name: "Env", Value: process.env.ENV_NAME }] },
+              ],
+            }));
+            return { status, healthy, latency };
+          };
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AppName}-${EnvName}-scheduler"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: invoke-pinger
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Pinger.Arn
+
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub "${AppName}-${EnvName}-health"
+      Description: Keep the backend awake and measure health.
+      ScheduleExpression: !Ref ScheduleExpression
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Pinger.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 3600
+
+  UnhealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${EnvName}-unhealthy"
+      AlarmDescription: The health ping failed. The site or its backend is down or paused.
+      Namespace: Unseen
+      MetricName: Healthy
+      Dimensions: [{ Name: Env, Value: !Ref EnvName }]
+      Statistic: Minimum
+      Period: 43200
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+
+Outputs:
+  PingerName:
+    Value: !Ref Pinger

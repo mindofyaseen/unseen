@@ -18,6 +18,10 @@ export default function Page() {
         <li>
           <Link href="/reference/challenge">Blindfold Challenge</Link>: find the vertex of a parabola by sound alone.
         </li>
+        <li>
+          <Link href="/reference/explore">Explore by sound</Link>: graphs and circuits with landmarks, both navigation
+          modes and live parameter sliders.
+        </li>
       </ul>
     </main>
   );
