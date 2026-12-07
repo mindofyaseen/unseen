@@ -1,22 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { assertTactileDoc, parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
-import { fixtures } from "@unseen/tactile-schema/fixtures";
+import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, speakPoint } from "@unseen/engine";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
 /**
  * Reference explorer (F02 to F04, F22): any Tactile document with full landmark announcements,
  * both navigation modes and live parameter sliders (the same path the Live Classroom will use).
  */
 
-const FIXTURE_DOCS: Record<string, TactileDoc> = Object.fromEntries(
-  Object.values(fixtures).map((f) => {
-    const doc = assertTactileDoc(f);
-    return [doc.id, doc];
-  }),
-);
+const FIXTURE_DOCS: Record<string, TactileDoc> = Object.fromEntries(presets().map((p) => [p.doc.id, p.doc]));
+const CATEGORY_OF: Record<string, string> = Object.fromEntries(presets().map((p) => [p.doc.id, p.category]));
 
 export default function ExploreClient() {
   const [DOCS, setDocs] = useState<Record<string, TactileDoc>>(FIXTURE_DOCS);
@@ -122,10 +117,23 @@ export default function ExploreClient() {
         <label>
           Diagram{" "}
           <select value={docId} onChange={(e) => { stop(); setDocId(e.target.value); }}>
-            {Object.values(DOCS).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.meta.title}
-              </option>
+            {Object.values(DOCS)
+              .filter((d) => !CATEGORY_OF[d.id])
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  Your photo: {d.meta.title}
+                </option>
+              ))}
+            {PRESET_CATEGORIES.map((c) => (
+              <optgroup key={c.id} label={c.title}>
+                {Object.values(DOCS)
+                  .filter((d) => CATEGORY_OF[d.id] === c.id)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.meta.title}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </label>{" "}
@@ -163,6 +171,7 @@ export default function ExploreClient() {
         </button>
       ) : (
         <>
+          {doc.narration?.summary && <p>{doc.narration.summary}</p>}
           <div
             ref={stageRef}
             tabIndex={0}

@@ -22,7 +22,8 @@ Rules:
    a. Find every junction and every corner where wires meet or turn; each is a "node" placed at its position in the picture.
    b. Every straight wire piece and every component between two nodes is one "edge" with "component" (wire, resistor, battery, capacitor, inductor, switch, bulb, diode, ammeter, voltmeter) and "value" with units exactly as printed (for example "100 ohm", "9 V").
    c. Components side by side between the same two rails are in PARALLEL: their edges connect to nodes on the same top rail and the same bottom rail. Components one after another along one path are in SERIES. Never turn a parallel circuit into a series one.
-   d. Before submitting, trace every closed loop and check that each edge's two ends touch exactly the wires they touch in the picture.
+   d. A battery edge goes "from" its negative terminal (short thick plate, minus sign) "to" its positive terminal (long thin plate, plus sign).
+   e. Before submitting, trace every closed loop and check that each edge's two ends touch exactly the wires they touch in the picture.
 6. Geometry: polygons, segments, points and labels in a coordinate frame that preserves proportions. Put measured lengths and angles in labels.
 7. Bar charts and data charts: use "polygon" bars or "curve" lines plus labels with the values.
 8. meta.subject is a dotted path such as math.functions, math.geometry, math.statistics or physics.circuits.
