@@ -25,6 +25,16 @@ export default function Page() {
         <li>
           <Link href="/reference/photo">Photo to Tactile</Link>: photograph a graph or circuit and explore it.
         </li>
+        <li>
+          <Link href="/reference/library">Open Tactile Library</Link>: search diagrams checked by teachers.
+        </li>
+        <li>
+          <Link href="/reference/teacher">Teacher</Link>: sign in, publish diagrams, set homework and replay how students
+          solved it.
+        </li>
+        <li>
+          <Link href="/reference/homework">Homework</Link>: enter a code from your teacher and solve it by sound.
+        </li>
       </ul>
     </main>
   );

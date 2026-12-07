@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
+import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
 /**
@@ -71,6 +72,23 @@ export default function ExploreClient() {
     setActive(false);
   }
 
+  // ?diagram=<id> loads a library diagram (RLS: published ones, or your own).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("diagram");
+    if (!id) return;
+    void backend()
+      .from("diagrams")
+      .select("doc")
+      .eq("id", id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const parsed = parseTactileDoc((data as { doc?: unknown } | null)?.doc);
+        if (!parsed.ok) return;
+        setDocs((d) => ({ [parsed.doc.id]: parsed.doc, ...d }));
+        setDocId(parsed.doc.id);
+      });
+  }, []);
+
   // ?job=<id> loads a Photo to Tactile result next to the fixtures.
   useEffect(() => {
     const jobId = new URLSearchParams(window.location.search).get("job");
@@ -121,7 +139,7 @@ export default function ExploreClient() {
               .filter((d) => !CATEGORY_OF[d.id])
               .map((d) => (
                 <option key={d.id} value={d.id}>
-                  Your photo: {d.meta.title}
+                  {d.meta.source.kind === "photo" ? "Your photo" : "Library"}: {d.meta.title}
                 </option>
               ))}
             {PRESET_CATEGORIES.map((c) => (
