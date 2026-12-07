@@ -1,0 +1,164 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { assertTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
+import { fixtures } from "@unseen/tactile-schema/fixtures";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, speakPoint } from "@unseen/engine";
+
+/**
+ * Reference explorer (F02 to F04, F22): any Tactile document with full landmark announcements,
+ * both navigation modes and live parameter sliders (the same path the Live Classroom will use).
+ */
+
+const DOCS: Record<string, TactileDoc> = Object.fromEntries(
+  Object.values(fixtures).map((f) => {
+    const doc = assertTactileDoc(f);
+    return [doc.id, doc];
+  }),
+);
+
+export default function ExploreClient() {
+  const [docId, setDocId] = useState(Object.keys(DOCS)[0]!);
+  const [voice, setVoice] = useState(true);
+  const [active, setActive] = useState(false);
+  const [params, setParams] = useState<Record<string, number>>({});
+  const [status, setStatus] = useState("");
+
+  const politeRef = useRef<HTMLDivElement>(null);
+  const assertiveRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const explorerRef = useRef<Explorer | null>(null);
+  const audioRef = useRef<AudioRenderer | null>(null);
+  const speechRef = useRef<SpeechBridge | null>(null);
+  const hapticsRef = useRef<Haptics | null>(null);
+
+  const doc = DOCS[docId]!;
+
+  async function begin() {
+    const audio = (audioRef.current ??= new AudioRenderer());
+    await audio.start();
+    const speech = (speechRef.current ??= new SpeechBridge({
+      mode: voice ? "voice" : "screen-reader",
+      politeRegion: politeRef.current,
+      assertiveRegion: assertiveRef.current,
+    }));
+    speech.setMode(voice ? "voice" : "screen-reader");
+    const haptics = (hapticsRef.current ??= new Haptics());
+
+    explorerRef.current?.dispose();
+    audio.detach();
+    speech.detach();
+    haptics.detach();
+
+    const explorer = new Explorer(doc);
+    explorerRef.current = explorer;
+    audio.attach(explorer);
+    speech.attach(explorer);
+    haptics.attach(explorer);
+    explorer.on("cursor", ({ at, mode }) => setStatus(`${mode} mode at ${speakPoint(at)}`));
+    explorer.on("params", ({ values }) => setParams({ ...values }));
+    setParams(explorer.params);
+    setActive(true);
+    explorer.command({ type: "describe" });
+    requestAnimationFrame(() => stageRef.current?.focus());
+  }
+
+  function stop() {
+    explorerRef.current?.dispose();
+    explorerRef.current = null;
+    audioRef.current?.detach();
+    speechRef.current?.detach();
+    hapticsRef.current?.detach();
+    setActive(false);
+  }
+
+  useEffect(() => () => {
+    explorerRef.current?.dispose();
+    void audioRef.current?.close();
+  }, []);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    const explorer = explorerRef.current;
+    if (!explorer) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      stop();
+      return;
+    }
+    const action = keyToAction(e, explorer.currentMode);
+    if (!action) return;
+    e.preventDefault();
+    if (action.kind === "command") explorer.command(action.command);
+    else if (action.kind === "repeat") speechRef.current?.repeat();
+    else if (action.kind === "help") speechRef.current?.say({ text: KEY_BINDINGS.map((b) => `${b.keys}: ${b.action}`).join(". "), priority: "assertive" });
+    else if (action.kind === "lock") explorer.command({ type: "whereAmI" });
+  }
+
+  return (
+    <main id="main">
+      <div ref={politeRef} aria-live="polite" className="sr-only" />
+      <div ref={assertiveRef} aria-live="assertive" className="sr-only" />
+      <h1>Explore a diagram by sound</h1>
+
+      <p>
+        <label>
+          Diagram{" "}
+          <select value={docId} onChange={(e) => { stop(); setDocId(e.target.value); }}>
+            {Object.values(DOCS).map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.meta.title}
+              </option>
+            ))}
+          </select>
+        </label>{" "}
+        <label>
+          <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} /> Built-in voice
+        </label>
+      </p>
+
+      {!active ? (
+        <button type="button" onClick={() => void begin()}>
+          Start exploring
+        </button>
+      ) : (
+        <>
+          <div
+            ref={stageRef}
+            tabIndex={0}
+            role="application"
+            aria-roledescription="sound diagram"
+            aria-label={`${doc.meta.title}. Use arrow keys to explore, L for landmarks, W for where am I, Escape to stop.`}
+            onKeyDown={onKeyDown}
+            style={{ border: "2px dashed #8ab4ff", borderRadius: 8, padding: "2rem 1rem", margin: "1rem 0" }}
+          >
+            <p aria-hidden="true">Focus here and use the keyboard. {status}</p>
+          </div>
+
+          {doc.params.length > 0 && (
+            <fieldset>
+              <legend>Live parameters (a teacher moves these in the Live Classroom)</legend>
+              {doc.params.map((p) => (
+                <p key={p.id}>
+                  <label>
+                    {p.label}: {params[p.id] ?? p.value}{" "}
+                    <input
+                      type="range"
+                      min={p.min}
+                      max={p.max}
+                      step={p.step}
+                      value={params[p.id] ?? p.value}
+                      onChange={(e) => explorerRef.current?.command({ type: "setParam", id: p.id, value: Number(e.target.value) })}
+                    />
+                  </label>
+                </p>
+              ))}
+            </fieldset>
+          )}
+          <button type="button" onClick={stop}>
+            Stop
+          </button>
+        </>
+      )}
+    </main>
+  );
+}
