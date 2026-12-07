@@ -22,9 +22,9 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Revisit:** Batch textbook conversion (Phase 2) moves to Step Functions or Lambda Durable Functions.
 
 ## ADR-005 Model routing
-**Decision:** Claude Sonnet 4.6 (`us.anthropic.claude-sonnet-4-6`) extracts. Amazon Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) verifies and tutors. Qwen3-VL is the backup verifier.
-**Why:** These are the vision-capable models this account can call today (tested 2026-12-07). A different model family as verifier reduces correlated mistakes. Nova keeps tutor cost low.
-**Revisit:** Claude 5.x models return AccessDenied on this account; request access and re-evaluate with the golden set.
+**Decision:** Qwen3-VL 235B (`qwen.qwen3-vl-235b-a22b`) extracts. Amazon Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`) answers the blind review questions (ADR-014) and will tutor. Both are set by `UNSEEN_MODEL_EXTRACT` and `UNSEEN_MODEL_VERIFY`, so routing changes without a code change.
+**Why (measured 2026-12-07 on live Bedrock):** Anthropic models return "use case details have not been submitted" on this account. On a parallel resistor photo, Nova 2 Lite and Nova Pro drew the circuit as series or broke it in 4 of 4 runs. Qwen3-VL got the topology right in 3 of 4 runs (16 to 25 seconds, about $0.005 a diagram) and both Nova models and Qwen read function graphs exactly. The extractor and the reviewer come from different model families, so their mistakes are less correlated.
+**Revisit:** When the Anthropic use case form is approved, compare Claude Sonnet 4.6 on the golden set (F21) and switch the variable if it wins.
 
 ## ADR-006 Audio first, haptics optional
 **Decision:** Every interaction is fully usable with audio alone. Haptics use the Vibration API where present, Gamepad rumble when a controller is connected, and a low-frequency audio pulse otherwise.
@@ -58,3 +58,12 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 ## ADR-013 Development runs against cloud environments
 **Decision:** No local Docker backend. Iterate on the `preview` environment, release to `production` with a human yes.
 **Why:** The user wants live AWS from day one, and the cloud is where the judges will run it.
+
+## ADR-014 Blind review questions instead of "does it match?"
+**Decision:** The engine derives factual questions with known answers from an extracted document (how two components connect, how many roots, where a curve turns). The reviewer model sees only the image and the questions, never our answers, and `scoreReview` compares deterministically. A structural mismatch makes the result `low` confidence; any mismatch caps it at `medium`.
+**Why:** Asking a reviewer whether a description matches the image was tested and failed: it gave agreement 0 to a correct circuit for harmless naming reasons and missed a parallel circuit drawn as series. Independent answers avoid agreement bias, cost about 1,000 tokens and catch exactly the errors that would mislead a blind student.
+**Revisit:** Add question generators for geometry and data charts as those subjects arrive.
+
+## ADR-015 Cached results only when they are trustworthy
+**Decision:** A finished job is reused for an identical image (same SHA-256 and same hint) only when its confidence is `high`.
+**Why:** Reusing a low-confidence result made a retry return the same wrong circuit. A retry must get a fresh extraction.

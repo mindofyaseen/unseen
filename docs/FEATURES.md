@@ -3,7 +3,7 @@
 The single list of every feature and idea. New ideas go to "Inbox" first, then get a tier.
 
 **Tiers:** `T0` hackathon must-have, `T1` hackathon stretch, `T2` Phase 2 (Feb to Q2 2027), `T3` 2028 vision.
-**Status (2026-12-07):** engine logic, Blindfold scoring, keyboard grammar and rate limits are implemented and unit tested; cloud deploy is pending.
+**Status (2026-12-07):** `preview` is live with Postgres, the Blindfold Challenge API, Equation to Tactile and the Photo to Tactile pipeline (Qwen3-VL extract, deterministic verify, Nova blind review). 106 unit tests pass. Audio has not yet been checked in a real browser.
 
 **Status columns:** Backend (core logic and API), Tests, UI. The backend is "done" for a feature when Backend and Tests are both checked and it works in the headless reference client. Legend: `-` not started, `wip`, `done`.
 
@@ -12,11 +12,11 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | ID | Feature | Tier | Backend | Tests | UI |
 |---|---|---|---|---|---|
 | F01 | Blindfold Challenge (3 static diagrams, headphone check, scoring) | T0 | done | done | wip |
-| F02 | Engine: cursor, landmarks, stereo pan + pitch sonification | T0 | done | done | - |
+| F02 | Engine: cursor, landmarks, stereo pan + pitch sonification | T0 | done | done | wip |
 | F03 | Engine: haptics (vibration, gamepad rumble, audio pulse fallback) | T0 | done | - | - |
 | F04 | Engine: speech via ARIA live and Web Speech | T0 | done | - | - |
-| F05 | Photo to Tactile: upload, extract, verify, confidence | T0 | - | - | - |
-| F06 | Equation to Tactile (type an equation, exact result, no AI) | T0 | - | - | - |
+| F05 | Photo to Tactile: upload, extract, verify, confidence | T0 | done | done | wip |
+| F06 | Equation to Tactile (type an equation, exact result, no AI) | T0 | done | done | - |
 | F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | wip | done | - |
 | F08 | Voice commands (Web Speech recognition) | T1 | - | - | - |
 | F09 | Solve and Draw Back homework with auto-grading and replay | T0 | - | - | - |
@@ -28,13 +28,13 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F15 | AI Audio Tutor (Socratic, grounded on the document, Guardrails) | T1 | - | - | - |
 | F16 | Polly narrated audio tours with speech marks | T1 | - | - | - |
 | F17 | Impact dashboard (diagrams converted, challenges, library size) | T1 | - | - | - |
-| F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | - | - | - |
+| F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | wip | wip | - |
 | F19 | Subjects: CS trees, graphs, flowcharts | T1 | - | - | - |
 | F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
 | F21 | Golden diagram evaluation set | T0 | - | - | - |
-| F22 | Headless reference client | T0 | wip | - | n/a |
-| F23 | Daily keep-warm ping + uptime alarm | T0 | - | - | - |
-| F24 | Budget circuit breaker + rate limits | T0 | wip | done | n/a |
+| F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
+| F23 | Keep-warm ping every 12 hours + uptime alarm (preview live) | T0 | done | done | n/a |
+| F24 | Budget circuit breaker + rate limits | T0 | done | done | n/a |
 | F25 | Public Tactile JSON standard + read API | T1 | - | - | - |
 | F26 | Offline PWA (cache chapters and audio) | T2 | - | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |

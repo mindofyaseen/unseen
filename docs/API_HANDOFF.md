@@ -57,6 +57,31 @@ explorer.dispose();
 
 Events: `cursor`, `tone`, `cue`, `speech`, `params`, `landmarks`. Commands: `move`, `moveTo`, `home`, `end`, `nextElement`, `prevElement`, `nextLandmark`, `prevLandmark`, `setMode`, `toggleMode`, `whereAmI`, `describe`, `setParam`. Key bindings for help screens: `KEY_BINDINGS`.
 
+Also from `@unseen/engine`:
+
+- `docFromEquations({ equations: ["x^2 - 4x + 3"], xRange: [-2, 6] })` builds an exact document with landmarks, no AI.
+- `verifyTactileDoc(doc)` returns `{ checks, confidence, correctedLandmarks, summary }`. Show warn and fail checks to teachers.
+
+### HTTP API (implemented, live on preview)
+
+All responses are JSON with `cache-control: no-store`. Errors look like `{ "error": "code" }`.
+
+| Method and path | Body | Success | Notes |
+|---|---|---|---|
+| `GET /api/health` | | 200 `{ status, checks.database }` | 503 when degraded |
+| `POST /api/challenge/runs` | `{ diagramId, targetKind, errorRatio, score, durationMs, usedHaptics?, inputKind? }` | 201 | 60 per hour per visitor |
+| `GET /api/challenge/runs` | | 200 `{ runs, averageScore, perfectRuns }` | impact numbers |
+| `POST /api/diagrams/from-equation` | `{ equations: string[1..4], title?, xRange?, yRange?, locale? }` | 200 `{ doc, verification }` | 422 `{ message }` for a bad equation |
+| `POST /api/uploads` | `{ contentType: "image/png" or "image/jpeg" or "image/webp" or "image/gif" }` | 201 `{ key, url, fields, maxBytes }` | POST the file to `url` as multipart with every field first, then `file` |
+| `POST /api/ai/jobs` | `{ imageKey, hint? }` | 201 job | 10 per day per visitor |
+| `POST /api/ai/jobs/{id}/extract` | | 200 job (`extracted`) | about 20 seconds |
+| `POST /api/ai/jobs/{id}/check` | | 200 job (`done`) | about 2 seconds |
+| `GET /api/ai/jobs/{id}` | | 200 job | the id is the capability |
+
+A job is `{ id, status, confidence, doc, report, crosscheck, error, createdAt }`. Status moves `created`, `extracting`, `extracted`, `checking`, `done` or `failed`. Steps are idempotent. If a step answers 502 or 504, the server is still working: poll `GET /api/ai/jobs/{id}` every 2 seconds. 503 `daily_ai_budget_reached` means the daily AI budget is spent.
+
+Show confidence honestly. `high`: every check agreed. `medium`: a teacher should glance at it. `low`: a teacher must review it before a student relies on it. `crosscheck.mismatches` lists what the second model saw differently, in plain sentences. The reference client at `app/reference/photo/PhotoClient.tsx` shows the whole sequence, including resizing to 2048 pixels before upload.
+
 ### SDK (planned shape)
 
 ```ts
@@ -93,3 +118,4 @@ Need a new API field, event or command? Open a GitHub issue labeled `contract` d
 - 2026-12-07: first draft of ownership, imports and accessibility contract.
 - 2026-12-07: `@unseen/engine` implemented (explorer, audio, haptics, speech, keymap, Blindfold Challenge). `POST /api/challenge/runs` and `GET /api/challenge/runs` (stats). Reference client at `/reference/challenge`.
 - 2026-12-07: app lives at the repo root (ADR-011). `@unseen/tactile-schema` v1 is implemented with fixtures `parabola`, `sineCosine` and `parallelResistors` (`@unseen/tactile-schema/fixtures`). `GET /api/health` is live.
+- 2026-12-07: `preview` is live. Photo to Tactile API (`/api/uploads`, `/api/ai/jobs/**`), Equation to Tactile (`/api/diagrams/from-equation`), engine `docFromEquations`, `verifyTactileDoc` and review question helpers. Reference clients `/reference/explore` (loads `?job=<id>`) and `/reference/photo`. Security headers with a CSP that allows `*.amazonaws.com` and `*.amplify.app` in `connect-src`.

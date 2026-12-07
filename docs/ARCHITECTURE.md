@@ -47,7 +47,7 @@ flowchart LR
   end
 
   subgraph AWS["Other AWS services"]
-    BR["Amazon Bedrock<br/>Claude Sonnet 4.6 extract<br/>Nova 2 Lite verify + tutor<br/>Guardrails"]
+    BR["Amazon Bedrock<br/>Qwen3-VL extract<br/>Nova 2 Lite review + tutor<br/>Guardrails"]
     S3[("Amazon S3<br/>uploads, SVG, STL, audio")]
     POLLY["Amazon Polly<br/>neural narration"]
     EV["AWS AppSync Events<br/>classroom pub/sub"]
@@ -136,12 +136,12 @@ Draft tables, all in `public`, each migration with grants, RLS and policies:
 Each step is idempotent, finishes in under 45 seconds and records its result in `ai_jobs`. The SDK drives the steps and shows progress by voice.
 
 1. `POST /api/uploads` returns a presigned S3 URL. The client resizes the image (max 2048 px) and uploads directly.
-2. `POST /api/ai/jobs` creates the job. If the image hash was seen before, the cached document is returned at once (zero cost).
-3. `POST /api/ai/jobs/:id/extract`: Claude Sonnet 4.6 reads the image and must answer through a tool call that matches the Tactile JSON schema. Function graphs must include the equation when one is readable.
-4. `POST /api/ai/jobs/:id/verify`: three layers.
-   - **Schema check** (Zod). Fail means retry once with the error message.
-   - **Deterministic check.** Equations are re-sampled and compared with extracted points. Vertex, roots and intersections are recomputed exactly. Circuits are checked for connectivity and node consistency. Geometry checks angle sums and lengths.
-   - **Cross-model render-back check.** The document is rendered to an image and Amazon Nova 2 Lite (a different model family) compares it to the original photo. Different families make correlated mistakes less likely.
+2. `POST /api/ai/jobs` creates the job (rate limited, 10 per visitor per day).
+3. `POST /api/ai/jobs/:id/extract`: Qwen3-VL reads the image and must answer through a tool call that matches the Tactile JSON schema (ADR-005). An identical image with the same hint that already finished with high confidence is reused at zero cost (ADR-015). Function graphs must include the equation when one is readable.
+4. `POST /api/ai/jobs/:id/check`: three layers.
+   - **Schema check** (Zod). Fail means one repair round with the exact error list.
+   - **Deterministic check.** Equations must parse and plot inside the axes. Vertex, roots and intersections are recomputed exactly and replace what the model claimed. Circuits are checked for connectivity, closed loops, power sources, missing values and shorted components.
+   - **Blind review** (ADR-014). The engine asks factual questions with known answers (series or parallel, number of roots, where the curve turns). Amazon Nova 2 Lite, a different model family, answers from the image alone and the answers are compared deterministically.
 5. The result gets a confidence level. Low confidence is spoken to the student ("I am not fully sure about this graph, ask your teacher to check it"). Only `teacher_verified` documents can be published to the Open Library.
 
 ### 5.3 Live Inclusive Classroom
@@ -189,7 +189,7 @@ Braille SVG and PDF, and STL relief meshes are generated in the browser from the
 | Item | Hackathon month estimate |
 |---|---|
 | Amplify Gen 3 hosting, Postgres, auth | $0 (Basic plan) |
-| Bedrock extraction (Sonnet 4.6) + verification (Nova 2 Lite), about 500 diagrams with caching | single digit dollars |
+| Bedrock extraction (Qwen3-VL, about $0.005 each) + blind review (Nova 2 Lite, under $0.001), about 500 diagrams | under 5 dollars |
 | Polly neural narration, cached once per published document | within the 1M character free tier |
 | AppSync Events | within free tier (250k updates, 600k connection minutes) |
 | S3, Scheduler, Lambda pinger, CloudWatch | cents |
