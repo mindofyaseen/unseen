@@ -5,6 +5,7 @@ import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
 import { LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
+import TouchPad from "../../_preview/TouchPad";
 import TouchExport from "../../_preview/TouchExport";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
@@ -270,6 +271,7 @@ export default function ExploreClient() {
           >
             <p aria-hidden="true">Focus here and use the keyboard. {status}</p>
           </div>
+          <TouchPad doc={doc} explorer={() => explorerRef.current} />
 
           {doc.params.length > 0 && (
             <fieldset>

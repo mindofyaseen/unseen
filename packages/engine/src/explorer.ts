@@ -519,6 +519,11 @@ export class Explorer extends Emitter<ExplorerEvents> {
   private say(text: string, priority: Speech["priority"]): void {
     this.emit("speech", { text, priority });
   }
+
+  /** Say something through whatever listens for speech (SpeechBridge, a persona simulator). */
+  announce(text: string, priority: Speech["priority"] = "polite"): void {
+    if (!this.disposed) this.say(text, priority);
+  }
 }
 
 export function createExplorer(doc: TactileDoc, options?: ExplorerOptions): Explorer {

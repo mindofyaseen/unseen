@@ -125,6 +125,21 @@ describe("BlindfoldChallenge", () => {
     expect(pathTones([[0, Number.NaN]], c.doc.space)).toEqual([]);
   });
 
+  it("refuses landmark jumps and the description, so the answer cannot be skipped to", () => {
+    const c = make();
+    const said: string[] = [];
+    c.explorer.on("speech", (s) => said.push(s.text));
+    c.start(0);
+    const before = c.explorer.position;
+    expect(c.command({ type: "nextLandmark" })).toBe(false);
+    expect(c.command({ type: "describe" })).toBe(false);
+    expect(c.explorer.position).toEqual(before);
+    expect(said.join(" ")).toMatch(/Find it by listening/);
+    expect(c.command({ type: "move", dx: 1 })).toBe(true);
+    c.lock(1);
+    expect(c.command({ type: "move", dx: 1 })).toBe(false);
+  });
+
   it("describes a trail in words", () => {
     expect(describeTrail([[0, 0]])).toMatch(/did not move/);
     expect(describeTrail([[-2, 0], [0, 0], [1, 0]])).toMatch(/minus 2 to x equals 1, without turning back/);

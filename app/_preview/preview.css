@@ -501,3 +501,66 @@
 .pv-tutor-log li.is-tutor {
   background: var(--pv-panel-2);
 }
+
+/* Touch exploration (TouchPad.tsx). Big targets: at least 56px, well over the 44px minimum. */
+.pv-touch {
+  margin: 1rem 0;
+}
+.pv-touch-pad {
+  touch-action: none;
+  user-select: none;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--pv-accent);
+  border-radius: 12px;
+  background: var(--pv-panel);
+  color: var(--pv-muted);
+  cursor: crosshair;
+}
+.pv-touch-pad:focus-visible {
+  outline: 3px solid var(--pv-gold);
+  outline-offset: 2px;
+}
+.pv-touch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.pv-touch-btn {
+  flex: 1 1 8rem;
+  min-height: 56px;
+  font-size: 1.05rem;
+  border-radius: 12px;
+  border: 1px solid var(--pv-accent);
+  background: #142036;
+  color: var(--pv-text);
+}
+.pv-touch-dark .pv-touch-pad {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  background: #000;
+  color: #000;
+}
+.pv-touch-dark {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pv-touch-dark .pv-touch-row {
+  padding: 0.6rem;
+  margin: 0;
+}
+.pv-touch-btn-dark {
+  background: #000;
+  border-color: #555;
+  color: #c8c8c8;
+}
+.pv-touch-lock {
+  border-color: var(--pv-gold);
+}

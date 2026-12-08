@@ -18,6 +18,7 @@ import {
 } from "@unseen/engine";
 import SoundLegend from "../SoundLegend";
 import DiagramCanvas, { type Mark } from "../../_preview/DiagramCanvas";
+import TouchPad from "../../_preview/TouchPad";
 
 /**
  * Headless reference client for the Blindfold Challenge (F01, F22).
@@ -43,6 +44,7 @@ export default function ChallengeClient() {
   const revealRun = useRef(0);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
+  const touchRef = useRef(false);
 
   const politeRef = useRef<HTMLDivElement>(null);
   const assertiveRef = useRef<HTMLDivElement>(null);
@@ -105,7 +107,7 @@ export default function ChallengeClient() {
         score: r.score,
         durationMs: r.durationMs,
         usedHaptics: hapticsRef.current?.driver !== "none",
-        inputKind: "keyboard",
+        inputKind: touchRef.current ? "touch" : "keyboard",
       }),
       keepalive: true,
     }).catch(() => {});
@@ -113,6 +115,7 @@ export default function ChallengeClient() {
 
   const start = useCallback(async () => {
     revealRun.current++;
+    touchRef.current = false;
     setRevealing(false);
     const audio = (audioRef.current ??= new AudioRenderer({ style: "precise" }));
     await audio.start();
@@ -185,7 +188,7 @@ export default function ChallengeClient() {
       const action = keyToAction(e, challenge.explorer.currentMode);
       if (!action) return;
       e.preventDefault();
-      if (action.kind === "command") challenge.explorer.command(action.command);
+      if (action.kind === "command") challenge.command(action.command);
       else if (action.kind === "lock") finish();
       else if (action.kind === "repeat") speechRef.current?.repeat();
       else if (action.kind === "help") speechRef.current?.say({ text: spec.prompt, priority: "assertive" });
@@ -313,6 +316,17 @@ export default function ChallengeClient() {
         >
           {/* Truly black. The countdown is for screen readers only and is announced at 10 seconds. */}
           <span className="sr-only">{secondsLeft} seconds left</span>
+          <TouchPad
+            dark
+            variant="challenge"
+            doc={DOCS[diagramId]}
+            explorer={() => challengeRef.current?.explorer ?? null}
+            run={(cmd) => {
+              if (challengeRef.current?.started) challengeRef.current.command(cmd);
+            }}
+            onTouch={() => (touchRef.current = true)}
+            onLock={finish}
+          />
         </div>
       )}
     </main>

@@ -1,6 +1,6 @@
 import type { Landmark, LandmarkKind, TactileDoc, Vec2 } from "@unseen/tactile-schema";
 import { functionOf, paramScope, sample, speakNumber, speakPoint } from "./analysis";
-import { Explorer, type ExplorerOptions } from "./explorer";
+import { Explorer, type Command, type ExplorerOptions } from "./explorer";
 import { DEFAULT_SONIFY, normalizedDistance, xToPan, yToFrequency, type SonifyConfig } from "./sonify";
 
 /**
@@ -125,6 +125,19 @@ export class BlindfoldChallenge {
     this.points.push([at[0], at[1]]);
     // Thin evenly: keep every other point, always keeping the newest.
     if (this.points.length > TRAIL_LIMIT) this.points = this.points.filter((_, i, all) => i % 2 === 0 || i === all.length - 1);
+  }
+
+  /**
+   * Run an explorer command, refusing the ones that would give the answer away: jumping to a
+   * landmark and the description (which can name the target). Returns false when refused.
+   */
+  command(cmd: Command): boolean {
+    if (this.result || cmd.type === "nextLandmark" || cmd.type === "prevLandmark" || cmd.type === "describe") {
+      if (!this.result) this.explorer.announce("Not in the challenge. Find it by listening.", "assertive");
+      return false;
+    }
+    this.explorer.command(cmd);
+    return true;
   }
 
   /** The path so far. */
