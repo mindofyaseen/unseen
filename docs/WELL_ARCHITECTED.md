@@ -55,7 +55,11 @@ Each finding stays open until it is implemented, tested and verified on `preview
 
 **Verify:** a test forces the first model to throw a throttle error and expects the second model's result with confidence `medium` or lower.
 
-**Status:** open
+**Implemented (2026-12-08):** every Bedrock call goes through `converseWithFallback` in `server/ai/converse.ts`. `UNSEEN_MODEL_EXTRACT` and `UNSEEN_MODEL_VERIFY` hold ordered chains (preview: extract Qwen3-VL then Nova 2 Lite; review Nova 2 Lite then Qwen3-VL). Only `ThrottlingException`, `ModelTimeoutException`, `ServiceUnavailableException`, `InternalServerException`, `ModelNotReadyException` or our own deadline move to the next model. Nova Pro is left out: it misread circuits and the role may not call it. Two extra rules: the reviewer chain drops the model that extracted the photo, so no model checks its own reading, and a fallback extraction is capped at `medium` with a `model.fallback` warning the teacher sees. When Claude Sonnet 4.6 is approved it goes first in the extract chain; no code change.
+
+**Verified (2026-12-08):** `server/ai/converse.test.ts` forces a `ThrottlingException` on the first model and gets the second model's answer; a `ValidationException` does not fall back; a fallback result with every check agreeing is capped at `medium`. Live Photo to Tactile jobs on preview still finish on the primary model.
+
+**Status:** done (preview). Production needs the same two variables when it is deployed.
 
 ### WA-4 Structured AI logs (Phase 3, Operational Excellence)
 
@@ -67,4 +71,29 @@ Each finding stays open until it is implemented, tested and verified on `preview
 
 **Verify:** `aws amplifygen3 logs get --filter "modelId"` shows one line per call after a live job.
 
-**Status:** open
+**Implemented (2026-12-08):** `converseWithFallback` writes one JSON line per model call: `{ msg: "bedrock call", jobId, step, modelId, attempt, latencyMs, inputTokens, outputTokens, costMicros, outcome }` with `outcome` `ok`, `transient_error` or `error` (plus a short `error` text). Steps are `extract`, `extract_repair` and `crosscheck`. Polly writes `polly synthesized` lines with `chars`, `bytes` and `latencyMs`.
+
+CloudWatch Logs Insights, cost per day:
+
+```
+filter msg = "bedrock call" and outcome = "ok"
+| stats sum(costMicros) / 1000000 as usd, count(*) as calls by bin(1d)
+```
+
+p95 latency and failure rate per model:
+
+```
+filter msg = "bedrock call"
+| stats pct(latencyMs, 95) as p95ms, count(*) as calls, sum(outcome != "ok") as failed by modelId, step
+```
+
+Fallbacks (a transient error followed by another model in the same job):
+
+```
+filter msg = "bedrock call" and outcome = "transient_error"
+| stats count(*) as transient by modelId, bin(1h)
+```
+
+**Verified live on preview (2026-12-08):** Photo to Tactile job `5119249d` wrote exactly two lines: `extract` on `qwen.qwen3-vl-235b-a22b` (17161 ms, 4628 in, 973 out, 5112 micro-dollars, `ok`) and `crosscheck` on `us.amazon.nova-2-lite-v1:0` (789 ms, 1332 in, 63 out, 643 micro-dollars, `ok`).
+
+**Status:** done (preview).

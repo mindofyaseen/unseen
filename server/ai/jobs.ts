@@ -1,10 +1,12 @@
 import "server-only";
 import { circuitLandmarks, solveCircuit, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
+import { models } from "../aws";
 import { query } from "../db";
 import { readImage } from "../media";
 import { windowStart } from "../guard";
 import { combineConfidence, crosscheck, type CrosscheckResult } from "./crosscheck";
+import { isTransient } from "./converse";
 import { extractTactileDoc } from "./extract";
 
 /**
@@ -113,11 +115,7 @@ async function recordUsage(id: string, model: string, inputTokens: number, outpu
 
 // ---------------------------------------------------------------- steps
 
-/** Errors worth retrying: our own deadline, throttling and temporary service faults (amazon-bedrock skill). */
-export function isTransient(error: unknown): boolean {
-  const name = (error as { name?: string } | null)?.name ?? "";
-  return ["AbortError", "TimeoutError", "ThrottlingException", "ModelTimeoutException", "ServiceUnavailableException", "InternalServerException"].includes(name);
-}
+export { isTransient };
 
 export type StepResult = { ok: true; job: JobRow } | { ok: false; status: number; error: string };
 
@@ -159,7 +157,7 @@ export async function runExtract(id: string): Promise<StepResult> {
       return { ok: false, status: 503, error: "daily_ai_budget_reached" };
     }
 
-    const result = await extractTactileDoc({ image: image.bytes, format: image.format, id, hint: job.hint ?? undefined });
+    const result = await extractTactileDoc({ image: image.bytes, format: image.format, id, jobId: id, hint: job.hint ?? undefined });
     await recordUsage(id, result.usage.model, result.usage.inputTokens, result.usage.outputTokens, result.usage.costMicros);
     if (!result.ok && result.timedOut) {
       await query(`update public.ai_jobs set status = 'created', updated_at = now() where id = $1 and status = 'extracting'`, [id]);
@@ -205,6 +203,9 @@ export async function runCheck(id: string): Promise<StepResult> {
     }
     let doc = parsed.doc;
     const report = verifyTactileDoc(doc);
+    // At this point job.models holds only the extraction calls; the last one read the photo.
+    const extractor = job.models[job.models.length - 1];
+    const usedFallback = !!extractor && !job.models.includes(models.extract()[0]!);
 
     // Replace function landmarks with the ones computed from the math.
     if (report.correctedLandmarks.length) {
@@ -231,7 +232,7 @@ export async function runCheck(id: string): Promise<StepResult> {
     if (await budgetAvailable()) {
       try {
         const image = await readImage(job.image_key);
-        const cc = await crosscheck({ image: image.bytes, format: image.format, doc, deadline: Date.now() + 45_000 });
+        const cc = await crosscheck({ image: image.bytes, format: image.format, doc, deadline: Date.now() + 45_000, jobId: id, extractor });
         await recordUsage(id, cc.usage.model, cc.usage.inputTokens, cc.usage.outputTokens, cc.usage.costMicros);
         if (cc.ok) review = cc.result;
       } catch (error) {
@@ -239,7 +240,11 @@ export async function runCheck(id: string): Promise<StepResult> {
       }
     }
 
-    const confidence = combineConfidence(report.confidence, doc.meta.confidence, review);
+    const confidence = combineConfidence(report.confidence, doc.meta.confidence, review, usedFallback);
+    if (usedFallback) {
+      report.checks.push({ id: "model.fallback", status: "warn", message: `The primary model was busy, so ${extractor} read this photo. A teacher should glance at it.` });
+      report.summary.warn++;
+    }
     doc = {
       ...doc,
       meta: { ...doc.meta, confidence, verification: { status: confidence === "high" ? "ai_verified" : "draft", report: { summary: report.summary } } },

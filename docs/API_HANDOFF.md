@@ -224,3 +224,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Phase 6 touch copies. New packages `@unseen/braille` (UEB, Nemeth, `layoutTactile`, `pageToSvg`, `pagesToPdf`) and `@unseen/relief` (`pageToStl`). `@unseen/engine` now exports `parseExpr` and `ExprNode`. Explore page has a "Make a touch copy" panel.
 - 2026-12-08: Polly guided audio tours. `POST /api/tours`, engine `buildTour` and `speakable`, Explore page "Guided audio tour" panel.
 - 2026-12-08: Impact Dashboard. `GET /api/impact`, `POST /api/impact/touch-copies`, page `/reference/impact`; touch copy downloads now send a count beacon.
+- 2026-12-08: Photo to Tactile model fallback (WA-3) and per call logs (WA-4). A job read by a fallback model is capped at `medium` and its report has a `model.fallback` warning; show it like any other warning.

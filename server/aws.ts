@@ -29,9 +29,22 @@ export function mediaBucket(): string {
   return bucket;
 }
 
+/** "a, b ,c" to ["a", "b", "c"]: an environment variable holds an ordered model chain. */
+export function parseChain(value: string | undefined, fallback: string[]): string[] {
+  const list = (value ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length ? [...new Set(list)] : fallback;
+}
+
+/**
+ * Ordered model chains (WA-3). The first model is the primary; later ones are used only on a
+ * transient failure. Set as comma lists in UNSEEN_MODEL_EXTRACT and UNSEEN_MODEL_VERIFY.
+ */
 export const models = {
-  extract: () => process.env.UNSEEN_MODEL_EXTRACT ?? "us.anthropic.claude-sonnet-4-6",
-  verify: () => process.env.UNSEEN_MODEL_VERIFY ?? "us.amazon.nova-2-lite-v1:0",
+  extract: () => parseChain(process.env.UNSEEN_MODEL_EXTRACT, ["qwen.qwen3-vl-235b-a22b", "us.amazon.nova-2-lite-v1:0"]),
+  verify: () => parseChain(process.env.UNSEEN_MODEL_VERIFY, ["us.amazon.nova-2-lite-v1:0", "qwen.qwen3-vl-235b-a22b"]),
 };
 
 /**
