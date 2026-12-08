@@ -64,6 +64,7 @@ Also from `@unseen/engine`:
 - `presets()` and `PRESET_CATEGORIES`: twelve verified diagrams in seven categories (functions, circuits, geometry, statistics, motion and waves, CS trees, calculus). `presetById(id)`.
 - `solveCircuit(doc)` (exact DC node voltages and currents; a battery goes `from` minus `to` plus) and `circuitLandmarks(doc, solution)`. `measurePolygon`, `polygonLandmarks`, `docFromBarChart`, `docFromTree`.
 - Sounds: `SOUND_LIBRARY` (38 earcons, one per meaning), `audio.play(id, pan)`, `audio.playLegend(speak)` (the 5 second guide), `soundForScore(score)`, `audio.setStyle("musical" | "precise")`. Use `precise` when a score depends on pitch.
+- Blindfold Reveal: `ChallengeResult.trail` is the cursor path from start to lock (at most `TRAIL_LIMIT`, 600, points, thinned evenly). `challenge.targetCurve(n)` samples the real curve. `pathTones(points, doc.space)` maps points to the explorer's pitch and pan, and `audio.playPath(tones, seconds, timbre?)` plays them. `describeTrail(trail)` gives one spoken sentence. The reference client plays: "Here is your path", the trail, "Here is the real curve", the curve, then the summary; R replays.
 - Homework: `new HomeworkSession(doc, task)` wraps an explorer and adds `mark()`, `connect()`, `undo()`, `submit()` (answer, replay log, duration, instant grade). Events `marks`, `edges`, `message`. `keyToAction` returns `mark` (M), `connect` (C) and `undo` (U or Backspace). `gradeHomework`, `validateTask`, `drawBackTask(doc)` (strips connections for a rebuild task) and `buildReplay(doc, task, actions)` for the teacher view.
 
 ### HTTP API (implemented, live on preview)
@@ -213,7 +214,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 |---|---|---|
 | Landing page (hero, 7 category preview, feature cards, "coming next") | `app/page.tsx`, `app/_preview/LandingPreview.tsx` | Replace `app/page.tsx` |
 | Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
-| 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor` |
+| 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring, reveal trail and marks) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor`, `trail`, `marks` |
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
 | "Guided audio tour" panel (play, pause, previous, next, stop; voice from settings) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Impact Dashboard tiles and bar charts | `app/reference/impact/ImpactClient.tsx` | Keep `GET /api/impact`, the tables and Hear this chart; restyle freely |
@@ -247,3 +248,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: AI Tutor. `POST /api/tutor`, Explore page "Ask the tutor" panel. Tours and tutor share the trusted source loader (`server/sources.ts`).
 - 2026-12-08: Photo to Tactile spoken text check (WA-2). New report checks `spoken.filtered`, `spoken.unchecked` (warn) and `spoken.masked` (pass); show them like any other check.
 - 2026-12-08: Voice catalog (ADR-021). 22 English Polly voices in 8 accents and 8 speaking styles. `GET /api/voices`, `POST /api/voices/sample`, page `/reference/voice`. `POST /api/tours` takes `style` and a numeric `speed` (was `normal` or `slow`); `POST /api/tutor` takes `voice` and returns `audioUrl`. `server/tours.ts` is now `server/speech.ts`.
+- 2026-12-08: Blindfold Reveal. `ChallengeResult.trail`, `BlindfoldChallenge.targetCurve`, `pathTones`, `describeTrail`, `TRAIL_LIMIT`, `AudioRenderer.playPath`. `DiagramCanvas` takes `trail` and `marks`. The voice catalog is feature F33 (F28 is WebHID Braille).

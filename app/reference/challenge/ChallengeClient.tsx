@@ -10,11 +10,14 @@ import {
   Haptics,
   KEY_BINDINGS,
   SpeechBridge,
+  describeTrail,
   keyToAction,
+  pathTones,
   soundForScore,
   type ChallengeResult,
 } from "@unseen/engine";
 import SoundLegend from "../SoundLegend";
+import DiagramCanvas, { type Mark } from "../../_preview/DiagramCanvas";
 
 /**
  * Headless reference client for the Blindfold Challenge (F01, F22).
@@ -36,6 +39,10 @@ export default function ChallengeClient() {
   const [voice, setVoice] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [result, setResult] = useState<ChallengeResult | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const revealRun = useRef(0);
+  const resultRef = useRef<HTMLHeadingElement>(null);
+  const playRef = useRef<HTMLButtonElement>(null);
 
   const politeRef = useRef<HTMLDivElement>(null);
   const assertiveRef = useRef<HTMLDivElement>(null);
@@ -53,17 +60,40 @@ export default function ChallengeClient() {
     timerRef.current = null;
   };
 
+  /**
+   * The Blindfold Reveal: the student hears their own path, then the real curve, then the score.
+   * Sound and speech carry all of it; the drawing is for the people watching.
+   */
+  const reveal = useCallback(async (r: ChallengeResult) => {
+    const run = ++revealRun.current;
+    const audio = audioRef.current;
+    const speech = speechRef.current;
+    const challenge = challengeRef.current;
+    if (!audio || !speech || !challenge) return;
+    const live = () => revealRun.current === run;
+    setRevealing(true);
+    requestAnimationFrame(() => resultRef.current?.focus());
+    const space = challenge.doc.space;
+    await speech.speak(`Here is your path. ${describeTrail(r.trail)}`, "assertive");
+    if (live()) await audio.playPath(pathTones(r.trail, space), Math.min(5, Math.max(1.5, r.trail.length / 40)), "triangle");
+    if (live()) await speech.speak("Here is the real curve.", "assertive");
+    if (live()) await audio.playPath(pathTones(challenge.targetCurve(), space), 2.5);
+    if (live()) await audio.playAndWait(r.score >= 60 ? "peak" : "root", 0);
+    if (live()) await speech.speak(`${r.summary} Press R to hear the reveal again.`, "assertive");
+    if (live()) setRevealing(false);
+  }, []);
+
   const finish = useCallback(() => {
     const challenge = challengeRef.current;
     if (!challenge || challenge.finished || !challenge.started) return;
     stopTimer();
     const r = challenge.lock();
-    audioRef.current?.silence();
+    audioRef.current?.detach();
     audioRef.current?.play(soundForScore(r.score));
     hapticsRef.current?.pulse({ kind: r.score >= 60 ? "success" : "lock", pan: 0 });
-    speechRef.current?.say({ text: r.summary, priority: "assertive" });
     setResult(r);
     setPhase("done");
+    void reveal(r);
     // Fire and forget: the score shows even when the backend is asleep or offline.
     void fetch("/api/challenge/runs", {
       method: "POST",
@@ -79,9 +109,11 @@ export default function ChallengeClient() {
       }),
       keepalive: true,
     }).catch(() => {});
-  }, []);
+  }, [reveal]);
 
   const start = useCallback(async () => {
+    revealRun.current++;
+    setRevealing(false);
     const audio = (audioRef.current ??= new AudioRenderer({ style: "precise" }));
     await audio.start();
     const speech = (speechRef.current ??= new SpeechBridge({
@@ -162,6 +194,28 @@ export default function ChallengeClient() {
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, finish, spec.prompt]);
 
+  // After the run: R replays the reveal. Enter on the result heading stops it and moves to "Play again".
+  useEffect(() => {
+    if (phase !== "done" || !result) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.key === "Enter" && target === resultRef.current) {
+        e.preventDefault();
+        revealRun.current++;
+        audioRef.current?.silence();
+        playRef.current?.focus();
+        return;
+      }
+      if (target && /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY)$/.test(target.tagName)) return;
+      if ((e.key === "r" || e.key === "R") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        void reveal(result);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, result, reveal]);
+
   useEffect(
     () => () => {
       stopTimer();
@@ -181,6 +235,24 @@ export default function ChallengeClient() {
       {phase !== "playing" && (
         <>
           <h1>Blindfold Challenge</h1>
+          {result && (
+            <section aria-labelledby="result-heading">
+              <h2 id="result-heading" ref={resultRef} tabIndex={-1}>
+                Blindfold off. Your result: {result.score} out of 100
+              </h2>
+              <p>{result.summary}</p>
+              <p>
+                {describeTrail(result.trail)} Time: {(result.durationMs / 1000).toFixed(1)} seconds.
+              </p>
+              <DiagramCanvas doc={DOCS[result.diagramId as keyof typeof DOCS]} trail={result.trail} marks={revealMarks(result)} height={300} />
+              <p className="pv-caption">The dashed pink line is the path you searched. The rings mark where you stopped and where the {result.target.kind} really is.</p>
+              <p>
+                <button type="button" onClick={() => void reveal(result)} disabled={revealing}>
+                  {revealing ? "Playing the reveal" : "Hear the reveal again (R)"}
+                </button>
+              </p>
+            </section>
+          )}
           <p>
             The screen goes black. Using sound alone, find a point on a graph. Headphones work best: left and right tell you
             where you are along x, and pitch tells you how high the curve is.
@@ -207,20 +279,13 @@ export default function ChallengeClient() {
             <button type="button" onClick={() => void (audioRef.current ??= new AudioRenderer({ style: "precise" })).headphoneCheck()}>
               Test headphones (left, then right)
             </button>{" "}
-            <button type="button" onClick={() => void start()}>
+            <button type="button" ref={playRef} onClick={() => void start()}>
               {phase === "done" ? "Play again" : "Start blindfolded"}
             </button>
           </p>
 
           <SoundLegend getAudio={getAudio} speak={speakLegend} />
 
-          {result && (
-            <section aria-labelledby="result-heading">
-              <h2 id="result-heading">Your result: {result.score} out of 100</h2>
-              <p>{result.summary}</p>
-              <p>Time: {(result.durationMs / 1000).toFixed(1)} seconds</p>
-            </section>
-          )}
 
           <details>
             <summary>Keyboard controls</summary>
@@ -252,4 +317,11 @@ export default function ChallengeClient() {
       )}
     </main>
   );
+}
+
+function revealMarks(r: ChallengeResult): Mark[] {
+  return [
+    { at: [r.target.at[0], r.target.at[1]], label: `The ${r.target.kind}`, color: "#9be38f" },
+    { at: [r.guess[0], r.guess[1]], label: "You stopped here", color: "#ffb86b" },
+  ];
 }
