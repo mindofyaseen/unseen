@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Tactile page to a 3D printable raised relief: binary STL with calibrated heights. Runs in the browser.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

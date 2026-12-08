@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "UEB and Nemeth Braille for Tactile JSON, and swell paper layouts as SVG and PDF. Runs in the browser.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
