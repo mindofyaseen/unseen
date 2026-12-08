@@ -218,6 +218,22 @@ export class AudioRenderer {
     this.silence();
   }
 
+  /**
+   * Play a path of tones over `seconds`, for example a challenge trail or the real curve in the
+   * Blindfold Reveal. Long paths are resampled so the whole path fits the time.
+   */
+  async playPath(tones: readonly { hz: number; pan: number }[], seconds: number, timbre: ToneFrame["timbre"] = "sine"): Promise<void> {
+    if (!tones.length) return;
+    await this.start();
+    const steps = Math.max(2, Math.min(tones.length, Math.round(seconds * 30)));
+    for (let i = 0; i < steps; i++) {
+      const t = tones[Math.round((i / (steps - 1)) * (tones.length - 1))]!;
+      this.setTone({ hz: t.hz, pan: t.pan, gain: 1, active: true, timbre, clipped: false });
+      await wait((seconds * 1000) / steps);
+    }
+    this.silence();
+  }
+
   /** Play a left then right tone so the user can confirm headphones are on the right way round. */
   async headphoneCheck(): Promise<void> {
     await this.start();

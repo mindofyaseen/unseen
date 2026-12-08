@@ -43,7 +43,7 @@ export {
   type Timbre,
   type ToneFrame,
 } from "./explorer";
-export { BlindfoldChallenge, DEFAULT_CHALLENGES, ratingFor, scoreFromError, type ChallengeResult, type ChallengeSpec } from "./challenge";
+export { BlindfoldChallenge, DEFAULT_CHALLENGES, TRAIL_LIMIT, describeTrail, pathTones, ratingFor, scoreFromError, type ChallengeResult, type ChallengeSpec, type PathTone } from "./challenge";
 export { KEY_BINDINGS, keyToAction, type KeyAction, type KeyBinding, type KeyInput } from "./keymap";
 export { AudioRenderer, loudnessBalance, quantizeToScale, type AudioRendererOptions, type LegendStep, type SoundStyle } from "./audio";
 export { HAPTIC_PATTERNS, Haptics, detectHapticDriver, type HapticDriverKind } from "./haptics";

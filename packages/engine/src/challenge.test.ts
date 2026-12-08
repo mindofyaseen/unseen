@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assertTactileDoc } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
-import { BlindfoldChallenge, DEFAULT_CHALLENGES, scoreFromError } from "./challenge";
+import { BlindfoldChallenge, DEFAULT_CHALLENGES, TRAIL_LIMIT, describeTrail, pathTones, scoreFromError } from "./challenge";
 import { keyToAction } from "./keymap";
 import { frequencyToY } from "./sonify";
 
@@ -90,6 +90,45 @@ describe("BlindfoldChallenge", () => {
     const r = c.lock(20_000);
     expect(r.score).toBeGreaterThanOrEqual(95);
     expect(frequencyToY(lowestHz, c.doc.space)).toBeCloseTo(-1, 1);
+  });
+
+  it("records the trail from start to lock, thinned to the limit", () => {
+    const c = make();
+    c.explorer.command({ type: "move", dx: 1 }); // before start: not recorded
+    c.start(0);
+    const first = c.trail[0]!;
+    for (let i = 0; i < 40; i++) c.explorer.command({ type: "move", dx: 1 });
+    const r = c.lock(5_000);
+    expect(r.trail[0]).toEqual(first);
+    expect(r.trail.length).toBe(41);
+    expect(r.trail[r.trail.length - 1]).toEqual(r.guess);
+    c.explorer.command({ type: "move", dx: 1 }); // after lock: not recorded
+    expect(c.trail.length).toBe(41);
+
+    const long = make();
+    long.start(0);
+    for (let i = 0; i < 2_000; i++) long.explorer.command({ type: "move", dx: i % 160 < 80 ? 1 : -1 });
+    const lr = long.lock(1);
+    expect(lr.trail.length).toBeLessThanOrEqual(TRAIL_LIMIT);
+    expect(lr.trail[lr.trail.length - 1]).toEqual(lr.guess);
+  });
+
+  it("gives the real curve and plays paths with the explorer's mapping", () => {
+    const c = make();
+    const curve = c.targetCurve(50);
+    expect(curve).toHaveLength(50);
+    const tones = pathTones(curve, c.doc.space);
+    const lowest = tones.reduce((a, b) => (b.hz < a.hz ? b : a));
+    expect(frequencyToY(lowest.hz, c.doc.space)).toBeCloseTo(c.target.at[1], 0);
+    expect(tones[0]!.pan).toBeLessThan(0);
+    expect(tones[tones.length - 1]!.pan).toBeGreaterThan(0);
+    expect(pathTones([[0, Number.NaN]], c.doc.space)).toEqual([]);
+  });
+
+  it("describes a trail in words", () => {
+    expect(describeTrail([[0, 0]])).toMatch(/did not move/);
+    expect(describeTrail([[-2, 0], [0, 0], [1, 0]])).toMatch(/minus 2 to x equals 1, without turning back/);
+    expect(describeTrail([[-2, 0], [1, 0], [0, 0], [2, 0]])).toMatch(/turned back 2 times/);
   });
 
   it("refuses a diagram without the target landmark", () => {

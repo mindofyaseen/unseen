@@ -18,27 +18,40 @@ type Props = {
   params?: Record<string, number>;
   /** Optional cursor position in diagram units, drawn as a ring. */
   cursor?: [number, number] | null;
+  /** Optional path in diagram units, drawn as a dashed line (the Blindfold Reveal trail). */
+  trail?: readonly (readonly [number, number])[] | null;
+  /** Optional labelled points, drawn as rings with text. */
+  marks?: readonly Mark[] | null;
   height?: number;
 };
 
-export default function DiagramCanvas({ doc, params, cursor, height = 320 }: Props) {
+export type Mark = { at: readonly [number, number]; label: string; color?: string };
+
+export default function DiagramCanvas({ doc, params, cursor, trail, marks, height = 320 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const draw = () => paint(canvas, doc, params ?? {}, cursor ?? null);
+    const draw = () => paint(canvas, doc, params ?? {}, cursor ?? null, trail ?? null, marks ?? null);
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [doc, params, cursor]);
+  }, [doc, params, cursor, trail, marks]);
 
   const label = `Visual preview of ${doc.meta.title}. ${doc.narration?.summary ?? ""} Everything shown here is also available by sound.`;
   return <canvas ref={ref} className="pv-canvas" style={{ height }} role="img" aria-label={label} />;
 }
 
-function paint(canvas: HTMLCanvasElement, doc: TactileDoc, params: Record<string, number>, cursor: [number, number] | null) {
+function paint(
+  canvas: HTMLCanvasElement,
+  doc: TactileDoc,
+  params: Record<string, number>,
+  cursor: [number, number] | null,
+  trail: Props["trail"],
+  marks: Props["marks"],
+) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -201,6 +214,44 @@ function paint(canvas: HTMLCanvasElement, doc: TactileDoc, params: Record<string
       ctx.closePath();
       ctx.fill();
     }
+  }
+
+  const finite = (p: readonly [number, number]) => Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  if (trail && trail.length > 1) {
+    ctx.strokeStyle = "#f78fb3";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    let pen = false;
+    for (const p of trail) {
+      if (!finite(p)) {
+        pen = false;
+        continue;
+      }
+      if (pen) ctx.lineTo(sx(p[0]), sy(p[1]));
+      else ctx.moveTo(sx(p[0]), sy(p[1]));
+      pen = true;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  for (const m of marks ?? []) {
+    if (!finite(m.at)) continue;
+    const x = sx(m.at[0]), y = sy(m.at[1]);
+    ctx.strokeStyle = m.color ?? "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = "bold 13px system-ui, sans-serif";
+    const tw = ctx.measureText(m.label).width;
+    const tx = Math.min(Math.max(4, x + 14), w - tw - 4);
+    const ty = Math.max(16, y - 14);
+    ctx.fillStyle = "rgba(15,20,29,0.85)";
+    ctx.fillRect(tx - 3, ty - 13, tw + 6, 18);
+    ctx.fillStyle = m.color ?? "#ffffff";
+    ctx.fillText(m.label, tx, ty);
   }
 
   if (cursor) {
