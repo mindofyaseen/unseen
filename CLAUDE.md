@@ -22,7 +22,7 @@ components/ scenes/ shaders/ styles/   frontend team
 packages/
   tactile-schema/    Zod schema + JSON Schema for Tactile JSON
   engine/            headless sonification, haptics, navigation, speech
-  braille/           Nemeth and UEB via liblouis (WASM)
+  braille/           UEB and Nemeth translation, tactile page layout, SVG and PDF
   relief/            STL relief export
   sdk/               typed client for API and realtime
 infra/               CloudFormation for S3, AppSync Events, IAM, Scheduler, Budgets

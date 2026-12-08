@@ -78,8 +78,8 @@ flowchart LR
 |---|---|
 | `@unseen/tactile-schema` | The single data contract. Zod schema, TypeScript types and exported JSON Schema for Tactile JSON v1. See [TACTILE_SCHEMA.md](TACTILE_SCHEMA.md). |
 | `@unseen/engine` | Headless runtime that turns a Tactile document into an explorable experience: cursor model, landmark navigation, sonification (Web Audio), haptics (Vibration API, Gamepad rumble, audio fallback), speech output (Web Speech or the user's own screen reader via ARIA live), command grammar for keyboard and voice. Emits events the UI renders. No DOM rendering. |
-| `@unseen/braille` | Text and math to Braille (Nemeth and UEB) via liblouis compiled to WebAssembly. Produces swell-paper SVG and PDF layouts. |
-| `@unseen/relief` | Tactile document to raised-relief mesh. Binary STL export with calibrated bump heights (0.6 to 1.2 mm). Runs client-side so export costs nothing. |
+| `@unseen/braille` | Text and math to Braille: uncontracted UEB for words, Nemeth or UEB technical for math, from the parsed expression tree (ADR-018). Lays out tactile pages and writes swell paper or embosser SVG and PDF (graphic plus key pages). |
+| `@unseen/relief` | Tactile page to a 3D printable raised relief: binary STL on a 2 mm base with calibrated heights (ADR-019). Runs client-side so export costs nothing. |
 | `@unseen/sdk` | Typed client for `/api/*`, the Data API and the classroom realtime channel (with polling fallback). The only way the UI talks to the backend. |
 
 ### 4.2 Server (Next.js route handlers in `app/api`, logic in `server/`)

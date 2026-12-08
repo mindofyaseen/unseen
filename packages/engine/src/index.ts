@@ -4,7 +4,7 @@
  * Pure logic (expr, analysis, sonify, explorer, challenge, keymap) runs anywhere, including tests
  * and the Blind Persona Simulator. AudioRenderer and Haptics are browser-only adapters.
  */
-export { compileExpr, tryCompileExpr, ExprError, type CompiledExpr, type Scope } from "./expr";
+export { compileExpr, parseExpr, tryCompileExpr, ExprError, type CompiledExpr, type ExprNode, type Scope } from "./expr";
 export {
   deriveFunctionLandmarks,
   findExtrema,

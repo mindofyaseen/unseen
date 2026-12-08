@@ -30,7 +30,7 @@ Development runs against live AWS: `preview` for iteration and staging, `product
 - AppSync Events in `infra/`, publish route, SDK realtime client with polling fallback (F10)
 
 ## Phase 6: Physical export (Dec 28 to Jan 3)
-- Braille (liblouis WASM) SVG and PDF, STL relief (F11, F12)
+- Braille (UEB and Nemeth) SVG and PDF, STL relief (F11, F12)
 
 ## Phase 7: Hardening (Jan 2 to Jan 8)
 - Rate limits, budget circuit breaker, keep-warm scheduler, alarms (F23, F24)

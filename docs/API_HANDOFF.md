@@ -25,8 +25,8 @@ Work on feature branches and open PRs into `main`. Never commit secrets or `.env
 import { TactileDoc } from "@unseen/tactile-schema";        // types for every diagram
 import { createExplorer } from "@unseen/engine";            // audio, haptics, navigation
 import { createUnseenClient } from "@unseen/sdk";           // API, auth, classroom realtime
-import { toBrailleSvg } from "@unseen/braille";             // export
-import { toStl } from "@unseen/relief";                     // export
+import { layoutTactile, pageToSvg, pagesToPdf } from "@unseen/braille"; // touch copies
+import { pageToStl } from "@unseen/relief";                 // 3D print
 ```
 
 ### Engine (implemented)
@@ -149,6 +149,28 @@ Create the client with `backend()` from `lib/backend.ts` (it sets `sessionStore:
 | `assignments` | none | read, update (`title`, `open`, `due_at`) and delete own; create through `POST /api/assignments` |
 | `submissions` | none | read and delete those on own assignments; students submit through the API |
 
+### Braille and 3D print (implemented)
+
+Everything runs in the browser (ADR-008); no API call.
+
+```ts
+import { layoutTactile, pageToSvg, pagesToPdf, ueb, nemeth, mathBraille } from "@unseen/braille";
+import { pageToStl } from "@unseen/relief";
+
+const sheet = layoutTactile(doc, { paper: "letter", math: "nemeth", printText: true, params });
+pageToSvg(sheet.graphic, { description });   // string, real size in mm
+pagesToPdf(sheet.pages);                     // Uint8Array: graphic page plus key pages
+sheet.key;                                   // [{ key, print, braille }] for an on-screen key
+
+const relief = pageToStl(layoutTactile(doc, { paper: "print-small", printText: false, params }).graphic);
+relief.bytes;                                // binary STL (ArrayBuffer), relief.sizeMm, relief.triangles
+```
+
+- Papers: `letter`, `a4` (swell paper and embossers, landscape), `print-small` (170 by 130 mm, fits a 180 mm bed), `print-large` (240 by 180 mm).
+- Math codes: `nemeth` (default) or `ueb`. Words are always uncontracted UEB. `ueb(text)`, `nemeth(parseExpr(src))` and `mathBraille(src, code)` return Unicode Braille for on-screen or refreshable display use.
+- Pass the live `params` so the copy matches what the student hears; the key shows the equation with those values put in.
+- Reference UI: `app/_preview/TouchExport.tsx` on the Explore page.
+
 ### Temporary preview UI (replace freely)
 
 A plain, clean website for human testing until the flagship 3D interface lands. It only wraps and decorates; it changes no API, engine call or accessibility behaviour.
@@ -158,6 +180,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | Landing page (hero, 7 category preview, feature cards, "coming next") | `app/page.tsx`, `app/_preview/LandingPreview.tsx` | Replace `app/page.tsx` |
 | Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
 | 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor` |
+| "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
 | Styles, all scoped under `.pv-root` | `app/_preview/preview.css` | Deleted with the folder |
 
 Deleting `app/_preview/` and `app/reference/layout.tsx`, and removing the three `DiagramCanvas` imports (`explore`, `photo`, `equation` clients), leaves every feature working. The drawing is decorative: its `aria-label` says everything is also available by sound, and no task depends on it.
@@ -179,3 +202,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-07: Temporary preview UI (landing page, top navigation, per-page guidance, 2D diagram canvas) and `/reference/equation`. Explore accepts `?preset=<id>` and `?local=1`. See "Temporary preview UI" above.
 - 2026-12-08: Phase 5 Live Inclusive Classroom. `/api/classrooms/**`, AppSync Events `class` namespace with the channel lock (WA-1), `lib/classroomProtocol.ts`, `lib/liveChannel.ts`, teacher "Live class" section and `/reference/join`.
 - 2026-12-08: Live Classroom latency. Parallel lookup and rate limit, parallel snapshot write and publish, 30 second session cache on `PATCH /api/classrooms/{code}`, leading-edge slider throttle, `Server-Timing` header.
+- 2026-12-08: Phase 6 touch copies. New packages `@unseen/braille` (UEB, Nemeth, `layoutTactile`, `pageToSvg`, `pagesToPdf`) and `@unseen/relief` (`pageToStl`). `@unseen/engine` now exports `parseExpr` and `ExprNode`. Explore page has a "Make a touch copy" panel.
