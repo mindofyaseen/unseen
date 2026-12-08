@@ -27,7 +27,7 @@ Each finding stays open until it is implemented, tested and verified on `preview
 
 **Verified live on preview (2026-12-08):** subscribing to `/class/*` and `/class/*/*` is rejected; so are a short id, an uppercase id and a three-segment path. A valid random id is accepted (unguessable ids are the isolation). Publishing with the API key returns HTTP 401. The Phase 5 end-to-end check (32 of 32) confirms that IAM publishing from the server reaches subscribers and that another teacher cannot read or change a class.
 
-**Status:** done (preview). Production needs the same stack update, which waits for a human yes.
+**Status:** done (preview). The production stack carries the same Event API and namespace since 2026-12-08; it is verified on production after the first production deploy.
 
 ### WA-2 Prompt injection defense for vision extraction (Phase 3, Security, GenAI Lens)
 

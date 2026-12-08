@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Tactile JSON v1: the data contract for every Unseen diagram.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

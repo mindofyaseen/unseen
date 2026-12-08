@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Hardware-free spatial audio, haptic, Braille and 3D relief STEM lab for blind and low-vision students.",
+  "license": "MIT",
   "workspaces": [
     "packages/*"
   ],
