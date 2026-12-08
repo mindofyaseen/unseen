@@ -83,3 +83,4 @@ export {
   type ParamsTarget,
   type ReplayStep,
 } from "./homework";
+export { buildTour, speakable, type TourOptions, type TourStep } from "./tour";
