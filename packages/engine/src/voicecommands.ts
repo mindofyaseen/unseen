@@ -1,0 +1,208 @@
+import type { Command, StepScale } from "./explorer";
+
+/**
+ * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
+ * the text to one action from a fixed list. Phrases the grammar does not know can go to
+ * `POST /api/voice-intent`, which may only answer with an action from the same list.
+ * The browser runs only these actions, so a phrase can never do more than a key press can.
+ */
+
+/** Pages a voice command can open. The id is what the model may choose; the href is fixed here. */
+export const VOICE_ROUTES = [
+  { id: "home", href: "/", label: "home", words: ["home", "start page", "main page", "front page"] },
+  { id: "challenge", href: "/reference/challenge", label: "the Blindfold Challenge", words: ["challenge", "blindfold", "game"] },
+  { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
+  { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
+  { id: "equation", href: "/reference/equation", label: "Equation", words: ["equation", "equations", "formula", "graph maker"] },
+  { id: "library", href: "/reference/library", label: "the Library", words: ["library", "search"] },
+  { id: "teacher", href: "/reference/teacher", label: "Teacher", words: ["teacher", "teachers", "sign in", "log in"] },
+  { id: "join", href: "/reference/join", label: "Join a class", words: ["join", "class", "live class", "classroom"] },
+  { id: "homework", href: "/reference/homework", label: "Homework", words: ["homework", "assignment"] },
+  { id: "voice", href: "/reference/voice", label: "Voice settings", words: ["voice", "voices", "voice settings", "narrator"] },
+  { id: "impact", href: "/reference/impact", label: "the Impact Dashboard", words: ["impact", "dashboard", "statistics"] },
+] as const;
+
+export type RouteId = (typeof VOICE_ROUTES)[number]["id"];
+
+/** The whitelist. Everything a voice command can do. */
+export type VoiceAction =
+  | { kind: "command"; command: Command }
+  | { kind: "navigate"; route: RouteId }
+  | { kind: "start" }
+  | { kind: "lock" }
+  | { kind: "repeat" }
+  | { kind: "help" }
+  | { kind: "stop" }
+  | { kind: "playTour" }
+  | { kind: "askTutor"; question: string };
+
+/** Commands a voice action may carry: everything but setParam, which needs a slider id and value. */
+export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
+
+export const VOICE_HELP =
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, or ask the tutor followed by your question.";
+
+/** Lower case, no punctuation, no polite or wake words around the command. */
+export function normalizePhrase(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(hey |ok |okay )?(unseen )?/, "")
+    .replace(/^(please |can you |could you |i want to |lets |let us )+/, "")
+    .replace(/( please| thanks| thank you)+$/, "")
+    .trim();
+}
+
+const QUESTION = /^(what|where|why|how|when|which|who|is|are|does|do|can|tell me|explain)\b/;
+
+function routeFor(words: string): RouteId | null {
+  const w = words.replace(/^(the|my|a) /, "").replace(/ (page|screen|section)$/, "").trim();
+  for (const r of VOICE_ROUTES) if (r.id === w || (r.words as readonly string[]).includes(w)) return r.id;
+  return null;
+}
+
+function move(dx: number, scale: StepScale): VoiceAction {
+  return { kind: "command", command: { type: "move", dx, scale } };
+}
+
+/** Map a spoken phrase to an action, or null when the grammar does not know it. */
+export function parseVoiceCommand(raw: string): VoiceAction | null {
+  const t = normalizePhrase(raw);
+  if (!t) return null;
+  const cmd = (command: Command): VoiceAction => ({ kind: "command", command });
+
+  // Asking the tutor keeps the rest of the phrase as the question.
+  const ask = /^(ask( the)? tutor|tutor|ask)\b(.*)$/.exec(t);
+  if (ask) {
+    const q = ask[3]!.trim().slice(0, 300);
+    return q ? { kind: "askTutor", question: q } : null;
+  }
+
+  const go = /^(open|go to|goto|take me to|show me|show|switch to)( the)? (.+)$/.exec(t);
+  if (go) {
+    const route = routeFor(go[3]!);
+    if (route) return { kind: "navigate", route };
+  }
+
+  // Movement: "left", "go right", "a little left", "a lot right", "move left a bit".
+  const dir = /^(go |move |step )?(a (little|bit) |a lot |far )?(left|right)( a (little|bit)| a lot)?$/.exec(t);
+  if (dir) {
+    const fine = Boolean(dir[3] || dir[6]?.includes("little") || dir[6]?.includes("bit"));
+    const coarse = Boolean(dir[2]?.startsWith("a lot") || dir[2]?.startsWith("far") || dir[5]?.includes("lot"));
+    return move(dir[4] === "left" ? -1 : 1, fine ? "fine" : coarse ? "coarse" : "normal");
+  }
+  if (/^(go |move )?(up|higher)$/.test(t)) return cmd({ type: "move", dy: 1 });
+  if (/^(go |move )?(down|lower)$/.test(t)) return cmd({ type: "move", dy: -1 });
+
+  const exact: Record<string, VoiceAction> = {
+    next: cmd({ type: "nextLandmark" }),
+    previous: cmd({ type: "prevLandmark" }),
+    back: cmd({ type: "prevLandmark" }),
+    "where am i": cmd({ type: "whereAmI" }),
+    "where am i now": cmd({ type: "whereAmI" }),
+    describe: cmd({ type: "describe" }),
+    "describe this": cmd({ type: "describe" }),
+    "describe the diagram": cmd({ type: "describe" }),
+    "what is this": cmd({ type: "describe" }),
+    "what am i listening to": cmd({ type: "describe" }),
+    "go to the start": cmd({ type: "home" }),
+    "go to the beginning": cmd({ type: "home" }),
+    beginning: cmd({ type: "home" }),
+    "go to the end": cmd({ type: "end" }),
+    end: cmd({ type: "end" }),
+    "trace mode": cmd({ type: "setMode", mode: "trace" }),
+    "free mode": cmd({ type: "setMode", mode: "free" }),
+    "switch mode": cmd({ type: "toggleMode" }),
+    "change mode": cmd({ type: "toggleMode" }),
+    lock: { kind: "lock" },
+    "lock it": { kind: "lock" },
+    "lock my guess": { kind: "lock" },
+    "this one": { kind: "lock" },
+    "its here": { kind: "lock" },
+    "found it": { kind: "lock" },
+    repeat: { kind: "repeat" },
+    "say again": { kind: "repeat" },
+    "say that again": { kind: "repeat" },
+    "what did you say": { kind: "repeat" },
+    help: { kind: "help" },
+    "what can i say": { kind: "help" },
+    commands: { kind: "help" },
+    stop: { kind: "stop" },
+    quiet: { kind: "stop" },
+    "be quiet": { kind: "stop" },
+    pause: { kind: "stop" },
+    start: { kind: "start" },
+    begin: { kind: "start" },
+    "start exploring": { kind: "start" },
+    "start the challenge": { kind: "start" },
+    "start blindfolded": { kind: "start" },
+    "play again": { kind: "start" },
+    "play the tour": { kind: "playTour" },
+    "play tour": { kind: "playTour" },
+    "start the tour": { kind: "playTour" },
+    "guided tour": { kind: "playTour" },
+  };
+  const hit = exact[t];
+  if (hit) return hit;
+
+  const point = /^(go to )?(the )?(next|previous|last) (key )?(point|landmark|one)$/.exec(t);
+  if (point) return cmd({ type: point[3] === "next" ? "nextLandmark" : "prevLandmark" });
+  const curve = /^(the )?(next|previous|other) (curve|line|function|element|shape)$/.exec(t);
+  if (curve) return cmd({ type: curve[2] === "previous" ? "prevElement" : "nextElement" });
+
+  // A bare page name ("library") opens it.
+  const route = routeFor(t);
+  if (route) return { kind: "navigate", route };
+
+  // A question goes to the tutor.
+  if (QUESTION.test(t) && t.split(" ").length >= 3) return { kind: "askTutor", question: raw.trim().slice(0, 300) };
+  return null;
+}
+
+/** Check an action from an untrusted source (the server's model) against the whitelist. */
+export function isVoiceAction(value: unknown): value is VoiceAction {
+  if (!value || typeof value !== "object") return false;
+  const a = value as { kind?: unknown; route?: unknown; question?: unknown; command?: { type?: unknown; dx?: unknown; dy?: unknown; mode?: unknown; scale?: unknown } };
+  switch (a.kind) {
+    case "start":
+    case "lock":
+    case "repeat":
+    case "help":
+    case "stop":
+    case "playTour":
+      return Object.keys(a).length === 1;
+    case "navigate":
+      return VOICE_ROUTES.some((r) => r.id === a.route);
+    case "askTutor":
+      return typeof a.question === "string" && a.question.length > 0 && a.question.length <= 300;
+    case "command": {
+      const c = a.command;
+      if (!c || !(VOICE_COMMAND_TYPES as readonly unknown[]).includes(c.type)) return false;
+      if (c.type === "move") {
+        const ok = (v: unknown) => v === undefined || v === 1 || v === -1;
+        return ok(c.dx) && ok(c.dy) && (c.scale === undefined || ["fine", "normal", "coarse"].includes(c.scale as string));
+      }
+      if (c.type === "setMode") return c.mode === "trace" || c.mode === "free";
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** What the app says back, so the student knows the command was understood. */
+export function confirmAction(a: VoiceAction): string {
+  switch (a.kind) {
+    case "navigate":
+      return `Opening ${VOICE_ROUTES.find((r) => r.id === a.route)!.label}.`;
+    case "askTutor":
+      return "Asking the tutor.";
+    case "help":
+      return VOICE_HELP;
+    default:
+      return "";
+  }
+}

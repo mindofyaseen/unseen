@@ -564,3 +564,21 @@
 .pv-touch-lock {
   border-color: var(--pv-gold);
 }
+
+/* Voice control (ADR-022) */
+.pv-voice-btn {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--pv-accent);
+  background: transparent;
+  color: var(--pv-text);
+  font: inherit;
+  cursor: pointer;
+}
+.pv-voice-btn[aria-pressed="true"] {
+  background: var(--pv-accent);
+  color: #0b0d12;
+  font-weight: 600;
+}

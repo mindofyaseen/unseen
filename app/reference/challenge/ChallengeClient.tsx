@@ -18,6 +18,7 @@ import {
 } from "@unseen/engine";
 import SoundLegend from "../SoundLegend";
 import DiagramCanvas, { type Mark } from "../../_preview/DiagramCanvas";
+import { useVoiceActions } from "../../_preview/VoiceControl";
 import TouchPad from "../../_preview/TouchPad";
 
 /**
@@ -196,6 +197,22 @@ export default function ChallengeClient() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, finish, spec.prompt]);
+
+  // Voice commands (ADR-022). Landmark jumps and describe stay refused inside the run (challenge.command).
+  useVoiceActions((action) => {
+    const challenge = challengeRef.current;
+    if (action.kind === "start") {
+      if (phase !== "playing") void start();
+      return true;
+    }
+    if (phase !== "playing" || !challenge?.started) return false;
+    if (action.kind === "command") challenge.command(action.command);
+    else if (action.kind === "lock" || action.kind === "stop") finish();
+    else if (action.kind === "repeat") speechRef.current?.repeat();
+    else if (action.kind === "help") speechRef.current?.say({ text: spec.prompt, priority: "assertive" });
+    else return false;
+    return true;
+  });
 
   // After the run: R replays the reveal. Enter on the result heading stops it and moves to "Play again".
   useEffect(() => {

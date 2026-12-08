@@ -1,0 +1,204 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { VOICE_HELP, VOICE_ROUTES, confirmAction, isVoiceAction, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { playUrl, useVoiceSettings } from "./voiceSettings";
+
+/**
+ * Voice control and self-voicing (ADR-022). Temporary preview UI; the 3D frontend keeps the contract:
+ * - Push to talk: the "Speak a command" button, or the V key outside text fields. The browser's
+ *   speech recognition gives text; `parseVoiceCommand` maps it, and unknown phrases go to
+ *   `POST /api/voice-intent`. Either way the result is one whitelisted `VoiceAction`.
+ * - The action is sent as a cancelable `unseen:voice` window event. A page that can run it calls
+ *   `preventDefault()` (use `useVoiceActions`). Opening a page, help and stop are handled here.
+ * - Self-voicing (opt-in, on the Voice page): each page is read aloud on arrival and every reply is
+ *   spoken. Off, replies go to a polite live region for the student's own screen reader.
+ */
+
+export const VOICE_EVENT = "unseen:voice";
+
+/** Run voice actions on a page. Return true from the handler when the page ran the action. */
+export function useVoiceActions(handler: (action: VoiceAction) => boolean) {
+  const ref = useRef(handler);
+  useEffect(() => {
+    ref.current = handler;
+  });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const action = (e as CustomEvent<VoiceAction>).detail;
+      if (ref.current(action)) e.preventDefault();
+    };
+    window.addEventListener(VOICE_EVENT, on);
+    return () => window.removeEventListener(VOICE_EVENT, on);
+  }, []);
+}
+
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onend: () => void;
+  onerror: (e: { error?: string }) => void;
+  start: () => void;
+  stop: () => void;
+};
+
+const PAGE_LEVEL = new Set<VoiceAction["kind"]>(["command", "lock", "start", "repeat", "playTour", "askTutor"]);
+
+export default function VoiceControl() {
+  const router = useRouter();
+  const path = usePathname();
+  const [settings] = useVoiceSettings();
+  const [supported, setSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [reply, setReply] = useState("");
+  const recRef = useRef<Recognition | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  });
+
+  useEffect(() => {
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSupported(Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition));
+  }, []);
+
+  /** Reply: always in the live region; also aloud with self-voicing. */
+  function say(text: string) {
+    setReply("");
+    requestAnimationFrame(() => setReply(text));
+    if (settingsRef.current.selfVoicing && typeof speechSynthesis !== "undefined") {
+      speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+  }
+
+  async function run(action: VoiceAction) {
+    if (action.kind === "navigate") {
+      const r = VOICE_ROUTES.find((x) => x.id === action.route)!;
+      say(confirmAction(action));
+      router.push(r.href);
+      return;
+    }
+    if (action.kind === "help") return say(VOICE_HELP);
+    if (action.kind === "stop") {
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+      audioRef.current?.pause();
+    }
+    const event = new CustomEvent(VOICE_EVENT, { detail: action, cancelable: true });
+    const handled = !window.dispatchEvent(event);
+    if (handled) {
+      const c = confirmAction(action);
+      if (c) say(c);
+    } else if (PAGE_LEVEL.has(action.kind)) {
+      say("That works on Explore STEM and the Blindfold Challenge. Say open explore or open the challenge.");
+    }
+  }
+
+  async function understand(phrase: string) {
+    const local = parseVoiceCommand(phrase);
+    if (local) return run(local);
+    const res = await fetch("/api/voice-intent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ phrase: phrase.slice(0, 200) }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { action?: unknown } | null;
+    if (res?.ok && isVoiceAction(body?.action)) return run(body.action);
+    say(`Sorry, I did not catch that. Say help to hear what you can say.`);
+  }
+
+  function listen() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); // do not hear ourselves
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const said = e.results[0]?.[0]?.transcript ?? "";
+      if (said) void understand(said);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = (e) => {
+      setListening(false);
+      if (e.error === "not-allowed") say("The microphone is blocked. Allow it in the browser to use voice commands.");
+    };
+    recRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
+  const listenRef = useRef(listen);
+  useEffect(() => {
+    listenRef.current = listen;
+  });
+
+  // V outside text fields starts or stops listening.
+  useEffect(() => {
+    if (!supported) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "v" && e.key !== "V") return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)) return;
+      e.preventDefault();
+      listenRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [supported]);
+
+  // Self-voicing: read the page's name and guidance on arrival, in the chosen voice.
+  useEffect(() => {
+    if (!settings.selfVoicing) return;
+    let cancelled = false;
+    void (async () => {
+      const s = settingsRef.current;
+      const res =
+        s.narrator === "natural"
+          ? await fetch("/api/voices/page", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ path, voice: s.voice, style: s.style, speed: s.speed }),
+            }).catch(() => null)
+          : null;
+      const body = (await res?.json().catch(() => null)) as { text?: string; audioUrl?: string | null } | null;
+      if (cancelled) return;
+      audioRef.current ??= new Audio();
+      const played = body?.audioUrl ? await playUrl(body.audioUrl, audioRef.current) : false;
+      if (!played && !cancelled && typeof speechSynthesis !== "undefined") {
+        const text = body?.text ?? `${document.title}.`;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      }
+    })();
+    return () => {
+      cancelled = true;
+      audioRef.current?.pause();
+    };
+  }, [path, settings.selfVoicing]);
+
+  return (
+    <>
+      {supported && (
+        <button type="button" className="pv-voice-btn" aria-pressed={listening} onClick={listen} aria-keyshortcuts="V">
+          {listening ? "Listening" : "Speak a command"}
+        </button>
+      )}
+      <div className="sr-only" role="status" aria-live="polite">
+        {reply}
+      </div>
+    </>
+  );
+}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV } from "./nav";
+import VoiceControl from "./VoiceControl";
 import "./preview.css";
 
 /**
@@ -23,6 +24,7 @@ export default function PreviewShell({ children }: { children: React.ReactNode }
           <Link href="/" className="pv-brand" aria-label="Unseen home">
             <span aria-hidden="true" className="pv-logo">◉</span> Unseen
           </Link>
+          <VoiceControl />
           <button type="button" className="pv-menu" aria-expanded={open} aria-controls="pv-nav" onClick={() => setOpen(!open)}>
             Menu
           </button>

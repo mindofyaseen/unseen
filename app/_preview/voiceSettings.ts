@@ -10,10 +10,12 @@ import { DEFAULT_VOICE, resolveVoice, type StyleId, type VoiceChoice } from "@un
  */
 export interface VoiceSettings extends VoiceChoice {
   narrator: "natural" | "system";
+  /** Self-voicing (ADR-022): read each page and every voice command reply aloud, for listeners without a screen reader. Off by default. */
+  selfVoicing: boolean;
 }
 
 const KEY = "unseen.voice";
-const DEFAULTS: VoiceSettings = { ...DEFAULT_VOICE, narrator: "natural" };
+const DEFAULTS: VoiceSettings = { ...DEFAULT_VOICE, narrator: "natural", selfVoicing: false };
 
 let cached: VoiceSettings | null = null;
 const listeners = new Set<() => void>();
@@ -23,7 +25,7 @@ function read(): VoiceSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<VoiceSettings> | null;
     const r = resolveVoice(raw ?? {});
-    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural" };
+    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural", selfVoicing: raw?.selfVoicing === true };
   } catch {
     cached = DEFAULTS;
   }

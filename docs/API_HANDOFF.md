@@ -144,6 +144,13 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (300 per network per hour), 503 `daily_ai_budget_reached` or `tutor_unavailable`.
 - Accessibility: speak the answer with the student's voice or screen reader (`SpeechBridge.speak`); do not also put it in a live region. Keep the conversation as a plain list. Offer dictation only where the browser supports it; typing always works. Reference: `app/_preview/TutorPanel.tsx`.
 
+### Voice control and self-voicing (implemented)
+
+- Grammar (engine): `parseVoiceCommand(text)` returns one `VoiceAction` or null. Actions: `command` (an explorer `Command`, never `setParam` or `moveTo`), `navigate` (a `RouteId` from `VOICE_ROUTES`; the href is fixed there), `start`, `lock`, `repeat`, `help`, `stop`, `playTour`, `askTutor { question }`. Also `isVoiceAction` (strict whitelist check), `confirmAction`, `VOICE_HELP`, `normalizePhrase`.
+- `POST /api/voice-intent` with `{ phrase }` (1 to 200 characters), only for phrases the grammar does not know. Answer: `{ action, outcome }`, where `action` is a `VoiceAction` or null and `outcome` is `chosen`, `none` or `blocked_input`. The phrase passes the guardrail, then Nova 2 Lite picks ids through a forced tool; the server checks the result with `isVoiceAction`. The phrase is never stored or logged. Errors: 400 `invalid_body`, 429 `rate_limited` (600 per network per hour), 503 `daily_ai_budget_reached` or `voice_unavailable`.
+- `POST /api/voices/page` with `{ path, voice, style?, speed? }` returns `{ text, audioUrl }`: the page's name and guidance from the site map, spoken once and cached. Never caller text. 404 `not_found` for an unknown path.
+- Client contract: the browser always runs `isVoiceAction` on server answers before acting. Push to talk is the V key outside text fields or a button; never listen all the time. Actions go out as a cancelable `unseen:voice` window event; a page that runs one calls `preventDefault()` (`useVoiceActions`). The challenge sends commands through `BlindfoldChallenge.command`, so voice cannot skip to the answer. Replies go to a polite live region; with self-voicing on (`VoiceSettings.selfVoicing`, off by default) they are also spoken, and each page is read on arrival. Reference: `app/_preview/VoiceControl.tsx`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -220,6 +227,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
 | "Guided audio tour" panel (play, pause, previous, next, stop; voice from settings) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Impact Dashboard tiles and bar charts | `app/reference/impact/ImpactClient.tsx` | Keep `GET /api/impact`, the tables and Hear this chart; restyle freely |
+| Speak a command button, V key, self-voicing | `app/_preview/VoiceControl.tsx` | Keep the voice contract above (whitelist, `unseen:voice` event, push to talk only); restyle freely |
 | Touch area and large buttons (Left, Right, key points, Next curve, Where am I; Lock in the challenge) | `app/_preview/TouchPad.tsx` | Keep the touch contract above (finger to `moveTo`, buttons to commands, `onTouch` for `inputKind`); restyle freely |
 | "Ask the tutor" panel (question, quick questions, dictation, conversation) | `app/_preview/TutorPanel.tsx` | Keep `POST /api/tutor` and the spoken answers; restyle freely |
 | Voice settings page (narrator, language, gender and accent filters, Try, style, speed) | `app/reference/voice/VoiceClient.tsx` | Keep `useVoiceSettings` and `POST /api/voices/sample`; restyle freely |
@@ -253,3 +261,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Voice catalog (ADR-021). 22 English Polly voices in 8 accents and 8 speaking styles. `GET /api/voices`, `POST /api/voices/sample`, page `/reference/voice`. `POST /api/tours` takes `style` and a numeric `speed` (was `normal` or `slow`); `POST /api/tutor` takes `voice` and returns `audioUrl`. `server/tours.ts` is now `server/speech.ts`.
 - 2026-12-08: Blindfold Reveal. `ChallengeResult.trail`, `BlindfoldChallenge.targetCurve`, `pathTones`, `describeTrail`, `TRAIL_LIMIT`, `AudioRenderer.playPath`. `DiagramCanvas` takes `trail` and `marks`. The voice catalog is feature F33 (F28 is WebHID Braille).
 - 2026-12-09: Touch and phone exploration (F35). `TouchPad` on Explore and the challenge. `BlindfoldChallenge.command` (refuses landmark jumps and the description, which used to let L skip to the answer). `Explorer.announce`.
+- 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
