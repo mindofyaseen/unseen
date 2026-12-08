@@ -109,14 +109,21 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 ### Guided audio tours (implemented)
 
-`POST /api/tours` with `{ source, voice?, speed? }`.
+`POST /api/tours` with `{ source, voice?, style?, speed? }`.
 
 - `source`: `{ kind: "preset", id }`, `{ kind: "library", id }` (published only), `{ kind: "job", id }` (status `done` only) or `{ kind: "equation", equations, xRange?, yRange? }` (rebuilt on the server, title spoken as "Your graph").
-- `voice`: `Joanna` (default), `Matthew`, `Ruth` or `Stephen` (Polly neural). `speed`: `normal` or `slow`.
-- Answer: `{ voice, speed, steps: [{ text, at?, audioUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
+- `voice`, `style`, `speed`: a choice from the voice catalog (see "Voices" below); unknown values fall back to Ruth, Natural, normal speed. `speed` is 0.5 to 2 and snaps to 0.8, 0.9, 1, 1.15 or 1.3.
+- Answer: `{ voice, style, engine, steps: [{ text, at?, audioUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (240 per network per hour), 503 `unavailable`. On any error build the tour in the browser with `buildTour(doc)` from `@unseen/engine` and speak it; the reference player does this.
 - Engine: `buildTour(doc, { title?, maxSteps? })` returns `TourStep[]`; `speakable(text)` turns print math (`x^2 - 4x`) into words (`x squared minus 4 x`).
 - Accessibility: the tour must be pausable, skippable step by step and stoppable from the keyboard. Do not also put the step text in a live region while Polly audio plays, or a screen reader user hears it twice; browser voice steps go through `SpeechBridge.speak`, which respects the user's screen reader mode. Reference: `app/_preview/TourPlayer.tsx`.
+
+### Voices (implemented)
+
+- Catalog: `LANGUAGES`, `STYLES`, `SPEEDS`, `resolveVoice`, `stylesFor`, `findVoice` from `@unseen/engine`, also served by `GET /api/voices` (cached one hour). Each voice has `id` (Polly VoiceId), `gender`, `age`, `accent`, `accentLabel`, `engines`, `description` and optional `alsoSpeaks`.
+- `POST /api/voices/sample` with `{ voice, style?, speed? }` speaks the language's fixed sample sentence: `{ voice, style, engine, text, audioUrl }`. `audioUrl` null: speak `text` with the browser voice. 400, 429 (shares the tour limit), 503.
+- The tutor speaks too: add `voice: { voice, style?, speed? }` to `POST /api/tutor` and the answer comes with `audioUrl` (or null).
+- Client settings: `useVoiceSettings()` from `app/_preview/voiceSettings.ts` returns `{ narrator: "natural" | "system", language, voice, style, speed }`, saved in `localStorage` under `unseen.voice`. When `narrator` is `system`, never call Polly: everything goes through `SpeechBridge`. Reference page: `/reference/voice`.
 
 ### Impact Dashboard (implemented)
 
@@ -208,9 +215,10 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
 | 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor` |
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
-| "Guided audio tour" panel (voice, speed, play, pause, previous, next, stop) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
+| "Guided audio tour" panel (play, pause, previous, next, stop; voice from settings) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Impact Dashboard tiles and bar charts | `app/reference/impact/ImpactClient.tsx` | Keep `GET /api/impact`, the tables and Hear this chart; restyle freely |
 | "Ask the tutor" panel (question, quick questions, dictation, conversation) | `app/_preview/TutorPanel.tsx` | Keep `POST /api/tutor` and the spoken answers; restyle freely |
+| Voice settings page (narrator, language, gender and accent filters, Try, style, speed) | `app/reference/voice/VoiceClient.tsx` | Keep `useVoiceSettings` and `POST /api/voices/sample`; restyle freely |
 | Styles, all scoped under `.pv-root` | `app/_preview/preview.css` | Deleted with the folder |
 
 Deleting `app/_preview/` and `app/reference/layout.tsx`, and removing the three `DiagramCanvas` imports (`explore`, `photo`, `equation` clients), leaves every feature working. The drawing is decorative: its `aria-label` says everything is also available by sound, and no task depends on it.
@@ -238,3 +246,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Photo to Tactile model fallback (WA-3) and per call logs (WA-4). A job read by a fallback model is capped at `medium` and its report has a `model.fallback` warning; show it like any other warning.
 - 2026-12-08: AI Tutor. `POST /api/tutor`, Explore page "Ask the tutor" panel. Tours and tutor share the trusted source loader (`server/sources.ts`).
 - 2026-12-08: Photo to Tactile spoken text check (WA-2). New report checks `spoken.filtered`, `spoken.unchecked` (warn) and `spoken.masked` (pass); show them like any other check.
+- 2026-12-08: Voice catalog (ADR-021). 22 English Polly voices in 8 accents and 8 speaking styles. `GET /api/voices`, `POST /api/voices/sample`, page `/reference/voice`. `POST /api/tours` takes `style` and a numeric `speed` (was `normal` or `slow`); `POST /api/tutor` takes `voice` and returns `audioUrl`. `server/tours.ts` is now `server/speech.ts`.

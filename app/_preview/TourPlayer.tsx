@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TactileDoc } from "@unseen/tactile-schema";
-import { buildTour, type TourStep } from "@unseen/engine";
+import { STYLES, buildTour, findVoice, type TourStep } from "@unseen/engine";
+import { useVoiceSettings } from "./voiceSettings";
 
 /**
  * Guided audio tour player (F13). Plays Amazon Polly narration step by step; a step without
@@ -29,16 +30,9 @@ type Props = {
   onStep?: (at: [number, number] | null) => void;
 };
 
-const VOICES = [
-  ["Joanna", "Joanna (US, female)"],
-  ["Matthew", "Matthew (US, male)"],
-  ["Ruth", "Ruth (US, female)"],
-  ["Stephen", "Stephen (US, male)"],
-] as const;
-
 export default function TourPlayer({ doc, source, speak, onStep }: Props) {
-  const [voice, setVoice] = useState<string>("Joanna");
-  const [speed, setSpeed] = useState<"normal" | "slow">("normal");
+  const [settings] = useVoiceSettings();
+  const voice = settings.voice;
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [index, setIndex] = useState(-1);
   const [state, setState] = useState<"idle" | "loading" | "playing" | "paused">("idle");
@@ -61,14 +55,14 @@ export default function TourPlayer({ doc, source, speak, onStep }: Props) {
 
   async function fetchSteps(): Promise<Step[]> {
     const local = () => buildTour(doc).map((s) => ({ ...s, audioUrl: null }));
-    if (!source) {
+    if (!source || settings.narrator === "system") {
       setNote("This diagram is narrated with your browser's voice.");
       return local();
     }
     const res = await fetch("/api/tours", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source, voice, speed }),
+      body: JSON.stringify({ source, voice, style: settings.style, speed: settings.speed }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { steps?: Step[] } | null;
     if (!res?.ok || !body?.steps) {
@@ -168,24 +162,9 @@ export default function TourPlayer({ doc, source, speak, onStep }: Props) {
     <section className="pv-export" aria-labelledby="tour-h">
       <h2 id="tour-h">Guided audio tour</h2>
       <p>A narrator walks through the diagram step by step. At each key point the sound cursor jumps there, so you hear where it is.</p>
-      <p>
-        <label>
-          Voice{" "}
-          <select value={voice} onChange={(e) => setVoice(e.target.value)} disabled={busy || state === "loading"}>
-            {VOICES.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        <label>
-          Speed{" "}
-          <select value={speed} onChange={(e) => setSpeed(e.target.value as "normal" | "slow")} disabled={busy || state === "loading"}>
-            <option value="normal">Normal</option>
-            <option value="slow">Slower</option>
-          </select>
-        </label>
+      <p className="pv-caption">
+        Narrator: {settings.narrator === "system" ? "your own screen reader or browser voice" : `${voice}, ${findVoice(voice)?.accentLabel ?? ""}, ${(STYLES.find((x) => x.id === settings.style)?.label ?? "Natural").toLowerCase()} style`}.{" "}
+        <a href="/reference/voice">Change the voice</a>
       </p>
       <div className="pv-actions">
         {!busy ? (

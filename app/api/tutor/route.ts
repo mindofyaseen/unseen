@@ -6,6 +6,8 @@ import { hasBackend } from "@/server/db";
 import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
 import { json } from "@/server/http";
 import { DocSource, loadTrustedDoc } from "@/server/sources";
+import { speakUrl } from "@/server/speech";
+import type { StyleId } from "@unseen/engine";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -23,6 +25,10 @@ const Body = z.object({
     .default([]),
   params: z.record(z.string().max(32), z.number().finite()).optional(),
   cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
+  /** Speak the answer with this natural voice (ADR-021); omitted: the client speaks it. */
+  voice: z
+    .object({ voice: z.string().max(32), style: z.string().max(32).optional(), speed: z.number().min(0.5).max(2).optional() })
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -46,7 +52,9 @@ export async function POST(request: Request) {
       deadline: Date.now() + 22_000,
     });
     await spend(answer.costMicros);
-    return json({ answer: answer.answer, focus: answer.focus, outcome: answer.outcome });
+    // The spoken text is the guardrail checked answer, never the client's words.
+    const audio = body.voice ? await speakUrl(answer.answer, { voice: body.voice.voice, style: body.voice.style as StyleId | undefined, speed: body.voice.speed }, 6_000) : null;
+    return json({ answer: answer.answer, focus: answer.focus, outcome: answer.outcome, audioUrl: audio?.url ?? null });
   } catch (error) {
     console.error(JSON.stringify({ msg: "tutor failed", source: body.source.kind, error: `${(error as Error).name}: ${(error as Error).message}`.slice(0, 200) }));
     return json({ error: "tutor_unavailable" }, 503);

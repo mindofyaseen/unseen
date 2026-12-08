@@ -84,3 +84,22 @@ export {
   type ReplayStep,
 } from "./homework";
 export { buildTour, speakable, type TourOptions, type TourStep } from "./tour";
+export {
+  DEFAULT_VOICE,
+  LANGUAGES,
+  SPEEDS,
+  STYLES,
+  findVoice,
+  languageOf,
+  resolveVoice,
+  ssmlFor,
+  stylesFor,
+  type Gender,
+  type LanguageEntry,
+  type ResolvedVoice,
+  type StyleId,
+  type VoiceChoice,
+  type VoiceEngine,
+  type VoiceEntry,
+  type VoiceStyle,
+} from "./voices";

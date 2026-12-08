@@ -37,6 +37,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F24 | Budget circuit breaker + rate limits | T0 | done | done | n/a |
 | F25 | Public Tactile JSON standard + read API | T1 | - | - | - |
 | F26 | Offline PWA (cache chapters and audio) | T2 | - | - | - |
+| F28 | Voice catalog: natural Polly voices by language, gender, accent and style | T1 | done | done | wip |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

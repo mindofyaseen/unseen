@@ -78,6 +78,15 @@ export const NAV: NavItem[] = [
     ],
   },
   {
+    href: "/reference/voice",
+    label: "Voice",
+    steps: [
+      "Choose a natural voice, or keep your own screen reader.",
+      "Filter by women or men and by accent, then press Try to hear each one.",
+      "Pick a style such as Calm or Storyteller, and a speed. Tours and the tutor use your choice.",
+    ],
+  },
+  {
     href: "/reference/impact",
     label: "Impact",
     steps: [
