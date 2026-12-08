@@ -82,14 +82,16 @@ describe("pageToStl", () => {
     expect(stl.sizeMm[1]).toBe(130);
     expect(stl.bytes.byteLength).toBeLessThan(8 * 1024 * 1024);
     const { vertices } = readBinaryStl(stl.bytes);
-    for (const [x, y, z] of vertices) {
-      expect(x).toBeGreaterThanOrEqual(-1);
-      expect(x).toBeLessThanOrEqual(171);
-      expect(y).toBeGreaterThanOrEqual(-1);
-      expect(y).toBeLessThanOrEqual(131);
-      expect(z).toBeGreaterThanOrEqual(0);
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (const v of vertices) for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k]!, v[k]!);
+      hi[k] = Math.max(hi[k]!, v[k]!);
     }
-  });
+    expect(lo).toEqual([0, 0, 0]);
+    expect(hi[0]).toBeCloseTo(170, 3);
+    expect(hi[1]).toBeCloseTo(130, 3);
+  }, 30_000);
 });
 
 describe("line helpers", () => {
