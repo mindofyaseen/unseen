@@ -80,11 +80,25 @@ const FEATURES = [
     href: "/reference/library",
     cta: "Browse the library",
   },
+  {
+    icon: "🎧",
+    title: "Guided audio tours",
+    text: "A natural Amazon Polly voice walks through any diagram, and the sound cursor jumps to each key point as it is described.",
+    tips: ["Four voices, two speeds", "Pause, skip or replay any step", "Works offline with the browser voice"],
+    href: "/reference/explore",
+    cta: "Play a tour",
+  },
+  {
+    icon: "📈",
+    title: "Impact dashboard",
+    text: "Live totals: photos turned into sound, touch copies made, classes taught. Every chart can be heard.",
+    tips: ["Totals only, nothing personal", "Charts with tables and sound"],
+    href: "/reference/impact",
+    cta: "See the impact",
+  },
 ];
 
 const NEXT = [
-  "Polly neural audio tours",
-  "Impact dashboard",
   "Blind Persona Simulator",
   "AI Audio Tutor with guardrails",
 ];

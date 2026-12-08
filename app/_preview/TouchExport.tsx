@@ -34,6 +34,14 @@ function download(data: BlobPart, type: string, name: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  // Count the download for the Impact Dashboard (format only, nothing about the diagram or the person).
+  const format = name.slice(name.lastIndexOf(".") + 1);
+  void fetch("/api/impact/touch-copies", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ format }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 export default function TouchExport({ doc, params }: Props) {

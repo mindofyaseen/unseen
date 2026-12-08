@@ -36,6 +36,8 @@ export const LIMITS = {
   classStudent: { bucket: "class_student", max: 2400, windowSec: 60 },
   /** Tour requests per network per hour. Cached audio is cheap, so this mainly stops abuse. */
   tourRequest: { bucket: "tour_request", max: 240, windowSec: 3600 },
+  /** Touch copy download beacons per network per hour (Impact Dashboard counts). */
+  impactEvent: { bucket: "impact_event", max: 120, windowSec: 3600 },
   /** New Polly syntheses per day for the whole app (about 300 characters each, so at most about $3 a day). */
   pollyDaily: { bucket: "polly_daily", max: 600, windowSec: 86_400 },
 } as const satisfies Record<string, Limit>;
