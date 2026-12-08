@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import type { TourSource } from "./TourPlayer";
+import { useVoiceActions } from "./VoiceControl";
 import { playUrl, useVoiceSettings } from "./voiceSettings";
 
 /**
@@ -97,6 +98,14 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
     if (!played) await speak(answer);
     inputRef.current?.focus();
   }
+
+  // Voice commands (ADR-022): "ask the tutor ..." and spoken questions.
+  useVoiceActions((action) => {
+    if (action.kind !== "askTutor" || !source) return false;
+    setQuestion(action.question);
+    void ask(action.question);
+    return true;
+  });
 
   function dictate() {
     if (listening) {

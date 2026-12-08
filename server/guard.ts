@@ -38,6 +38,8 @@ export const LIMITS = {
   tourRequest: { bucket: "tour_request", max: 240, windowSec: 3600 },
   /** AI Tutor questions per network per hour. Paid Bedrock and guardrail calls; a class shares one network. */
   tutorQuestion: { bucket: "tutor_question", max: 300, windowSec: 3600 },
+  /** Free form voice commands per network per hour (one small Nova call each; most phrases never reach the server). */
+  voiceIntent: { bucket: "voice_intent", max: 600, windowSec: 3600 },
   /** Touch copy download beacons per network per hour (Impact Dashboard counts). */
   impactEvent: { bucket: "impact_event", max: 120, windowSec: 3600 },
   /** New Polly syntheses per day for the whole app (about 300 characters each, so at most about $3 a day). */

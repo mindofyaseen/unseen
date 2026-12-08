@@ -9,6 +9,7 @@ import TouchPad from "../../_preview/TouchPad";
 import TouchExport from "../../_preview/TouchExport";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
+import { useVoiceActions } from "../../_preview/VoiceControl";
 import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
@@ -175,6 +176,29 @@ export default function ExploreClient() {
     explorerRef.current?.dispose();
     void audioRef.current?.close();
   }, []);
+
+  // Voice commands (ADR-022): the same actions as the keys. Tour and tutor actions go to their panels.
+  useVoiceActions((action) => {
+    const explorer = explorerRef.current;
+    if (action.kind === "start") {
+      if (!active) void begin();
+      return true;
+    }
+    if (action.kind === "stop") {
+      if (active) stop();
+      return active;
+    }
+    if (action.kind !== "command" && action.kind !== "repeat" && action.kind !== "help" && action.kind !== "lock") return false;
+    if (!explorer) {
+      void begin();
+      return true;
+    }
+    if (action.kind === "command") explorer.command(action.command);
+    else if (action.kind === "repeat") speechRef.current?.repeat();
+    else if (action.kind === "lock") explorer.command({ type: "whereAmI" });
+    else return false; // help: the voice command list is read by the voice control
+    return true;
+  });
 
   function onKeyDown(e: React.KeyboardEvent) {
     const explorer = explorerRef.current;

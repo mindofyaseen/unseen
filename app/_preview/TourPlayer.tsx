@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useVoiceActions } from "./VoiceControl";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { STYLES, buildTour, findVoice, type TourStep } from "@unseen/engine";
 import { useVoiceSettings } from "./voiceSettings";
@@ -156,6 +157,19 @@ export default function TourPlayer({ doc, source, speak, onStep }: Props) {
   }
 
   const busy = state === "playing" || state === "paused";
+
+  // Voice commands (ADR-022): "play the tour" and "stop".
+  useVoiceActions((action) => {
+    if (action.kind === "playTour") {
+      if (state !== "loading") void start();
+      return true;
+    }
+    if (action.kind === "stop" && busy) {
+      stop();
+      return true;
+    }
+    return false;
+  });
   const current = steps && index >= 0 ? steps[index] : null;
 
   return (

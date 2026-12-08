@@ -56,6 +56,16 @@ export default function VoiceClient() {
         </label>
       </fieldset>
 
+      <fieldset>
+        <legend>Self-voicing</legend>
+        <label>
+          <input type="checkbox" checked={settings.selfVoicing} onChange={(e) => set({ selfVoicing: e.target.checked })} /> Read each page and every voice command reply aloud
+        </label>
+        <p className="pv-caption">
+          For listening without a screen reader. Leave it off if you use NVDA, JAWS, VoiceOver or TalkBack, so you do not hear things twice. Press V on any page, or the Speak a command button, to control Unseen by voice; say help to hear what you can say.
+        </p>
+      </fieldset>
+
       {settings.narrator === "natural" && (
         <>
           <p>
