@@ -23,6 +23,7 @@ export const NAV: NavItem[] = [
       "Pick a diagram from any of the seven STEM categories.",
       "Press Start exploring, then use the arrow keys. Pitch is height, left and right ears are position.",
       "Press L to jump between landmarks, W for where am I and H for all keys. Move the sliders to hear the shape change.",
+      "Scroll to Make a touch copy to download Braille (PDF or SVG) for swell paper, or an STL file for a 3D printer.",
     ],
   },
   {

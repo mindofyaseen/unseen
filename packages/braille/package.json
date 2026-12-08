@@ -1,0 +1,15 @@
+{
+  "name": "@unseen/braille",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UEB and Nemeth Braille for Tactile JSON, and swell paper layouts as SVG and PDF. Runs in the browser.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@unseen/engine": "1.0.0",
+    "@unseen/tactile-schema": "1.0.0"
+  }
+}

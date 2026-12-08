@@ -335,3 +335,42 @@
 .pv-check-fail {
   border-left-color: #e5534b !important;
 }
+
+/* Touch copy (Braille SVG and PDF, 3D print STL) */
+.pv-root .pv-export {
+  margin-top: 2rem;
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+.pv-root .pv-export-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.pv-root .pv-export figure {
+  margin: 0;
+}
+.pv-root .pv-export img {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 10px;
+  display: block;
+}
+.pv-root .pv-export figcaption {
+  font-size: 0.85rem;
+  color: var(--pv-muted, #9aa7bb);
+  margin-top: 0.4rem;
+}
+.pv-root .pv-export fieldset label {
+  display: block;
+  margin: 0.25rem 0;
+}
+@media (max-width: 760px) {
+  .pv-root .pv-export-grid {
+    grid-template-columns: 1fr;
+  }
+}

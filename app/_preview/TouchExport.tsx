@@ -1,0 +1,147 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { TactileDoc } from "@unseen/tactile-schema";
+import { PAPERS, layoutTactile, pageToSvg, pagesToPdf, type MathCode, type PaperId } from "@unseen/braille";
+import { pageToStl } from "@unseen/relief";
+
+/**
+ * Temporary preview UI: "Make a touch copy" of any diagram (F11 Braille, F12 relief).
+ * Everything is generated in the browser (ADR-008): a swell paper or embosser graphic with
+ * Nemeth or UEB Braille as SVG or PDF (graphic plus key pages), and a 3D printable STL relief.
+ * The flagship interface may restyle this freely; the packages do the work.
+ */
+
+type Props = {
+  doc: TactileDoc;
+  /** Live parameter values, so the copy matches what the student is hearing. */
+  params?: Record<string, number>;
+};
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48) || "diagram";
+
+function download(data: BlobPart, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export default function TouchExport({ doc, params }: Props) {
+  const [math, setMath] = useState<MathCode>("nemeth");
+  const [paper, setPaper] = useState<PaperId>("letter");
+  const [printSize, setPrintSize] = useState<PaperId>("print-small");
+  const [printText, setPrintText] = useState(true);
+  const [status, setStatus] = useState("");
+
+  const sheet = useMemo(() => layoutTactile(doc, { paper, math, printText, params }), [doc, paper, math, printText, params]);
+  const preview = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pageToSvg(sheet.graphic))}`, [sheet]);
+  const name = slug(doc.meta.title);
+
+  function pdf() {
+    download(pagesToPdf(sheet.pages) as BlobPart, "application/pdf", `${name}-braille.pdf`);
+    setStatus(`Downloaded ${name}-braille.pdf: the graphic and ${sheet.pages.length - 1} key page${sheet.pages.length > 2 ? "s" : ""}, ${PAPERS[paper].label}.`);
+  }
+  function svg() {
+    download(pageToSvg(sheet.graphic, { description: doc.narration?.summary }), "image/svg+xml", `${name}-braille.svg`);
+    setStatus(`Downloaded ${name}-braille.svg, the graphic at real size.`);
+  }
+  function stl() {
+    const layout = layoutTactile(doc, { paper: printSize, math, printText: false, params });
+    const result = pageToStl(layout.graphic);
+    download(result.bytes, "model/stl", `${name}-relief.stl`);
+    const [w, h, z] = result.sizeMm;
+    setStatus(`Downloaded ${name}-relief.stl: ${Math.round(w)} by ${Math.round(h)} mm, ${z.toFixed(1)} mm tall, ${result.triangles.toLocaleString()} triangles. No supports needed.`);
+  }
+
+  return (
+    <section className="pv-export" aria-labelledby="touch-h">
+      <h2 id="touch-h">Make a touch copy</h2>
+      <p>
+        Print this diagram so a student can feel it: Braille and raised lines on swell paper or an embosser, or a 3D printed relief.
+        It matches the sound version, including the current slider values.
+      </p>
+
+      <div className="pv-export-grid">
+        <figure>
+          {/* A generated data URL at real proportions: next/image adds nothing here. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={preview} alt={`Preview of the tactile graphic for ${doc.meta.title}. Raised lines, large dots on the key points and Braille labels.`} />
+          <figcaption>Black parts are raised. Grey print is for sighted helpers and does not swell.</figcaption>
+        </figure>
+
+        <div>
+          <fieldset>
+            <legend>Braille for math</legend>
+            <label>
+              <input type="radio" name="math" checked={math === "nemeth"} onChange={() => setMath("nemeth")} /> Nemeth (US math Braille)
+            </label>
+            <label>
+              <input type="radio" name="math" checked={math === "ueb"} onChange={() => setMath("ueb")} /> UEB technical
+            </label>
+          </fieldset>
+
+          <p>
+            <label>
+              Paper{" "}
+              <select value={paper} onChange={(e) => setPaper(e.target.value as PaperId)}>
+                <option value="letter">{PAPERS.letter.label}</option>
+                <option value="a4">{PAPERS.a4.label}</option>
+              </select>
+            </label>
+          </p>
+          <p>
+            <label>
+              <input type="checkbox" checked={printText} onChange={(e) => setPrintText(e.target.checked)} /> Add grey print for sighted helpers
+            </label>
+          </p>
+          <div className="pv-actions">
+            <button type="button" className="pv-btn pv-btn-primary" onClick={pdf}>
+              Download PDF (graphic and key)
+            </button>
+            <button type="button" className="pv-btn" onClick={svg}>
+              Download SVG
+            </button>
+          </div>
+
+          <p style={{ marginTop: "1.25rem" }}>
+            <label>
+              3D print size{" "}
+              <select value={printSize} onChange={(e) => setPrintSize(e.target.value as PaperId)}>
+                <option value="print-small">{PAPERS["print-small"].label}</option>
+                <option value="print-large">{PAPERS["print-large"].label}</option>
+              </select>
+            </label>
+          </p>
+          <div className="pv-actions">
+            <button type="button" className="pv-btn" onClick={stl}>
+              Download 3D print (STL)
+            </button>
+          </div>
+
+          <p role="status" className="pv-caption">
+            {status}
+          </p>
+        </div>
+      </div>
+
+      <details>
+        <summary>What the key page says ({sheet.key.length} entries)</summary>
+        <ul>
+          {sheet.key.map((k) => (
+            <li key={k.key + k.print}>{k.print}</li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}

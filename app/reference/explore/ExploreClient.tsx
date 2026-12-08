@@ -5,6 +5,7 @@ import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
 import { LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
+import TouchExport from "../../_preview/TouchExport";
 import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
@@ -259,6 +260,8 @@ export default function ExploreClient() {
           </button>
         </>
       )}
+
+      <TouchExport doc={doc} params={active ? params : undefined} />
     </main>
   );
 }

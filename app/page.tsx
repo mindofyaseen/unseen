@@ -65,6 +65,14 @@ const FEATURES = [
     cta: "Join a live class",
   },
   {
+    icon: "⠿",
+    title: "Braille and 3D print",
+    text: "Turn any diagram into a touch copy: Nemeth or UEB Braille on swell paper, or a 3D printed relief.",
+    tips: ["PDF with a Braille key page", "STL that fits a home 3D printer", "Matches the slider values you hear"],
+    href: "/reference/explore",
+    cta: "Make a touch copy",
+  },
+  {
     icon: "📚",
     title: "Open Tactile Library",
     text: "Search diagrams published by teachers and explore any of them by sound.",
@@ -75,8 +83,6 @@ const FEATURES = [
 ];
 
 const NEXT = [
-  "Nemeth and UEB Braille, SVG and PDF",
-  "3D-printable relief (STL)",
   "Polly neural audio tours",
   "Impact dashboard",
   "Blind Persona Simulator",

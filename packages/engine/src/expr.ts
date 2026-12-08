@@ -70,7 +70,7 @@ function tokenize(src: string): Token[] {
 }
 
 type Node =
-  | { t: "num"; v: number }
+  | { t: "num"; v: number; /** Set for named constants (pi, e, tau) so Braille can spell them. */ name?: string }
   | { t: "var"; name: string }
   | { t: "neg"; a: Node }
   | { t: "bin"; op: "+" | "-" | "*" | "/" | "^"; a: Node; b: Node }
@@ -223,7 +223,7 @@ class Parser {
         return { t: "call", fn: t.value, args };
       }
       if (Object.hasOwn(FUNCTIONS, t.value)) throw new ExprError(`function ${t.value} needs parentheses`, t.pos);
-      if (Object.hasOwn(CONSTANTS, t.value)) return { t: "num", v: CONSTANTS[t.value]! };
+      if (Object.hasOwn(CONSTANTS, t.value)) return { t: "num", v: CONSTANTS[t.value]!, name: t.value.toLowerCase() };
       this.variables.add(t.value);
       return { t: "var", name: t.value };
     }
@@ -262,6 +262,15 @@ function evaluate(node: Node, scope: Scope): number {
       return FUNCTIONS[node.fn]!.fn(...node.args.map((arg) => evaluate(arg, scope)));
   }
   return Number.NaN;
+}
+
+/** Syntax tree of an expression, for renderers such as Nemeth and UEB Braille. */
+export type ExprNode = Node;
+
+/** Parse an expression into its syntax tree. Throws ExprError on bad syntax. */
+export function parseExpr(src: string): ExprNode {
+  if (src.length > MAX_LENGTH) throw new ExprError("expression too long", MAX_LENGTH);
+  return new Parser(tokenize(src)).parse();
 }
 
 /** Compile an expression once, evaluate it many times. Throws ExprError on bad syntax. */
