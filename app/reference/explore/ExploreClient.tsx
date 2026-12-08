@@ -6,6 +6,7 @@ import SoundLegend from "../SoundLegend";
 import { LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import TouchExport from "../../_preview/TouchExport";
+import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
@@ -26,6 +27,9 @@ export default function ExploreClient() {
   const [params, setParams] = useState<Record<string, number>>({});
   const [status, setStatus] = useState("");
   const [cursor, setCursor] = useState<[number, number] | null>(null);
+  /** Where the server can load each non-preset document from, for Polly narration. */
+  const [sources, setSources] = useState<Record<string, TourSource>>({});
+  const [tourCursor, setTourCursor] = useState<[number, number] | null>(null);
 
   const politeRef = useRef<HTMLDivElement>(null);
   const assertiveRef = useRef<HTMLDivElement>(null);
@@ -116,6 +120,7 @@ export default function ExploreClient() {
         const parsed = parseTactileDoc((data as { doc?: unknown } | null)?.doc);
         if (!parsed.ok) return;
         setDocs((d) => ({ [parsed.doc.id]: parsed.doc, ...d }));
+        setSources((s) => ({ ...s, [parsed.doc.id]: { kind: "library", id } }));
         setDocId(parsed.doc.id);
       });
   }, []);
@@ -130,9 +135,39 @@ export default function ExploreClient() {
         const parsed = parseTactileDoc(job.doc);
         if (!parsed.ok) return;
         setDocs((d) => ({ [parsed.doc.id]: parsed.doc, ...d }));
+        setSources((s) => ({ ...s, [parsed.doc.id]: { kind: "job", id: jobId } }));
         setDocId(parsed.doc.id);
       });
   }, []);
+
+  /** Polly narrates only diagrams the server can load or rebuild itself. */
+  const tourSource: TourSource | null = CATEGORY_OF[doc.id]
+    ? { kind: "preset", id: doc.id }
+    : (sources[doc.id] ??
+      (doc.meta.source.kind === "equation"
+        ? {
+            kind: "equation",
+            equations: doc.elements.flatMap((e) => (e.type === "function" ? [e.expr] : [])).slice(0, 4),
+            xRange: [doc.space.x.min, doc.space.x.max],
+            yRange: [doc.space.y.min, doc.space.y.max],
+          }
+        : null));
+
+  function voiceSpeak(text: string): Promise<void> {
+    const speech = (speechRef.current ??= new SpeechBridge({
+      mode: voice ? "voice" : "screen-reader",
+      politeRegion: politeRef.current,
+      assertiveRegion: assertiveRef.current,
+    }));
+    speech.setMode(voice ? "voice" : "screen-reader");
+    return speech.speak(text);
+  }
+
+  /** A tour step about a place: move the sound cursor there when exploring, and show it on the drawing. */
+  function tourStep(at: [number, number] | null) {
+    setTourCursor(at);
+    if (at && explorerRef.current) explorerRef.current.command({ type: "moveTo", x: at[0], y: at[1] });
+  }
 
   useEffect(() => () => {
     explorerRef.current?.dispose();
@@ -214,7 +249,7 @@ export default function ExploreClient() {
         }}
       />
 
-      <DiagramCanvas doc={doc} params={active ? params : undefined} cursor={active ? cursor : null} />
+      <DiagramCanvas doc={doc} params={active ? params : undefined} cursor={active ? cursor : tourCursor} />
 
       {!active ? (
         <button type="button" onClick={() => void begin()} style={{ marginTop: "1rem" }}>
@@ -260,6 +295,8 @@ export default function ExploreClient() {
           </button>
         </>
       )}
+
+      <TourPlayer doc={doc} source={tourSource} speak={voiceSpeak} onStep={tourStep} />
 
       <TouchExport doc={doc} params={active ? params : undefined} />
     </main>

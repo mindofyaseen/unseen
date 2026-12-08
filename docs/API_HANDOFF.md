@@ -107,6 +107,17 @@ A job is `{ id, status, confidence, doc, report, crosscheck, error, createdAt }`
 
 Show confidence honestly. `high`: every check agreed. `medium`: a teacher should glance at it. `low`: a teacher must review it before a student relies on it. `crosscheck.mismatches` lists what the second model saw differently, in plain sentences. The reference client at `app/reference/photo/PhotoClient.tsx` shows the whole sequence, including resizing to 2048 pixels before upload.
 
+### Guided audio tours (implemented)
+
+`POST /api/tours` with `{ source, voice?, speed? }`.
+
+- `source`: `{ kind: "preset", id }`, `{ kind: "library", id }` (published only), `{ kind: "job", id }` (status `done` only) or `{ kind: "equation", equations, xRange?, yRange? }` (rebuilt on the server, title spoken as "Your graph").
+- `voice`: `Joanna` (default), `Matthew`, `Ruth` or `Stephen` (Polly neural). `speed`: `normal` or `slow`.
+- Answer: `{ voice, speed, steps: [{ text, at?, audioUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
+- Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (240 per network per hour), 503 `unavailable`. On any error build the tour in the browser with `buildTour(doc)` from `@unseen/engine` and speak it; the reference player does this.
+- Engine: `buildTour(doc, { title?, maxSteps? })` returns `TourStep[]`; `speakable(text)` turns print math (`x^2 - 4x`) into words (`x squared minus 4 x`).
+- Accessibility: the tour must be pausable, skippable step by step and stoppable from the keyboard. Do not also put the step text in a live region while Polly audio plays, or a screen reader user hears it twice; browser voice steps go through `SpeechBridge.speak`, which respects the user's screen reader mode. Reference: `app/_preview/TourPlayer.tsx`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -181,6 +192,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
 | 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor` |
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
+| "Guided audio tour" panel (voice, speed, play, pause, previous, next, stop) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Styles, all scoped under `.pv-root` | `app/_preview/preview.css` | Deleted with the folder |
 
 Deleting `app/_preview/` and `app/reference/layout.tsx`, and removing the three `DiagramCanvas` imports (`explore`, `photo`, `equation` clients), leaves every feature working. The drawing is decorative: its `aria-label` says everything is also available by sound, and no task depends on it.
@@ -203,3 +215,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Phase 5 Live Inclusive Classroom. `/api/classrooms/**`, AppSync Events `class` namespace with the channel lock (WA-1), `lib/classroomProtocol.ts`, `lib/liveChannel.ts`, teacher "Live class" section and `/reference/join`.
 - 2026-12-08: Live Classroom latency. Parallel lookup and rate limit, parallel snapshot write and publish, 30 second session cache on `PATCH /api/classrooms/{code}`, leading-edge slider throttle, `Server-Timing` header.
 - 2026-12-08: Phase 6 touch copies. New packages `@unseen/braille` (UEB, Nemeth, `layoutTactile`, `pageToSvg`, `pagesToPdf`) and `@unseen/relief` (`pageToStl`). `@unseen/engine` now exports `parseExpr` and `ExprNode`. Explore page has a "Make a touch copy" panel.
+- 2026-12-08: Polly guided audio tours. `POST /api/tours`, engine `buildTour` and `speakable`, Explore page "Guided audio tour" panel.
