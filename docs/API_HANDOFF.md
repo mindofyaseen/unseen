@@ -124,6 +124,16 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 - `POST /api/impact/touch-copies` with `{ format: "pdf" | "svg" | "stl" }`: count one download. 204, 400 `invalid_body`, 429 `rate_limited` (120 per network per hour). Fire and forget with `keepalive: true`; never block a download on it.
 - Accessibility: every number is text first; every chart has a table and a "Hear this chart" button that builds `docFromBarChart` and opens `/reference/explore?local=1`. Reference: `app/reference/impact/ImpactClient.tsx`.
 
+### AI Tutor (implemented)
+
+`POST /api/tutor` with `{ source, question, history?, params?, cursor? }`.
+
+- `source`: the same trusted sources as tours (`preset`, `library`, `job`, `equation`). Any other document gets no tutor.
+- `question`: 1 to 300 characters. `history`: up to 6 earlier turns `{ role: "student" | "tutor", text }`. `params`: current slider values. `cursor`: `[x, y]` of the sound cursor, or null.
+- Answer: `{ answer, focus, outcome }`. `focus` is `{ id, at }` of the key point the answer is about, or null: move the sound cursor there. `outcome` is `answered`, `blocked_input` (the question was refused, the answer says why) or `not_grounded` (the model's answer was replaced by facts from the diagram).
+- Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (300 per network per hour), 503 `daily_ai_budget_reached` or `tutor_unavailable`.
+- Accessibility: speak the answer with the student's voice or screen reader (`SpeechBridge.speak`); do not also put it in a live region. Keep the conversation as a plain list. Offer dictation only where the browser supports it; typing always works. Reference: `app/_preview/TutorPanel.tsx`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -200,6 +210,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
 | "Guided audio tour" panel (voice, speed, play, pause, previous, next, stop) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Impact Dashboard tiles and bar charts | `app/reference/impact/ImpactClient.tsx` | Keep `GET /api/impact`, the tables and Hear this chart; restyle freely |
+| "Ask the tutor" panel (question, quick questions, dictation, conversation) | `app/_preview/TutorPanel.tsx` | Keep `POST /api/tutor` and the spoken answers; restyle freely |
 | Styles, all scoped under `.pv-root` | `app/_preview/preview.css` | Deleted with the folder |
 
 Deleting `app/_preview/` and `app/reference/layout.tsx`, and removing the three `DiagramCanvas` imports (`explore`, `photo`, `equation` clients), leaves every feature working. The drawing is decorative: its `aria-label` says everything is also available by sound, and no task depends on it.
@@ -225,3 +236,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Polly guided audio tours. `POST /api/tours`, engine `buildTour` and `speakable`, Explore page "Guided audio tour" panel.
 - 2026-12-08: Impact Dashboard. `GET /api/impact`, `POST /api/impact/touch-copies`, page `/reference/impact`; touch copy downloads now send a count beacon.
 - 2026-12-08: Photo to Tactile model fallback (WA-3) and per call logs (WA-4). A job read by a fallback model is capped at `medium` and its report has a `model.fallback` warning; show it like any other warning.
+- 2026-12-08: AI Tutor. `POST /api/tutor`, Explore page "Ask the tutor" panel. Tours and tutor share the trusted source loader (`server/sources.ts`).
