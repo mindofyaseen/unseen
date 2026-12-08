@@ -37,7 +37,7 @@ let signer: SignatureV4 | undefined;
  * Publish events to one channel. Best effort: returns false instead of throwing, because the
  * snapshot in Postgres is the source of truth and clients fall back to polling it.
  */
-export async function publish(channel: string, events: unknown[]): Promise<boolean> {
+export async function publish(channel: string, events: unknown[], lap: (name: string) => void = () => {}): Promise<boolean> {
   const cfg = eventsConfig();
   if (!cfg || events.length === 0) return false;
   signer ??= new SignatureV4({ service: "appsync", region: region(), credentials: defaultProvider(), sha256: Sha256 });
@@ -53,6 +53,7 @@ export async function publish(channel: string, events: unknown[]): Promise<boole
         headers: { host: cfg.httpDomain, "content-type": "application/json" },
         body,
       });
+      lap("sign");
       const res = await fetch(`https://${cfg.httpDomain}/event`, {
         method: "POST",
         headers: signed.headers as Record<string, string>,

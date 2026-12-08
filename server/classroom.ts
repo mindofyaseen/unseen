@@ -109,8 +109,22 @@ export interface Change {
 }
 
 /** The teacher changes the class. Saves first (the snapshot is the truth), then publishes. */
-export async function changeClassroom(ownerId: string, code: string, change: Change): Promise<Result<ClassSnapshot>> {
-  const room = await ownedByCode(ownerId, code);
+/**
+ * Apply a teacher's change. Latency matters (a slider should feel instant), so:
+ * the rate limit check (`gate`) runs alongside the class lookup, and the snapshot write runs
+ * alongside the publish instead of before it. If the write fails after the publish, the teacher
+ * gets an error, and the class heals on the next change (a repeated version is ignored once).
+ */
+export async function changeClassroom(
+  ownerId: string,
+  code: string,
+  change: Change,
+  gate: Promise<boolean> = Promise.resolve(true),
+  lap: (name: string) => void = () => {},
+): Promise<Result<ClassSnapshot>> {
+  const [room, allowed] = await Promise.all([ownedByCode(ownerId, code), gate]);
+  lap("lookup");
+  if (!allowed) return { ok: false, status: 429, error: "rate_limited" };
   if (!room) return { ok: false, status: 404, error: "not_found" };
   if (!room.open) return { ok: false, status: 409, error: "closed" };
 
@@ -146,11 +160,13 @@ export async function changeClassroom(ownerId: string, code: string, change: Cha
   if (change.end) events.push({ type: "end", version });
   if (events.length === 0) version = room.version;
 
-  await query(
-    "update public.classrooms set doc = $2, params = $3, title = $4, message = $5, version = $6, open = $7 where id = $1",
-    [room.id, JSON.stringify(doc), JSON.stringify(params), title, message, version, !change.end],
-  );
-  await publish(room.channel, events);
+  await Promise.all([
+    query(
+      "update public.classrooms set doc = $2, params = $3, title = $4, message = $5, version = $6, open = $7 where id = $1",
+      [room.id, JSON.stringify(doc), JSON.stringify(params), title, message, version, !change.end],
+    ).then(() => lap("write")),
+    publish(room.channel, events, lap).then(() => lap("publish")),
+  ]);
   return { ok: true, value: { ...snapshotOf(room), doc, params, title, message, version, open: !change.end } };
 }
 
