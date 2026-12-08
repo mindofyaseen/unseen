@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isClassCode } from "@/lib/classroomProtocol";
-import { currentUser } from "@/server/auth";
+import { currentUserFast } from "@/server/auth";
 import { changeClassroom, classroomByCode, snapshotOf } from "@/server/classroom";
 import { hasBackend } from "@/server/db";
 import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
@@ -40,16 +40,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
   if (!hasBackend()) return json({ error: "unavailable" }, 503);
   const code = (await params).code;
   if (!isClassCode(code)) return json({ error: "not_found" }, 404);
-  const user = await currentUser(request);
+  // Server-Timing shows where the time goes (auth, lookup, write, publish) in browser dev tools.
+  const t0 = performance.now();
+  const laps: string[] = [];
+  const lap = (name: string) => laps.push(`${name};dur=${Math.round(performance.now() - t0)}`);
+  const [user, body] = await Promise.all([currentUserFast(request), request.json().catch(() => null)]);
+  lap("auth");
   if (!user) return json({ error: "sign_in_required" }, 401);
-  const parsed = Change.safeParse(await request.json().catch(() => null));
+  const parsed = Change.safeParse(body);
   if (!parsed.success) return json({ error: "invalid_body" }, 400);
   try {
-    const { allowed } = await hit(`user:${user.id}`, LIMITS.classChange);
-    if (!allowed) return json({ error: "rate_limited" }, 429);
-    const result = await changeClassroom(user.id, code, parsed.data);
+    const gate = hit(`user:${user.id}`, LIMITS.classChange).then((r) => r.allowed);
+    const result = await changeClassroom(user.id, code, parsed.data, gate, lap);
     if (!result.ok) return json({ error: result.error }, result.status);
-    return json({ snapshot: result.value });
+    const res = json({ snapshot: result.value });
+    res.headers.set("server-timing", laps.join(", "));
+    return res;
   } catch (error) {
     console.error(JSON.stringify({ msg: "classroom change failed", error: String(error) }));
     return json({ error: "unavailable" }, 503);

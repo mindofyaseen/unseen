@@ -759,17 +759,25 @@ function LiveClass({ setMessage }: { setMessage: (m: string) => void }) {
     channel.start();
   }
 
-  /** Slider moves are coalesced: at most one request every 100 ms, carrying the latest values. */
+  /**
+   * Slider moves are throttled to at most one request every 100 ms. The first move goes out at
+   * once (no waiting), later moves inside the window are merged and sent when it ends.
+   */
   function move(id: string, value: number) {
     setValues((v) => ({ ...v, [id]: value }));
     pendingRef.current[id] = value;
     if (timerRef.current) return;
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
+    const flush = () => {
       const params = pendingRef.current;
       pendingRef.current = {};
+      if (Object.keys(params).length === 0) {
+        timerRef.current = null;
+        return;
+      }
       void send({ params });
-    }, 100);
+      timerRef.current = setTimeout(flush, 100);
+    };
+    flush();
   }
 
   async function swap() {
