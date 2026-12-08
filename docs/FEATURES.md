@@ -39,6 +39,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F26 | Offline PWA (cache chapters and audio) | T2 | - | - | - |
 | F33 | Voice catalog: natural Polly voices by language, gender, accent and style | T1 | done | done | wip |
 | F34 | Blindfold Reveal: your path and the real curve, heard and drawn after each challenge | T0 | done | - | wip |
+| F35 | Touch and phone exploration: drag a finger to hear the diagram, large screen reader buttons, touch runs recorded | T0 | done | - | wip |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
