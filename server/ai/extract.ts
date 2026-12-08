@@ -1,7 +1,8 @@
 import "server-only";
-import { ConverseCommand, type ContentBlock, type Message, type Tool } from "@aws-sdk/client-bedrock-runtime";
+import type { ContentBlock, Message, Tool } from "@aws-sdk/client-bedrock-runtime";
 import { parseTactileDoc, tactileJsonSchema, TACTILE_SCHEMA_ID, type SchemaIssue, type TactileDoc } from "@unseen/tactile-schema";
-import { bedrockClient, costMicros, models } from "../aws";
+import { models } from "../aws";
+import { converseWithFallback } from "./converse";
 
 /**
  * Photo to Tactile, step 1: a vision model reads the diagram and must answer through one tool
@@ -67,6 +68,8 @@ export interface ExtractUsage {
   inputTokens: number;
   outputTokens: number;
   costMicros: number;
+  /** True when a fallback model in the chain answered (its result is capped at medium confidence). */
+  fallback?: boolean;
 }
 
 export type ExtractResult =
@@ -89,9 +92,12 @@ export async function extractTactileDoc(input: {
   locale?: string;
   /** Epoch ms by which every model call must finish (keeps the route under the 60 second limit). */
   deadline?: number;
+  jobId?: string;
+  /** Ordered model chain; default from UNSEEN_MODEL_EXTRACT. */
+  chain?: string[];
 }): Promise<ExtractResult> {
   const deadline = input.deadline ?? Date.now() + 48_000;
-  const modelId = models.extract();
+  let chain = input.chain ?? models.extract();
   const tools: Tool[] = [
     {
       toolSpec: {
@@ -114,27 +120,35 @@ export async function extractTactileDoc(input: {
     },
   ];
   const messages: Message[] = [{ role: "user", content: userContent }];
-  const usage: ExtractUsage = { model: modelId, inputTokens: 0, outputTokens: 0, costMicros: 0 };
+  const usage: ExtractUsage = { model: chain[0]!, inputTokens: 0, outputTokens: 0, costMicros: 0, fallback: false };
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const remaining = deadline - Date.now();
     // A repair round needs real time; without it, fail fast so the client can retry the step.
     if (remaining < (attempt === 1 ? 8_000 : 20_000)) return { ok: false, error: "Out of time before the document validated", usage, attempts: attempt - 1, timedOut: true };
-    const response = await bedrockClient().send(
-      new ConverseCommand({
+    const call = await converseWithFallback({
+      step: attempt === 1 ? "extract" : "extract_repair",
+      jobId: input.jobId,
+      chain,
+      attempt,
+      deadline,
+      minTimeMs: attempt === 1 ? 8_000 : 20_000,
+      build: (modelId) => ({
         modelId,
         system: [{ text: EXTRACT_SYSTEM }],
         messages,
         inferenceConfig: { maxTokens: 8000, temperature: 0 },
         toolConfig: { tools, toolChoice: { tool: { name: EXTRACT_TOOL } } },
       }),
-      { abortSignal: AbortSignal.timeout(remaining) },
-    );
-    const inTok = response.usage?.inputTokens ?? 0;
-    const outTok = response.usage?.outputTokens ?? 0;
-    usage.inputTokens += inTok;
-    usage.outputTokens += outTok;
-    usage.costMicros += costMicros(modelId, inTok, outTok);
+    });
+    const response = call.response;
+    usage.model = call.modelId;
+    usage.fallback ||= call.chainIndex > 0;
+    usage.inputTokens += call.inputTokens;
+    usage.outputTokens += call.outputTokens;
+    usage.costMicros += call.costMicros;
+    // A repair round continues the same conversation, so it stays on the model that answered.
+    chain = [call.modelId];
 
     const toolUse = response.output?.message?.content?.find((b) => b.toolUse?.name === EXTRACT_TOOL)?.toolUse;
     if (!toolUse) return { ok: false, error: "The model did not return a document", usage, attempts: attempt };

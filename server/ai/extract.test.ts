@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn() }));
 
 const { normalizeCandidate, toolSchema } = await import("./extract");
-const { isTransient } = await import("./jobs");
+const { isTransient } = await import("./converse");
 
 describe("normalizeCandidate", () => {
   it("drops a grid without a usable major step", () => {
