@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import type { TourSource } from "./TourPlayer";
+import { playUrl, useVoiceSettings } from "./voiceSettings";
 
 /**
  * AI Audio Tutor panel (F15). The student types (or dictates) a question about the diagram;
@@ -42,6 +43,8 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
   const [canDictate, setCanDictate] = useState(false);
   const recRef = useRef<Recognition | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [settings] = useVoiceSettings();
 
   // A new diagram starts a new conversation.
   useEffect(() => {
@@ -68,9 +71,16 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
     const res = await fetch("/api/tutor", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source, question: q, history, params, cursor: cursor ?? null }),
+      body: JSON.stringify({
+        source,
+        question: q,
+        history,
+        params,
+        cursor: cursor ?? null,
+        voice: settings.narrator === "natural" ? { voice: settings.voice, style: settings.style, speed: settings.speed } : undefined,
+      }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { answer?: string; focus?: { at: [number, number] } | null; error?: string } | null;
+    const body = (await res?.json().catch(() => null)) as { answer?: string; focus?: { at: [number, number] } | null; error?: string; audioUrl?: string | null } | null;
     setBusy(false);
     if (!res?.ok || !body?.answer) {
       const message = ERRORS[body?.error ?? ""] ?? "The tutor is not available right now. Please try again in a moment.";
@@ -82,7 +92,9 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
     setTurns((t) => [...t, { role: "tutor", text: answer }]);
     setStatus("");
     if (body.focus) onFocus?.(body.focus.at);
-    await speak(answer);
+    audioRef.current ??= new Audio();
+    const played = body.audioUrl ? await playUrl(body.audioUrl, audioRef.current) : false;
+    if (!played) await speak(answer);
     inputRef.current?.focus();
   }
 

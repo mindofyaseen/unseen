@@ -1,0 +1,151 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { LANGUAGES, SPEEDS, stylesFor, type Gender } from "@unseen/engine";
+import { playUrl, useVoiceSettings } from "../../_preview/voiceSettings";
+
+/**
+ * Voice settings (ADR-021). Choose the narrator for tours, tutor answers and the story:
+ * a natural Amazon Polly voice (by language, gender, accent and age) and a speaking style,
+ * or the student's own screen reader. Saved in this browser only.
+ */
+export default function VoiceClient() {
+  const [settings, set] = useVoiceSettings();
+  const [gender, setGender] = useState<Gender | "all">("all");
+  const [accent, setAccent] = useState("all");
+  const [status, setStatus] = useState("");
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const language = LANGUAGES.find((l) => l.code === settings.language) ?? LANGUAGES[0]!;
+  const accents = useMemo(() => [...new Map(language.voices.map((v) => [v.accent, v.accentLabel])).entries()], [language]);
+  const voices = language.voices.filter((v) => (gender === "all" || v.gender === gender) && (accent === "all" || v.accent === accent));
+  const styles = stylesFor(settings.voice);
+
+  async function tryVoice(voice: string, style = settings.style) {
+    setStatus(`Playing ${voice}.`);
+    audioRef.current?.pause();
+    const res = await fetch("/api/voices/sample", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ voice, style, speed: settings.speed }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { audioUrl?: string | null; text?: string } | null;
+    if (body?.audioUrl) {
+      audioRef.current ??= new Audio();
+      const ok = await playUrl(body.audioUrl, audioRef.current);
+      setStatus(ok ? "" : "The sample could not play. Check your sound.");
+      return;
+    }
+    setStatus("Natural voices are busy right now. Your browser's voice is used instead.");
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.speak(new SpeechSynthesisUtterance(body?.text ?? language.sample));
+  }
+
+  return (
+    <main id="main">
+      <h1>Voice</h1>
+      <p>Choose who reads tours, tutor answers and the story to you. Your choice is saved in this browser only.</p>
+
+      <fieldset>
+        <legend>Narrator</legend>
+        <label>
+          <input type="radio" name="narrator" checked={settings.narrator === "natural"} onChange={() => set({ narrator: "natural" })} /> A natural voice (Amazon Polly)
+        </label>
+        <br />
+        <label>
+          <input type="radio" name="narrator" checked={settings.narrator === "system"} onChange={() => set({ narrator: "system" })} /> My own screen reader or browser voice
+        </label>
+      </fieldset>
+
+      {settings.narrator === "natural" && (
+        <>
+          <p>
+            <label>
+              Language{" "}
+              <select value={language.code} onChange={(e) => set({ language: e.target.value })}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>{" "}
+            <span className="pv-caption">More languages, starting with Urdu, are planned.</span>
+          </p>
+
+          <fieldset>
+            <legend>Find a voice</legend>
+            <label>
+              Voice{" "}
+              <select value={gender} onChange={(e) => setGender(e.target.value as Gender | "all")}>
+                <option value="all">Women and men</option>
+                <option value="female">Women</option>
+                <option value="male">Men</option>
+              </select>
+            </label>{" "}
+            <label>
+              Accent{" "}
+              <select value={accent} onChange={(e) => setAccent(e.target.value)}>
+                <option value="all">All accents</option>
+                {accents.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>
+              Voices ({voices.length}). Selected: {settings.voice}
+            </legend>
+            <ul className="pv-voice-list">
+              {voices.map((v) => (
+                <li key={v.id}>
+                  <label>
+                    <input type="radio" name="voice" checked={settings.voice === v.id} onChange={() => set({ voice: v.id })} />{" "}
+                    <strong>{v.id}</strong>, {v.gender === "female" ? "woman" : "man"}
+                    {v.age === "young" ? " (child)" : ""}, {v.accentLabel}. {v.description}.
+                  </label>{" "}
+                  <button type="button" className="pv-btn" onClick={() => void tryVoice(v.id)} aria-label={`Try ${v.id}`}>
+                    Try
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+
+          <fieldset>
+            <legend>Style for {settings.voice}</legend>
+            {styles.map((s) => (
+              <div key={s.id}>
+                <label>
+                  <input type="radio" name="style" checked={settings.style === s.id} onChange={() => set({ style: s.id })} /> <strong>{s.label}</strong>: {s.description}
+                </label>
+              </div>
+            ))}
+          </fieldset>
+
+          <p>
+            <label>
+              Speed{" "}
+              <select value={settings.speed} onChange={(e) => set({ speed: Number(e.target.value) })}>
+                {SPEEDS.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 1 ? "Normal" : s < 1 ? `Slower (${Math.round(s * 100)}%)` : `Faster (${Math.round(s * 100)}%)`}
+                  </option>
+                ))}
+              </select>
+            </label>{" "}
+            <button type="button" className="pv-btn pv-btn-primary" onClick={() => void tryVoice(settings.voice)}>
+              Try my choice
+            </button>
+          </p>
+        </>
+      )}
+      <p className="pv-caption" role="status">
+        {status}
+      </p>
+    </main>
+  );
+}
