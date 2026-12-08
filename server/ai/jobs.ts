@@ -93,7 +93,7 @@ export async function budgetAvailable(now = new Date()): Promise<boolean> {
   return Number(rows[0]?.cost ?? 0) < dailyBudgetMicros();
 }
 
-async function spend(costMicros: number, now = new Date()): Promise<void> {
+export async function spend(costMicros: number, now = new Date()): Promise<void> {
   if (costMicros <= 0) return;
   await query(
     `insert into public.usage_counters (subject, bucket, window_start, count, cost_micros)

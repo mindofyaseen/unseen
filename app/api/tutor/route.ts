@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { budgetAvailable, spend } from "@/server/ai/jobs";
+import { guardrailConfig } from "@/server/ai/guardrail";
+import { askTutor } from "@/server/ai/tutor";
+import { hasBackend } from "@/server/db";
+import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
+import { json } from "@/server/http";
+import { DocSource, loadTrustedDoc } from "@/server/sources";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+/**
+ * AI Audio Tutor (F15). One question about one trusted diagram; Socratic, grounded and guarded.
+ * The student's words are never stored or logged.
+ */
+const Body = z.object({
+  source: DocSource,
+  question: z.string().min(1).max(300),
+  history: z
+    .array(z.object({ role: z.enum(["student", "tutor"]), text: z.string().min(1).max(600) }))
+    .max(6)
+    .default([]),
+  params: z.record(z.string().max(32), z.number().finite()).optional(),
+  cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
+});
+
+export async function POST(request: Request) {
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return json({ error: "invalid_body" }, 400);
+  if (!hasBackend() || !guardrailConfig()) return json({ error: "tutor_unavailable" }, 503);
+  const body = parsed.data;
+  try {
+    const { allowed } = await hit(subjectFor(clientIp(request.headers)), LIMITS.tutorQuestion);
+    if (!allowed) return json({ error: "rate_limited" }, 429);
+    if (!(await budgetAvailable())) return json({ error: "daily_ai_budget_reached" }, 503);
+    const loaded = await loadTrustedDoc(body.source);
+    if (!loaded) return json({ error: "not_found" }, 404);
+    const answer = await askTutor({
+      doc: loaded.doc,
+      title: loaded.title,
+      question: body.question,
+      history: body.history,
+      params: body.params,
+      cursor: body.cursor ?? null,
+      deadline: Date.now() + 22_000,
+    });
+    await spend(answer.costMicros);
+    return json({ answer: answer.answer, focus: answer.focus, outcome: answer.outcome });
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "tutor failed", source: body.source.kind, error: `${(error as Error).name}: ${(error as Error).message}`.slice(0, 200) }));
+    return json({ error: "tutor_unavailable" }, 503);
+  }
+}

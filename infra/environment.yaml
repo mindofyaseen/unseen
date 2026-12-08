@@ -224,7 +224,7 @@ Resources:
               - Sid: BedrockApplyGuardrails
                 Effect: Allow
                 Action: bedrock:ApplyGuardrail
-                Resource: !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*"
+                Resource: !GetAtt Guardrail.GuardrailArn
               - Sid: MediaObjects
                 Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
@@ -249,6 +249,47 @@ Resources:
         - { Key: app, Value: !Ref AppName }
         - { Key: env, Value: !Ref EnvName }
 
+  # Guardrail for every free text model call: the AI Tutor's questions and answers, and the
+  # spoken fields of Photo to Tactile results (WA-2). Content filters at HIGH, prompt attack on
+  # input, personal details masked, and contextual grounding so the tutor stays on the diagram.
+  # A GuardrailVersion is an immutable snapshot taken when it is created: after changing the
+  # policy below, change GuardrailVersion's Description so a new version is published.
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "${AppName}-${EnvName}-tutor"
+      Description: Unseen AI Tutor and spoken text guardrail.
+      BlockedInputMessaging: "I can only help with the diagram you are exploring. Try asking about its shape, its key points or what a sound means."
+      BlockedOutputsMessaging: "I am not sure about that one. Try asking about the diagram's key points, or press L to jump between them."
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: VIOLENCE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: HATE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: INSULTS, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: MISCONDUCT, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - { Type: EMAIL, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputAction: ANONYMIZE, InputEnabled: true, OutputEnabled: true }
+          - { Type: PHONE, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputAction: ANONYMIZE, InputEnabled: true, OutputEnabled: true }
+          - { Type: ADDRESS, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputAction: ANONYMIZE, InputEnabled: true, OutputEnabled: true }
+          - { Type: PASSWORD, Action: BLOCK, InputAction: BLOCK, OutputAction: BLOCK, InputEnabled: true, OutputEnabled: true }
+          - { Type: CREDIT_DEBIT_CARD_NUMBER, Action: BLOCK, InputAction: BLOCK, OutputAction: BLOCK, InputEnabled: true, OutputEnabled: true }
+      WordPolicyConfig:
+        ManagedWordListsConfig:
+          - { Type: PROFANITY }
+      ContextualGroundingPolicyConfig:
+        FiltersConfig:
+          - { Type: GROUNDING, Threshold: 0.5 }
+          - { Type: RELEVANCE, Threshold: 0.5 }
+
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
+      Description: "v2 2026-12-08: content HIGH, prompt attack, PII on input and output, profanity, grounding 0.5"
+
 Outputs:
   RoleArn:
     Value: !GetAtt AmplifyEnvironmentRole.Arn
@@ -258,6 +299,10 @@ Outputs:
     Value: !GetAtt EventsApi.Dns.Http
   EventsRealtimeDomain:
     Value: !GetAtt EventsApi.Dns.Realtime
+  GuardrailId:
+    Value: !GetAtt Guardrail.GuardrailId
+  GuardrailVersion:
+    Value: !GetAtt GuardrailVersion.Version
   EventsApiKeyValue:
     Description: Public subscribe-only key (set as UNSEEN_EVENTS_API_KEY; not a secret).
     Value: !GetAtt EventsApiKey.ApiKey

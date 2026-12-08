@@ -7,6 +7,7 @@ import { LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import TouchExport from "../../_preview/TouchExport";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
+import TutorPanel from "../../_preview/TutorPanel";
 import { backend } from "@/lib/backend";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
@@ -297,6 +298,8 @@ export default function ExploreClient() {
       )}
 
       <TourPlayer doc={doc} source={tourSource} speak={voiceSpeak} onStep={tourStep} />
+
+      <TutorPanel doc={doc} source={tourSource} params={active ? params : undefined} cursor={active ? cursor : null} speak={voiceSpeak} onFocus={tourStep} />
 
       <TouchExport doc={doc} params={active ? params : undefined} />
     </main>
