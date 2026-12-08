@@ -237,3 +237,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Impact Dashboard. `GET /api/impact`, `POST /api/impact/touch-copies`, page `/reference/impact`; touch copy downloads now send a count beacon.
 - 2026-12-08: Photo to Tactile model fallback (WA-3) and per call logs (WA-4). A job read by a fallback model is capped at `medium` and its report has a `model.fallback` warning; show it like any other warning.
 - 2026-12-08: AI Tutor. `POST /api/tutor`, Explore page "Ask the tutor" panel. Tours and tutor share the trusted source loader (`server/sources.ts`).
+- 2026-12-08: Photo to Tactile spoken text check (WA-2). New report checks `spoken.filtered`, `spoken.unchecked` (warn) and `spoken.masked` (pass); show them like any other check.

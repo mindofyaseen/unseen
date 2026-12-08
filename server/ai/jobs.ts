@@ -8,6 +8,7 @@ import { windowStart } from "../guard";
 import { combineConfidence, crosscheck, type CrosscheckResult } from "./crosscheck";
 import { isTransient } from "./converse";
 import { extractTactileDoc } from "./extract";
+import { checkSpokenText } from "./spoken";
 
 /**
  * The Photo to Tactile job pipeline (ADR-004): short idempotent steps the client drives,
@@ -228,6 +229,25 @@ export async function runCheck(id: string): Promise<StepResult> {
       }
     }
 
+    // WA-2: text read from the photo must not carry instructions, links or unsafe content to students.
+    const spoken = await checkSpokenText(doc);
+    doc = spoken.doc;
+    const spokenCapped = spoken.dropped.length > 0 || spoken.guardrail === "error";
+    if (spoken.dropped.length) {
+      report.checks.push({
+        id: "spoken.filtered",
+        status: "warn",
+        message: `${spoken.dropped.length} spoken text ${spoken.dropped.length === 1 ? "field was" : "fields were"} removed because ${spoken.dropped.length === 1 ? "it" : "they"} looked like instructions, links or unsafe text. A teacher should check the wording.`,
+      });
+      report.summary.warn++;
+    } else if (spoken.guardrail === "error") {
+      report.checks.push({ id: "spoken.unchecked", status: "warn", message: "The spoken text could not be safety checked. A teacher should read it first." });
+      report.summary.warn++;
+    } else if (spoken.masked) {
+      report.checks.push({ id: "spoken.masked", status: "pass", message: "Personal details in the photo text were hidden." });
+      report.summary.pass++;
+    }
+
     let review: CrosscheckResult | null = null;
     if (await budgetAvailable()) {
       try {
@@ -240,7 +260,7 @@ export async function runCheck(id: string): Promise<StepResult> {
       }
     }
 
-    const confidence = combineConfidence(report.confidence, doc.meta.confidence, review, usedFallback);
+    const confidence = combineConfidence(report.confidence, doc.meta.confidence, review, usedFallback || spokenCapped);
     if (usedFallback) {
       report.checks.push({ id: "model.fallback", status: "warn", message: `The primary model was busy, so ${extractor} read this photo. A teacher should glance at it.` });
       report.summary.warn++;
