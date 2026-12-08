@@ -77,4 +77,12 @@ export const NAV: NavItem[] = [
       "Submit. Your teacher can replay every move you made.",
     ],
   },
+  {
+    href: "/reference/impact",
+    label: "Impact",
+    steps: [
+      "Live totals from the app: diagrams made accessible, students learning by sound, teachers and classrooms.",
+      "Every chart has a table and a Hear this chart button that opens it in the sound explorer.",
+    ],
+  },
 ];

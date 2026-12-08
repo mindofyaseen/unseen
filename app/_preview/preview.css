@@ -374,3 +374,112 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Impact Dashboard (F17) */
+.pv-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.8rem 0 1.6rem;
+}
+.pv-tile {
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+.pv-tile dt {
+  color: var(--pv-muted);
+  font-size: 0.9rem;
+}
+.pv-tile dd {
+  margin: 0.2rem 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.pv-tile-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--pv-text);
+  font-variant-numeric: tabular-nums;
+}
+.pv-tile-note {
+  color: var(--pv-muted);
+  font-size: 0.85rem;
+}
+.pv-chart {
+  margin: 1rem 0 2rem;
+  background: var(--pv-panel);
+  border: 1px solid var(--pv-line);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+}
+.pv-chart h3 {
+  margin: 0 0 0.3rem;
+}
+.pv-chart figcaption p {
+  color: var(--pv-muted);
+  margin: 0 0 0.6rem;
+}
+.pv-chart-plot {
+  position: relative;
+}
+.pv-chart-plot svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.pv-chart-bar {
+  fill: #6f9cf0;
+}
+.pv-chart-bar.is-hover {
+  fill: #8ab4ff;
+}
+.pv-chart-grid {
+  stroke: var(--pv-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+.pv-chart-base {
+  stroke: var(--pv-muted);
+  stroke-width: 1;
+}
+.pv-chart-axis {
+  fill: var(--pv-muted);
+  font-size: 11px;
+}
+.pv-chart-label {
+  fill: var(--pv-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pv-chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  background: var(--pv-panel-2);
+  border: 1px solid var(--pv-line);
+  border-radius: 8px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.pv-table {
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+}
+.pv-table th,
+.pv-table td {
+  text-align: left;
+  padding: 0.25rem 1rem 0.25rem 0;
+  border-bottom: 1px solid var(--pv-line);
+  font-variant-numeric: tabular-nums;
+}
+@media (forced-colors: active) {
+  .pv-chart-bar {
+    fill: CanvasText;
+  }
+}

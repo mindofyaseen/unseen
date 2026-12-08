@@ -27,7 +27,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F14 | Auth: teacher accounts, student guest mode | T0 | done | done | wip |
 | F15 | AI Audio Tutor (Socratic, grounded on the document, Guardrails) | T1 | - | - | - |
 | F16 | Polly narrated guided audio tours (cursor follows the narrator) | T1 | done | done | wip |
-| F17 | Impact dashboard (diagrams converted, challenges, library size) | T1 | - | - | - |
+| F17 | Impact dashboard (diagrams converted, challenges, library size, charts you can hear) | T1 | done | done | wip |
 | F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | done | done | wip |
 | F19 | Subjects: CS trees, graphs, flowcharts | T1 | wip | wip | wip |
 | F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
