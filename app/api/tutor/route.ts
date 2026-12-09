@@ -8,6 +8,7 @@ import { json } from "@/server/http";
 import { DocSource, loadTrustedDoc } from "@/server/sources";
 import { speakUrl } from "@/server/speech";
 import type { StyleId } from "@unseen/engine";
+import { answerPhrases, hintFor, practiceById, topicById, type HintRung } from "@unseen/curriculum";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -25,6 +26,8 @@ const Body = z.object({
     .default([]),
   params: z.record(z.string().max(32), z.number().finite()).optional(),
   cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
+  /** A curriculum practice task in progress (F40); needs a topic source. The rung sets how much the tutor may say. */
+  practice: z.object({ id: z.string().max(80), rung: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).optional(),
   /** Speak the answer with this natural voice (ADR-021); omitted: the client speaks it. */
   voice: z
     .object({ voice: z.string().max(32), style: z.string().max(32).optional(), speed: z.number().min(0.5).max(2).optional() })
@@ -36,6 +39,14 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: "invalid_body" }, 400);
   if (!hasBackend() || !guardrailConfig()) return json({ error: "tutor_unavailable" }, 503);
   const body = parsed.data;
+  let practice: Parameters<typeof askTutor>[0]["practice"];
+  if (body.practice) {
+    const topic = body.source.kind === "topic" ? topicById(body.source.id) : undefined;
+    const p = topic && practiceById(topic, body.practice.id);
+    if (!topic || !p) return json({ error: "invalid_practice" }, 400);
+    const rung = body.practice.rung as HintRung;
+    practice = { prompt: p.task.prompt, rung, hint: hintFor(topic, p, rung).text, answerPhrases: answerPhrases(topic, p) };
+  }
   try {
     const { allowed } = await hit(subjectFor(clientIp(request.headers)), LIMITS.tutorQuestion);
     if (!allowed) return json({ error: "rate_limited" }, 429);
@@ -50,6 +61,7 @@ export async function POST(request: Request) {
       params: body.params,
       cursor: body.cursor ?? null,
       deadline: Date.now() + 22_000,
+      practice,
     });
     await spend(answer.costMicros);
     // The spoken text is the guardrail checked answer, never the client's words.

@@ -48,6 +48,14 @@ export const LIMITS = {
   privacyRequest: { bucket: "privacy_request", max: 30, windowSec: 3600 },
   /** New Polly syntheses per day for the whole app (about 300 characters each, so at most about $3 a day). */
   pollyDaily: { bucket: "polly_daily", max: 600, windowSec: 86_400 },
+  /** Per teacher: study classes made (F40). */
+  studyClassCreate: { bucket: "study_class_create", max: 30, windowSec: 3600 },
+  /** Per IP: students joining study classes. A whole school can share one IP. */
+  studyJoin: { bucket: "study_join", max: 600, windowSec: 3600 },
+  /** Per IP: practice answers graded (F40). A class shares one IP, each student submits often. */
+  practiceSubmit: { bucket: "practice_submit", max: 3000, windowSec: 3600 },
+  /** Per teacher or per student token: class and progress reads and changes. */
+  studyRead: { bucket: "study_read", max: 600, windowSec: 3600 },
 } as const satisfies Record<string, Limit>;
 
 /** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */
