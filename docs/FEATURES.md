@@ -44,6 +44,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F37 | Word timed tours: Polly speech marks next to cached audio, estimated marks for generative voices, daily tour pre-warm | T1 | done | done | - |
 | F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account | T0 | done | wip | - |
 | F39 | Structured STEM curriculum: 50 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | wip | - |
+| F40 | Study, Practice, Master: progress in the browser, a three rung hint ladder, server graded practice, optional study classes where the teacher sees class mastery, and a tutor that never gives the answer first | T0 | done | wip | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

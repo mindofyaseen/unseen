@@ -24,6 +24,11 @@ export default function Page() {
           so the teacher can see them.
         </li>
         <li>
+          Lesson progress (which topics a student has studied, practised and mastered) stays in the student&apos;s own browser. It
+          leaves the device only if the student joins a teacher&apos;s study class: then the first name they type and their best
+          practice scores are kept so the teacher can help. The student can leave the class at any time, which deletes both.
+        </li>
+        <li>
           Challenge results are kept without any name or address (only the score, the time taken and whether keys, touch or voice
           were used) to show the impact of the project.
         </li>
@@ -62,6 +67,10 @@ export default function Page() {
             <td>180 days</td>
           </tr>
           <tr>
+            <td>Study class members (first name and best practice scores)</td>
+            <td>Until the student leaves or the teacher removes them; deleted after 365 days without practice</td>
+          </tr>
+          <tr>
             <td>Uploaded photos</td>
             <td>30 days</td>
           </tr>
@@ -83,8 +92,9 @@ export default function Page() {
       <h2>Your choices</h2>
       <ul>
         <li>A teacher can download everything their account holds, as one file, at any time.</li>
-        <li>A teacher can delete a student&apos;s homework, a live class or a saved diagram at any time.</li>
+        <li>A teacher can delete a student&apos;s homework, a study class member, a class or a saved diagram at any time.</li>
         <li>A teacher can delete their whole account. Everything it owns is deleted at once, and this cannot be undone.</li>
+        <li>A student can leave a study class from their own device, which deletes their name and scores straight away.</li>
         <li>A student, or a parent, who wants a submission removed can ask the teacher, who can delete it straight away.</li>
       </ul>
 

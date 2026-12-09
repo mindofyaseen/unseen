@@ -143,11 +143,12 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 ### AI Tutor (implemented)
 
-`POST /api/tutor` with `{ source, question, history?, params?, cursor? }`.
+`POST /api/tutor` with `{ source, question, history?, params?, cursor?, practice? }`.
 
 - `source`: the same trusted sources as tours (`preset`, `topic`, `library`, `job`, `equation`). Any other document gets no tutor.
 - `question`: 1 to 300 characters. `history`: up to 6 earlier turns `{ role: "student" | "tutor", text }`. `params`: current slider values. `cursor`: `[x, y]` of the sound cursor, or null.
-- Answer: `{ answer, focus, outcome }`. `focus` is `{ id, at }` of the key point the answer is about, or null: move the sound cursor there. `outcome` is `answered`, `blocked_input` (the question was refused, the answer says why) or `not_grounded` (the model's answer was replaced by facts from the diagram).
+- `practice`: `{ id, rung }` while the student works on a curriculum practice task (needs a `topic` source; 400 `invalid_practice` otherwise). `rung` (1, 2 or 3) is the hint level the student has reached: below 3 the tutor guides but never states the answer, and sends no `focus`.
+- Answer: `{ answer, focus, outcome }`. `focus` is `{ id, at }` of the key point the answer is about, or null: move the sound cursor there. `outcome` is `answered`, `blocked_input` (the question was refused, the answer says why), `not_grounded` (the model's answer was replaced by facts from the diagram, or in practice by the ladder's hint) or `withheld` (in practice below rung 3 the answer gave the task away, so the ladder's own hint was said instead).
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (300 per network per hour), 503 `daily_ai_budget_reached` or `tutor_unavailable`.
 - Accessibility: speak the answer with the student's voice or screen reader (`SpeechBridge.speak`); do not also put it in a live region. Keep the conversation as a plain list. Offer dictation only where the browser supports it; typing always works. Reference: `app/_preview/TutorPanel.tsx`.
 
@@ -169,6 +170,38 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 - Tours and the tutor take `{ kind: "topic", id }` as their source.
 - Package: `TOPICS`, `topicById`, `TOPIC_ID`, `summarize`, `curriculumTree`, `matchTopics(query, limit)`, `matchTopic(query)`, `levelFromPhrase`, `subjectFromPhrase`, `LEVELS`, `SUBJECTS` and the builders (`graph`, `circuit`, `shape`, `network`, `topic`, `mark`) for new topics.
 - Accessibility: read the objectives and the study script as plain text (headings and paragraphs), not through a live region; the student starts exploring when ready. Reference: the lesson section at the top of `app/reference/explore/ExploreClient.tsx` (`?topic=<id>`).
+
+### Study, practice and mastery (implemented)
+
+A topic is learned in three stages (F40, ADR-026): **Study** (hear the study script and explore), **Practice** (the topic's graded tasks, with a hint ladder) and **Master** (every task scored 80 or more on an attempt made without hints).
+
+**Progress in the browser (default, nothing leaves the device).** `@unseen/curriculum` exports `createProgressStore(localStorage)` with `get(topicId)`, `all()`, `studied(topicId)`, `attempt(topicId, practiceId, score, hintsUsed)` and `clear()`, plus the pure helpers `recordAttempt`, `markStudied`, `isMastered`, `stageOf(topic, progress)` (`new`, `studied`, `practising`, `mastered`), `nextStep(topic, progress)` (`study`, `practice` with `practiceId` and `index`, or `done`), `speakProgress(topic, progress)` (one spoken line) and `MASTERY_SCORE` (80). Corrupt or old data is dropped, never thrown.
+
+**Practice routes**
+
+| Route | Body | Answer | Notes |
+|---|---|---|---|
+| `POST /api/curriculum/{topic}/practice/{practice}` | `{ answer: { cursor, marks, params, edges }, hintsUsed? }` | 200 `{ grade, saved: null }`; with a student token 201 `{ grade, saved: { best, bestUnaided, attempts, hints } }` | The server grades with `gradeHomework`; a score is never accepted from the browser. `hintsUsed` (0 to 20) is the hints asked on this attempt. Send `x-student-token` to keep the result for a study class. 401 `unknown_student` for a bad token, 404 `not_found`, 429 (3000 per network per hour) |
+| `GET /api/curriculum/{topic}/practice/{practice}/hint?rung=1\|2\|3` | | 200 `{ rung, text }` | The hint ladder: 1 a nudge (keys and listening), 2 a hint (the kind of point and roughly where, no values), 3 a worked step (the exact value). Built from the topic's own facts, never a model; cached for an hour. Also in the package as `hintFor(topic, practice, rung)` for offline use |
+
+**Study classes (teacher and students, optional)**
+
+| Route | Body | Answer | Who |
+|---|---|---|---|
+| `GET /api/study-classes` | | 200 `{ classes: [{ code, title, open, createdAt, students }] }` | signed-in teacher |
+| `POST /api/study-classes` | `{ title }` | 201 `{ code }` | signed-in teacher with a profile (403 `teacher_profile_required`); 30 per hour |
+| `GET /api/study-classes/{code}` | | 200 `{ code, title, open, createdAt, students: [{ id, firstName, joinedAt, lastSeenAt, topicsMastered, topics: [{ topicId, title, stage, mastered, of, practice }] }], topics: [{ topicId, title, practising, mastered }] }` | the class's teacher; `topics` shows where the class needs help |
+| `PATCH /api/study-classes/{code}` | `{ title?, open? }` | 200 `{ ok: true }` | the class's teacher. A closed class takes no new students; joined students keep practising |
+| `DELETE /api/study-classes/{code}` | | 200 `{ deleted }` | the class's teacher; every name and result in it goes too |
+| `DELETE /api/study-classes/{code}/students/{id}` | | 200 `{ deleted }` | the class's teacher removes one student and their results |
+| `POST /api/study-classes/{code}/join` | `{ firstName }` | 201 `{ token, studentId, classTitle }` | no sign-in. 404 `not_found`, 403 `class_closed`, 409 `class_full` (200 students). Keep `token` in `localStorage` only and send it as `x-student-token`; the server stores only its hash, so a lost token cannot be recovered (join again) |
+| `GET /api/study/me` | | 200 `{ firstName, classTitle, topics }` | the student, by `x-student-token`; 404 for an unknown token |
+| `DELETE /api/study/me` | | 200 `{ deleted }` | the student leaves the class; their name and results are deleted at once |
+
+- The student's stage is computed from the stored best scores; "studied" is never sent to the server and stays in the browser.
+- The teacher's data export (`GET /api/me`) includes `studyClasses`, `studyStudents` and `studyMastery`. A student not seen for 365 days is deleted with their results by the daily cleanup.
+- The Data API gives a signed-in teacher read and delete on `study_classes`, `study_students` (never the token hash) and `study_mastery` of their own classes, and update of a class's `title` and `open`. Students and results are written only by the server.
+- Accessibility: speak `speakProgress` when a topic opens and after each attempt. Offer "Hint" as a button and a key, and say the rung ("Hint 2 of 3"). A worked step is a choice the student makes, never automatic.
 
 ### SDK (planned shape)
 
@@ -283,3 +316,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
 - 2026-12-09: Speech marks and privacy (ADR-023, ADR-024). Tour steps get `marksUrl`, the answer gets `exactMarks`; engine `parsePollyMarks`, `estimateWordMarks`, `wordAt`, `SpeechMark`. New `GET /api/me`, `DELETE /api/me`, `DELETE /api/classrooms/{code}`, `DELETE /api/assignments/{code}/submissions`. Page `/privacy`. `/api/health` reports `maintenance` (daily retention cleanup and tour pre-warm).
 - 2026-12-09: Structured curriculum (F39, ADR-025). New package `@unseen/curriculum` (50 topics). `GET /api/curriculum`, `GET /api/curriculum?q=`, `GET /api/curriculum/{topic}`. Tour and tutor source `{ kind: "topic", id }`. Voice action `openTopic`; `parseVoiceCommand` takes `{ resolveTopic }` and `isVoiceAction` takes `isTopic`. Explore opens a lesson with `?topic=<id>`.
+- 2026-12-09: Study, practice and mastery (F40, ADR-026). Package `@unseen/curriculum` adds the mastery helpers, `createProgressStore`, `hintFor`, `answerPhrases`, `givesAnswerAway` and `practiceById`. New `POST /api/curriculum/{topic}/practice/{practice}`, `GET .../hint?rung=`, `/api/study-classes/**` and `/api/study/me`. `POST /api/tutor` takes `practice: { id, rung }` and can answer with outcome `withheld`. `GET /api/me` includes the study class data. Tables `study_classes`, `study_students`, `study_mastery`.

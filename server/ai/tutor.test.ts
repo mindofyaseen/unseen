@@ -90,6 +90,48 @@ describe("askTutor", () => {
   });
 });
 
+describe("askTutor in practice (hint ladder)", () => {
+  const vertex = doc.landmarks.find((l) => l.kind === "vertex")!;
+  const practice = (rung: 1 | 2 | 3) => ({ prompt: "Find the vertex.", rung, hint: `Ladder hint ${rung}.`, answerPhrases: ["2, minus 1"] });
+
+  it("withholds an answer that gives the task away below rung 3, and sends no focus", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    guardOut.mockImplementation(async (t: string) => pass(t));
+    converse.mockResolvedValue(reply("The vertex is at 2, minus 1.", vertex.id));
+    const r = await askTutor({ doc, question: "Where is it?", history: [], deadline: Date.now() + 20_000, practice: practice(2) });
+    expect(r).toMatchObject({ answer: "Ladder hint 2.", focus: null, outcome: "withheld" });
+    const first = converse.mock.calls[0]![0].build("m").messages[0].content[0].text as string;
+    expect(first).toContain("Practice task: Find the vertex.");
+    expect(first).toContain("Hint level: 2 of 3.");
+  });
+
+  it("passes a hint that keeps the answer back, without moving the cursor", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    guardOut.mockImplementation(async (t: string) => pass(t));
+    converse.mockResolvedValue(reply("Listen for where the pitch stops falling. Which way does it turn?", vertex.id));
+    const r = await askTutor({ doc, question: "Help", history: [], deadline: Date.now() + 20_000, practice: practice(1) });
+    expect(r.outcome).toBe("answered");
+    expect(r.focus).toBeNull();
+  });
+
+  it("allows the answer and the focus at the worked step rung", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    guardOut.mockImplementation(async (t: string) => pass(t));
+    converse.mockResolvedValue(reply("Press L to reach the vertex at 2, minus 1.", vertex.id));
+    const r = await askTutor({ doc, question: "Show me", history: [], deadline: Date.now() + 20_000, practice: practice(3) });
+    expect(r.outcome).toBe("answered");
+    expect(r.focus?.id).toBe(vertex.id);
+  });
+
+  it("falls back to the ladder hint, not the landmark list, when the answer is not grounded", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    guardOut.mockResolvedValue({ intervened: true, blocked: true, text: "x", reasons: ["grounding:GROUNDING:BLOCKED"], grounding: 0.1 });
+    converse.mockResolvedValue(reply("It is at 7, 9."));
+    const r = await askTutor({ doc, question: "Where?", history: [], deadline: Date.now() + 20_000, practice: practice(1) });
+    expect(r).toMatchObject({ answer: "Ladder hint 1.", focus: null, outcome: "not_grounded" });
+  });
+});
+
 describe("guardrail results", () => {
   beforeEach(() => {
     process.env.UNSEEN_GUARDRAIL_ID = "g";

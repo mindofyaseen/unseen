@@ -2,15 +2,16 @@ import "server-only";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { changeClassroom } from "./classroom";
 import { query } from "./db";
+import { exportStudyData } from "./study";
 
 /**
  * Privacy rights for teachers (ADR-023). Students have no accounts: what a student typed is their
- * first name on homework and in live classes, and their teacher can delete it.
+ * first name on homework, in live classes and in study classes (F40), and their teacher can delete it.
  * Every function takes the signed-in user's id from the session, never from a request body.
  */
 
 export async function exportMyData(userId: string) {
-  const [teacher, diagrams, assignments, submissions, classrooms, jobs] = await Promise.all([
+  const [teacher, diagrams, assignments, submissions, classrooms, jobs, study] = await Promise.all([
     query(`select display_name, school, created_at from public.teachers where user_id = $1`, [userId]),
     query(`select id, title, subject, summary, status, verification, created_at, updated_at, doc from public.diagrams where owner_id = $1 order by created_at`, [userId]),
     query(`select id, code, title, task, open, due_at, created_at from public.assignments where owner_id = $1 order by created_at`, [userId]),
@@ -22,6 +23,7 @@ export async function exportMyData(userId: string) {
     ),
     query(`select code, title, open, created_at, expires_at from public.classrooms where owner_id = $1 order by created_at`, [userId]),
     query(`select id, status, confidence, created_at from public.ai_jobs where owner_id = $1 order by created_at`, [userId]),
+    exportStudyData(userId),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -31,6 +33,7 @@ export async function exportMyData(userId: string) {
     submissions: submissions.rows,
     classrooms: classrooms.rows,
     photoJobs: jobs.rows,
+    ...study,
   };
 }
 
