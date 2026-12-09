@@ -31,7 +31,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | done | done | wip |
 | F19 | Subjects: CS trees, graphs, flowcharts | T1 | wip | wip | wip |
 | F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
-| F21 | Golden diagram evaluation set | T0 | - | - | - |
+| F21 | Golden diagram evaluation set: 15 drawn circuits, shapes, graphs and an injection, scored before and after deterministic repair (`npm run eval`) | T0 | done | n/a | - |
 | F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
 | F23 | Keep-warm ping every 12 hours + uptime alarm (preview live) | T0 | done | done | n/a |
 | F24 | Budget circuit breaker + rate limits | T0 | done | done | n/a |

@@ -67,6 +67,7 @@ export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, 
 export { circuitLandmarks, parseValue, solveCircuit, speakQuantity, type CircuitSolution, type ComponentResult } from "./circuit";
 export { docFromBarChart, docFromTree, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
 export { extractValue, repairTactileDoc, type RepairAction, type RepairOptions, type RepairResult } from "./repair";
+export { processTactileDoc } from "./process";
 export { PRESET_CATEGORIES, presetById, presets, type Preset, type PresetCategory } from "./presets";
 export {
   HomeworkSession,

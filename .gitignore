@@ -48,6 +48,9 @@ amplify.local.json
 # local scratch
 /tmp/
 
+# golden set model answers and reports (tools/eval)
+/tools/eval/results/
+
 /amplify.local.json
 
 # Well-Architected review artifacts (confidential, never committed)

@@ -80,6 +80,28 @@ describe("repairTactileDoc: circuits", () => {
     ]);
     expect(ids(repairTactileDoc(doc).doc)).toEqual(ids(doc));
   });
+
+  it("drops a wire drawn across a part's own two ends, so the part is not shorted", () => {
+    // Golden set c-kilohm: Qwen read each lead as a wire between the same nodes as the part.
+    const doc = base([
+      { id: "a", type: "node", at: [0, 0] },
+      { id: "b", type: "node", at: [0, 6] },
+      { id: "c", type: "node", at: [6, 6] },
+      { id: "d", type: "node", at: [6, 0] },
+      { id: "lead1", type: "edge", from: "a", to: "b", component: "wire" },
+      { id: "lead2", type: "edge", from: "c", to: "b", component: "wire" },
+      { id: "bat", type: "edge", from: "a", to: "b", component: "battery", value: "5 V" },
+      { id: "r1", type: "edge", from: "b", to: "c", component: "resistor", value: "1 kohm" },
+      { id: "r2", type: "edge", from: "c", to: "d", component: "resistor", value: "4.7 kohm" },
+      { id: "w", type: "edge", from: "d", to: "a", component: "wire" },
+    ]);
+    const r = repairTactileDoc(doc);
+    expect(ids(r.doc)).not.toContain("lead1");
+    expect(ids(r.doc)).not.toContain("lead2");
+    expect(actionIds(r)).toContain("repair.wires_dropped");
+    const sol = solveCircuit(r.doc);
+    expect(sol.ok && sol.supplyAmps).toBeCloseTo(5 / 5700, 9);
+  });
 });
 
 describe("repairTactileDoc: geometry", () => {
@@ -179,6 +201,58 @@ describe("repairTactileDoc: geometry", () => {
     expect((c![1] - d![1]) * (b![0] - a![0])).toBeCloseTo((c![0] - d![0]) * (b![1] - a![1]), 9);
     const tri = presetById("preset-right-triangle")!.doc;
     expect(repairTactileDoc(tri).actions).toEqual([]);
+  });
+
+  it("joins separate sides into one shape named by its corner dots", () => {
+    // Golden set g-trapezoid and g-right-triangle: sides as segments, corners as labelled points.
+    const doc = base(
+      [
+        { id: "A", type: "point", at: [0, 0], label: "Vertex A" },
+        { id: "B", type: "point", at: [4, 0], label: "Vertex B" },
+        { id: "C", type: "point", at: [0, 3.05], label: "Vertex C" },
+        { id: "AB", type: "segment", from: [0, 0], to: [4, 0], label: "Side AB = 4 cm" },
+        { id: "AC", type: "segment", from: [0, 0], to: [0, 3.05] },
+        { id: "BC", type: "segment", from: [0, 3.05], to: [4, 0] },
+        { id: "axis", type: "segment", from: [0, 8], to: [5, 8], arrow: true },
+      ],
+      { meta: { title: "g", subject: "math.geometry" } },
+    );
+    const r = repairTactileDoc(doc);
+    expect(actionIds(r)).toContain("repair.outline");
+    expect(ids(r.doc)).toEqual(["axis", "outline"]);
+    const outline = r.doc.elements.find((e) => e.id === "outline") as { points: [number, number][] };
+    expect(measurePolygon(outline.points).kind).toContain("right triangle");
+    expect(r.doc.landmarks.map((l) => (l.say ?? "").split(",")[0]).sort()).toEqual(["Corner A", "Corner B", "Corner C"]);
+  });
+
+  it("leaves an open path of segments alone", () => {
+    const doc = base(
+      [
+        { id: "s1", type: "segment", from: [0, 0], to: [4, 0] },
+        { id: "s2", type: "segment", from: [4, 0], to: [4, 3] },
+        { id: "s3", type: "segment", from: [4, 3], to: [8, 3] },
+      ],
+      { meta: { title: "g", subject: "math.geometry" } },
+    );
+    expect(repairTactileDoc(doc).actions).toEqual([]);
+  });
+
+  it("uses a written shape name to snap from further away, and only what the name promises", () => {
+    // Golden set g-equilateral: the base read right, the apex far too low (angles 47, 47, 85).
+    const eq = repairTactileDoc(base([{ id: "p", type: "polygon", points: [[-2.5, -1], [2.5, -1], [0, 1.732]], label: "Equilateral triangle" }], { space: { dimensions: 2, x: { min: -3, max: 3 }, y: { min: -2, max: 4 } } }));
+    expect(measurePolygon(poly(eq.doc)).kind).toContain("equilateral");
+    expect(actionIds(eq)).toContain("repair.named");
+    // "Rectangle" makes corners right but never makes a 6 by 4 rectangle a square.
+    expect(measurePolygon(poly(repairTactileDoc(geo([[0, 0], [6, 0], [6.6, 4], [0.6, 4]])).doc)).kind).not.toBe("rectangle");
+    const named = repairTactileDoc({ ...geo([[0, 0], [6, 0], [6.6, 4], [0.6, 4]]), meta: { ...geo([[0, 0], [6, 0], [6.6, 4], [0.6, 4]]).meta, title: "Rectangle PQRS" } });
+    expect(measurePolygon(poly(named.doc)).kind).toBe("rectangle");
+    // A tilted square stays tilted: a name never straightens a shape toward the axes.
+    const tilted = repairTactileDoc({ ...geo([[1, 0], [5, 1], [4, 5.3], [0, 4]]), meta: { ...geo([[1, 0], [5, 1], [4, 5.3], [0, 4]]).meta, title: "Square KLMN" } });
+    const sq = poly(tilted.doc);
+    expect(measurePolygon(sq).kind).toBe("square");
+    expect(Math.abs(sq[1]![1] - sq[0]![1])).toBeGreaterThan(0.5);
+    // No name, no loose snapping.
+    expect(measurePolygon(poly(repairTactileDoc(geo([[-2.5, -1], [2.5, -1], [0, 1.732]])).doc)).kind).not.toContain("equilateral");
   });
 
   it("keeps every repaired document valid", () => {
