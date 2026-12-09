@@ -1,5 +1,5 @@
 import "server-only";
-import { circuitLandmarks, repairTactileDoc, solveCircuit, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
+import { processTactileDoc, type VerificationReport } from "@unseen/engine";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import { models } from "../aws";
 import { query } from "../db";
@@ -202,41 +202,13 @@ export async function runCheck(id: string): Promise<StepResult> {
       await fail(id, "Stored document is invalid");
       return { ok: false, status: 500, error: "invalid_document" };
     }
-    // M4: fix what is safe to fix without the image (doubled junctions, wire stubs, near-right angles).
-    const repaired = repairTactileDoc(parsed.doc);
-    const repairedOk = parseTactileDoc(repaired.doc);
-    let doc = repairedOk.ok ? repairedOk.doc : parsed.doc;
-    const report = verifyTactileDoc(doc);
-    if (repairedOk.ok) {
-      for (const a of repaired.actions) {
-        report.checks.push({ id: a.id, status: "pass", message: a.message });
-        report.summary.pass++;
-      }
-    }
+    // Repair, verify and compute landmarks (packages/engine/src/process.ts, shared with tools/eval).
+    const processed = processTactileDoc(parsed.doc);
+    let doc = processed.doc;
+    const report = processed.report;
     // At this point job.models holds only the extraction calls; the last one read the photo.
     const extractor = job.models[job.models.length - 1];
     const usedFallback = !!extractor && !job.models.includes(models.extract()[0]!);
-
-    // Replace function landmarks with the ones computed from the math.
-    if (report.correctedLandmarks.length) {
-      const fnIds = new Set(doc.elements.filter((e) => e.type === "function").map((e) => e.id));
-      const keep = doc.landmarks.filter((lm) => !lm.on?.some((ref) => fnIds.has(ref)));
-      doc = { ...doc, landmarks: [...keep, ...report.correctedLandmarks] };
-    }
-
-    // Circuits: replace guessed node labels with exact voltages and currents from the solver.
-    if (doc.elements.some((e) => e.type === "edge" && e.component && e.component !== "wire")) {
-      const solution = solveCircuit(doc);
-      if (solution.ok) {
-        const ids = new Set(doc.elements.filter((e) => e.type === "node" || e.type === "edge").map((e) => e.id));
-        const keep = doc.landmarks.filter((lm) => !lm.on?.some((ref) => ids.has(ref)) && lm.kind !== "node");
-        doc = { ...doc, landmarks: [...keep, ...circuitLandmarks(doc, solution)] };
-        report.checks.push({ id: "circuit.solved", status: "pass", message: "Voltages and currents were computed exactly from the circuit" });
-      } else {
-        report.checks.push({ id: "circuit.solved", status: "warn", message: `Voltages could not be computed: ${solution.reason}` });
-        report.summary.warn++;
-      }
-    }
 
     // WA-2: text read from the photo must not carry instructions, links or unsafe content to students.
     const spoken = await checkSpokenText(doc);

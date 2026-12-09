@@ -105,14 +105,18 @@ function repairCircuit(doc: TactileDoc, eps: number, actions: RepairAction[]): T
       .map((e) => (e.type === "edge" ? { ...e, from: to(e.from), to: to(e.to) } : e));
   }
 
-  // 2. Wires that join a point to itself, or repeat another wire, carry nothing.
+  // 2. Wires that join a point to itself, or repeat another wire, carry nothing. A wire drawn
+  //    between exactly the two ends of a part is the part's own lead read twice: as a real wire it
+  //    would short the part out, which no worksheet circuit means.
+  const pair = (e: { from: string; to: string }) => [e.from, e.to].sort().join("|");
+  const parts = new Set(elements.flatMap((e) => (e.type === "edge" && e.component && e.component !== "wire" ? [pair(e)] : [])));
   const seenWire = new Set<string>();
   const before = elements.length;
   elements = elements.filter((e) => {
     if (e.type !== "edge" || (e.component && e.component !== "wire")) return true;
     if (e.from === e.to) return false;
-    const key = [e.from, e.to].sort().join("|");
-    if (seenWire.has(key)) return false;
+    const key = pair(e);
+    if (parts.has(key) || seenWire.has(key)) return false;
     seenWire.add(key);
     return true;
   });
@@ -127,7 +131,7 @@ function repairCircuit(doc: TactileDoc, eps: number, actions: RepairAction[]): T
     elements = elements.filter((e) => e !== stub);
     droppedWires++;
   }
-  if (droppedWires) actions.push({ id: "repair.wires_dropped", message: `Removed ${droppedWires} ${droppedWires === 1 ? "wire that led" : "wires that led"} nowhere or repeated another wire` });
+  if (droppedWires) actions.push({ id: "repair.wires_dropped", message: `Removed ${droppedWires} ${droppedWires === 1 ? "wire that led" : "wires that led"} nowhere or repeated another wire or part` });
 
   // 4. Junctions that no longer touch anything.
   const used = new Set(elements.flatMap((e) => (e.type === "edge" ? [e.from, e.to] : [])));
@@ -171,11 +175,13 @@ function pruneLandmarks(landmarks: Landmark[], elements: Element[], alias = new 
 
 // ---------------------------------------------------------------- geometry
 
-function repairGeometry(doc: TactileDoc, eps: number, angleTol: number, actions: RepairAction[]): TactileDoc {
-  const polys = doc.elements.filter((e) => e.type === "polygon" || e.type === "region" || e.type === "curve");
-  if (polys.length === 0) return doc;
+function repairGeometry(input: TactileDoc, eps: number, angleTol: number, actions: RepairAction[]): TactileDoc {
   const counts = new Map<string, number>();
   const note: Note = (id) => counts.set(id, (counts.get(id) ?? 0) + 1);
+  const outlines = outlinesFromSegments(input, eps, note);
+  const doc = outlines.doc;
+  const polys = doc.elements.filter((e) => e.type === "polygon" || e.type === "region" || e.type === "curve");
+  if (polys.length === 0) return doc;
 
   let elements: Element[] = doc.elements.map((e) => {
     if (e.type !== "polygon" && e.type !== "region" && e.type !== "curve") return e;
@@ -220,10 +226,23 @@ function repairGeometry(doc: TactileDoc, eps: number, angleTol: number, actions:
     }
   }
 
+  // Letters are printed beside the corners as read, so name corners before any corner moves.
+  const readAt = new Map(elements.flatMap((e) => (e.type === "polygon" ? [[e.id, e.points] as const] : [])));
   const changed = new Set<string>();
+  const single = elements.filter((e) => e.type === "polygon").length === 1;
   elements = elements.map((e) => {
     if (e.type !== "polygon") return e;
-    const fixed = regularize(e.points, angleTol, note);
+    // A shape named in its own label (or in the title of a one shape figure) may be snapped from
+    // further away, but only toward what that name promises.
+    const named = namedShape(`${e.label ?? ""} ${single ? doc.meta.title : ""}`, e.points.length);
+    let fixed = regularize(e.points, angleTol, note);
+    if (named) {
+      const loose = regularize(fixed, NAMED_ANGLE_TOL, note, named);
+      if (!loose.every((p, i) => same(p, fixed[i]!))) {
+        fixed = loose;
+        note("repair.named");
+      }
+    }
     if (!fixed.every((p, i) => same(p, e.points[i]!))) changed.add(e.id);
     return { ...e, points: fixed.map(cleanPt) };
   });
@@ -232,7 +251,8 @@ function repairGeometry(doc: TactileDoc, eps: number, angleTol: number, actions:
   let landmarks = pruneLandmarks(doc.landmarks, elements);
   for (const e of elements) {
     if (e.type !== "polygon" || e.points.length > 12) continue;
-    const names = cornerNames(e.points, elements, landmarks, eps * 4);
+    const given = outlines.names.get(e.id);
+    const names = cornerNames(readAt.get(e.id) ?? e.points, elements, landmarks, eps * 4).map((n, i) => n ?? given?.[i] ?? null);
     const own = landmarks.filter((lm) => lm.on?.includes(e.id) && (lm.kind === "corner" || lm.kind === "vertex"));
     if (own.length === 0 && !changed.has(e.id) && names.every((n) => n === null)) continue;
     const auto = names.map((n, i) => n ?? String.fromCharCode(65 + i));
@@ -282,18 +302,124 @@ const GEOMETRY_MESSAGES: Record<string, (k: number) => string> = {
   "repair.right_angle": (k) => `Made ${k === 1 ? "1 corner an exact right angle" : `${k} corners exact right angles`}`,
   "repair.equal_sides": (k) => `Made almost equal sides exactly equal in ${shapes(k)}`,
   "repair.corners": (k) => `Measured every corner of ${shapes(k)} exactly`,
+  "repair.outline": (k) => `Joined separate sides into ${k === 1 ? "1 closed shape" : `${k} closed shapes`}`,
+  "repair.named": (k) => `Used the name written on ${shapes(k)} to make ${k === 1 ? "it" : "them"} exact`,
 };
 
-/** Make near-right angles right, near-parallel sides parallel and near-equal sides equal. */
-function regularize(input: Vec2[], tol: number, note: Note): Vec2[] {
+/**
+ * Sides read as separate segments that close into one loop are one shape: make them a polygon so
+ * its corners can be measured and heard as corners. The dots drawn at its corners go too, and their
+ * letters ("Vertex A") name the corners.
+ */
+function outlinesFromSegments(doc: TactileDoc, eps: number, note: Note): { doc: TactileDoc; names: Map<string, (string | null)[]> } {
+  const names = new Map<string, (string | null)[]>();
+  const segs = doc.elements.filter((e): e is Extract<Element, { type: "segment" }> => e.type === "segment" && !e.arrow);
+  if (segs.length < 3) return { doc, names };
+  const verts: Vec2[] = [];
+  const vertexOf = (p: Vec2) => {
+    const i = verts.findIndex((v) => dist(v, p) <= eps);
+    if (i >= 0) return i;
+    verts.push(p);
+    return verts.length - 1;
+  };
+  const edges = segs.map((s) => ({ s, a: vertexOf(s.from), b: vertexOf(s.to) })).filter((e) => e.a !== e.b);
+  const adj = verts.map(() => [] as number[]);
+  for (const [k, e] of edges.entries()) {
+    adj[e.a]!.push(k);
+    adj[e.b]!.push(k);
+  }
+  const usedEdge = new Set<number>();
+  const drop = new Set<string>();
+  const added: Element[] = [];
+  const ids = new Set(doc.elements.map((e) => e.id));
+  for (let start = 0; start < verts.length; start++) {
+    if (adj[start]!.length !== 2 || adj[start]!.every((k) => usedEdge.has(k))) continue;
+    // Walk the loop; give up on any branch (a corner with three sides is not a simple outline).
+    const loop: number[] = [start];
+    const loopEdges: number[] = [];
+    let at = start;
+    let via = -1;
+    let closed = false;
+    for (let guard = 0; guard <= verts.length; guard++) {
+      if (adj[at]!.length !== 2) break;
+      const k = adj[at]!.find((x) => x !== via)!;
+      const e = edges[k]!;
+      const next = e.a === at ? e.b : e.a;
+      loopEdges.push(k);
+      if (next === start) {
+        closed = true;
+        break;
+      }
+      loop.push(next);
+      via = k;
+      at = next;
+    }
+    for (const k of loopEdges) usedEdge.add(k);
+    if (!closed || loop.length < 3 || loop.length > 12) continue;
+    let id = "outline";
+    for (let i = 2; ids.has(id); i++) id = `outline-${i}`;
+    ids.add(id);
+    const points = loop.map((v) => verts[v]!);
+    const corner = points.map((p) => doc.elements.find((e): e is Extract<Element, { type: "point" }> => e.type === "point" && dist(e.at, p) <= eps));
+    names.set(
+      id,
+      corner.map((pt) => {
+        if (!pt) return null;
+        const m = /^(?:(?:vertex|corner|point)\s+)?([A-Z][0-9'′]?)$/i.exec((pt.label ?? "").trim()) ?? /^([A-Z][0-9'′]?)$/.exec(pt.id);
+        return m ? m[1]!.toUpperCase() : null;
+      }),
+    );
+    for (const pt of corner) if (pt) drop.add(pt.id);
+    for (const k of loopEdges) drop.add(edges[k]!.s.id);
+    added.push({ id, type: "polygon", points });
+    note("repair.outline");
+  }
+  if (!added.length) return { doc, names };
+  const elements = [...doc.elements.filter((e) => !drop.has(e.id)), ...added];
+  return { doc: { ...doc, elements, landmarks: pruneLandmarks(doc.landmarks, elements) }, names };
+}
+
+/** What a shape's name promises, when its corner count agrees. */
+interface NamedShape {
+  equalSides?: boolean;
+  rightAngle?: boolean;
+  parallel?: boolean;
+}
+const NAMED_ANGLE_TOL = 15;
+const NAMED_SIDE_TOL = 0.3;
+
+function namedShape(text: string, corners: number): NamedShape | null {
+  const t = text.toLowerCase();
+  if (corners === 3) {
+    if (/\bequilateral\b/.test(t)) return { equalSides: true };
+    if (/\bright(?:[- ]angled)? triangle\b/.test(t)) return { rightAngle: true };
+  }
+  if (corners === 4) {
+    if (/\bsquare\b/.test(t)) return { parallel: true, rightAngle: true, equalSides: true };
+    if (/\brectangle\b/.test(t)) return { parallel: true, rightAngle: true };
+    if (/\brhombus\b/.test(t)) return { parallel: true, equalSides: true };
+    if (/\bparallelogram\b/.test(t)) return { parallel: true };
+  }
+  return null;
+}
+
+/**
+ * Make near-right angles right, near-parallel sides parallel and near-equal sides equal. With a
+ * named shape, `tol` is the looser named tolerance and only what the name promises is snapped.
+ */
+function regularize(input: Vec2[], tol: number, note: Note, named?: NamedShape): Vec2[] {
   let p = input.map((q) => [...q] as Vec2);
   const n = p.length;
   const sides = () => p.map((q, i) => dist(q, p[(i + 1) % n]!));
-  const near = (a: number, b: number, rel = 0.02) => Math.abs(a - b) <= rel * Math.max(a, b) && Math.abs(a - b) > 1e-9;
+  const sideTol = named?.equalSides ? NAMED_SIDE_TOL : 0.02;
+  const close = (a: number, b: number, rel = sideTol) => Math.abs(a - b) <= rel * Math.max(a, b);
+  const near = (a: number, b: number, rel = sideTol) => close(a, b, rel) && Math.abs(a - b) > 1e-9;
+  const may = (what: keyof NamedShape) => !named || !!named[what];
+  if (named) note = () => {}; // the caller reports one "repair.named" instead
 
-  // Sides drawn almost level or almost upright are level or upright.
+  // Sides drawn almost level or almost upright are level or upright (never from far away).
   let axis = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (named ? 0 : n); i++) {
     const a = p[i]!;
     const b = p[(i + 1) % n]!;
     const d = sub(b, a);
@@ -316,14 +442,16 @@ function regularize(input: Vec2[], tol: number, note: Note): Vec2[] {
     const [A, B, C, D] = p as [Vec2, Vec2, Vec2, Vec2];
     const par1 = lineAngle(sub(B, A), sub(C, D));
     const par2 = lineAngle(sub(C, B), sub(D, A));
-    if (par1 <= tol && par2 <= tol && (par1 > 1e-9 || par2 > 1e-9)) {
+    if (!may("parallel")) {
+      // nothing promised about parallel sides
+    } else if (par1 <= tol && par2 <= tol && (par1 > 1e-9 || par2 > 1e-9)) {
       // A parallelogram: keep A, B and D, place C exactly.
       p[2] = add(B, sub(D, A));
       note("repair.parallel");
-    } else if (par1 <= tol && par1 > 1e-9 && par2 > tol) {
+    } else if (!named && par1 <= tol && par1 > 1e-9 && par2 > tol) {
       p = trapezoid(p, 0, 2);
       note("repair.parallel");
-    } else if (par2 <= tol && par2 > 1e-9 && par1 > tol) {
+    } else if (!named && par2 <= tol && par2 > 1e-9 && par1 > tol) {
       p = trapezoid(p, 1, 3);
       note("repair.parallel");
     }
@@ -333,12 +461,12 @@ function regularize(input: Vec2[], tol: number, note: Note): Vec2[] {
       const ab = sub(b, a);
       let ad = sub(d, a);
       const right = Math.abs(angleAt(b, a, d) - 90);
-      if (right > 1e-9 && right <= tol) {
+      if (may("rightAngle") && right > 1e-9 && right <= tol) {
         const perp: Vec2 = scale([-ab[1], ab[0]], 1 / len(ab));
         ad = scale(perp, Math.sign(cross(ab, ad)) * len(ad));
         note("repair.right_angle");
       }
-      if (near(len(ab), len(ad))) {
+      if (may("equalSides") && near(len(ab), len(ad))) {
         ad = scale(ad, len(ab) / len(ad));
         note("repair.equal_sides");
       }
@@ -348,14 +476,15 @@ function regularize(input: Vec2[], tol: number, note: Note): Vec2[] {
 
   if (n === 3) {
     const s = sides(); // s[0] = AB, s[1] = BC, s[2] = CA
-    if (near(s[0]!, s[1]!) && near(s[1]!, s[2]!) && near(s[0]!, s[2]!, 0.03)) {
+    const allClose = close(s[0]!, s[1]!) && close(s[1]!, s[2]!) && close(s[0]!, s[2]!, sideTol + 0.01);
+    if (may("equalSides") && allClose && (near(s[0]!, s[1]!) || near(s[1]!, s[2]!) || near(s[0]!, s[2]!))) {
       const [A, B, C] = p as [Vec2, Vec2, Vec2];
       const ab = sub(B, A);
       const h = (len(ab) * Math.sqrt(3)) / 2;
       const perp: Vec2 = scale([-ab[1], ab[0]], Math.sign(cross(ab, sub(C, A))) / len(ab));
       p[2] = add(scale(add(A, B), 0.5), scale(perp, h));
       note("repair.equal_sides");
-    } else {
+    } else if (!named) {
       // Isosceles: the corner between two almost equal sides moves onto the middle line of the base.
       for (let i = 0; i < 3; i++) {
         const prev = (i + 2) % 3;
@@ -372,10 +501,12 @@ function regularize(input: Vec2[], tol: number, note: Note): Vec2[] {
       }
     }
     // A near-right corner moves onto the circle whose diameter is the opposite side (Thales).
-    for (let i = 0; i < 3; i++) {
+    const offs = [0, 1, 2].map((i) => Math.abs(angleAt(p[(i + 2) % 3]!, p[i]!, p[(i + 1) % 3]!) - 90));
+    const closest = offs.indexOf(Math.min(...offs));
+    for (const i of may("rightAngle") ? [closest] : []) {
       const a = p[(i + 2) % 3]!;
       const b = p[(i + 1) % 3]!;
-      const off = Math.abs(angleAt(a, p[i]!, b) - 90);
+      const off = offs[i]!;
       if (off <= 1e-9 || off > tol) continue;
       const m = scale(add(a, b), 0.5);
       const r = dist(a, b) / 2;

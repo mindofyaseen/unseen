@@ -18,7 +18,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "eval": "vitest run --config tools/eval/vitest.config.mts",
+    "eval:render": "python tools/eval/render.py"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
