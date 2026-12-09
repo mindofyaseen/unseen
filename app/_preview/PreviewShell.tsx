@@ -58,7 +58,7 @@ export default function PreviewShell({ children }: { children: React.ReactNode }
       <footer className="pv-footer">
         <p>
           Temporary preview interface for testing. Every feature works by sound and keyboard alone; the drawings are
-          extras for sighted helpers. <Link href="/api/health">Service status</Link>
+          extras for sighted helpers. <Link href="/privacy">Privacy</Link> and <Link href="/api/health">service status</Link>.
         </p>
       </footer>
     </div>

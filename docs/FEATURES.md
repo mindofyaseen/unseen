@@ -41,6 +41,8 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F34 | Blindfold Reveal: your path and the real curve, heard and drawn after each challenge | T0 | done | - | wip |
 | F35 | Touch and phone exploration: drag a finger to hear the diagram, large screen reader buttons, touch runs recorded | T0 | done | - | wip |
 | F36 | Voice control and self-voicing: push to talk commands, a free form fallback that only picks whitelisted actions, pages read aloud on request | T1 | done | done | wip |
+| F37 | Word timed tours: Polly speech marks next to cached audio, estimated marks for generative voices, daily tour pre-warm | T1 | done | done | - |
+| F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account | T0 | done | wip | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

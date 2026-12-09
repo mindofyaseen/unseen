@@ -1,5 +1,6 @@
 import "server-only";
 import { hasBackend, query } from "./db";
+import { dailyMaintenance, type MaintenanceReport } from "./maintenance";
 
 export type CheckStatus = "ok" | "error" | "skipped";
 
@@ -9,6 +10,8 @@ export interface HealthReport {
   version: string;
   time: string;
   checks: Record<string, { status: CheckStatus; latencyMs?: number }>;
+  /** Daily retention cleanup and tour pre-warm: `ran` is true only on the first ping of the day. */
+  maintenance?: MaintenanceReport;
 }
 
 const DB_TIMEOUT_MS = 8_000;
@@ -39,6 +42,7 @@ export async function getHealth(): Promise<HealthReport> {
     ? await timed(() => query("select 1 from public.challenge_runs limit 1"), DB_TIMEOUT_MS)
     : { status: "skipped" };
 
+  const maintenance = checks.database.status === "ok" ? await dailyMaintenance() : undefined;
   const failed = Object.values(checks).some((c) => c.status === "error");
   return {
     status: failed ? "degraded" : "ok",
@@ -46,5 +50,6 @@ export async function getHealth(): Promise<HealthReport> {
     version: process.env.AMPLIFY_DEPLOYMENT_ID ?? process.env.npm_package_version ?? "dev",
     time: new Date().toISOString(),
     checks,
+    ...(maintenance ? { maintenance } : {}),
   };
 }

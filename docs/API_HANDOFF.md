@@ -75,7 +75,7 @@ All responses are JSON with `cache-control: no-store`. Errors look like `{ "erro
 
 | Method and path | Body | Success | Notes |
 |---|---|---|---|
-| `GET /api/health` | | 200 `{ status, checks.database }` | 503 when degraded |
+| `GET /api/health` | | 200 `{ status, checks.database, maintenance? }` | 503 when degraded. `maintenance` appears on every ping; `ran` is true on the first two pings of a day, when retention cleanup and the tour pre-warm ran |
 | `POST /api/challenge/runs` | `{ diagramId, targetKind, errorRatio, score, durationMs, usedHaptics?, inputKind? }` | 201 | 60 per hour per visitor |
 | `GET /api/challenge/runs` | | 200 `{ runs, averageScore, perfectRuns }` | impact numbers |
 | `POST /api/diagrams/from-equation` | `{ equations: string[1..4], title?, xRange?, yRange?, locale? }` | 200 `{ doc, verification }` | 422 `{ message }` for a bad equation |
@@ -94,6 +94,10 @@ All responses are JSON with `cache-control: no-store`. Errors look like `{ "erro
 | `PATCH /api/classrooms/{code}` | one or more of `{ params, doc, title, message, end: true }` | 200 `{ snapshot }` | the class's teacher only (404 for others). Values are clamped to each param's range; unknown params 400 |
 | `POST /api/classrooms/{code}/signals` | `{ name, kind: "found" or "help" or "left" }` | 201 | no sign-in; pushed to the teacher |
 | `GET /api/classrooms/{code}/signals?after={id}` | | 200 `{ signals }` | the teacher's polling fallback |
+| `DELETE /api/classrooms/{code}` | | 200 `{ deleted }` | the class's teacher only. Ends the class if open (students hear it end), then deletes it and its signals. 404 for others |
+| `DELETE /api/assignments/{code}/submissions` | `{ id }` or `{ studentName }` | 200 `{ deleted }` (a count) | the assignment's teacher only. One submission, or all under a first name (case and spacing ignored) |
+| `GET /api/me` | | 200 `{ account, teacher, diagrams, assignments, submissions, classrooms, photoJobs, exportedAt }` | signed in. Everything the account holds, for a "Download my data" button |
+| `DELETE /api/me` | `{ confirm: "delete my account" }` | 200 `{ deleted: true }` | signed in. Deletes the account and everything it owns, now and for good. 400 `confirmation_required` without the exact phrase. Sign the user out in the browser afterwards |
 
 #### Live Classroom realtime contract
 
@@ -116,7 +120,9 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 - `source`: `{ kind: "preset", id }`, `{ kind: "library", id }` (published only), `{ kind: "job", id }` (status `done` only) or `{ kind: "equation", equations, xRange?, yRange? }` (rebuilt on the server, title spoken as "Your graph").
 - `voice`, `style`, `speed`: a choice from the voice catalog (see "Voices" below); unknown values fall back to Ruth, Natural, normal speed. `speed` is 0.5 to 2 and snaps to 0.8, 0.9, 1, 1.15 or 1.3.
-- Answer: `{ voice, style, engine, steps: [{ text, at?, audioUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
+- Answer: `{ voice, style, engine, exactMarks, steps: [{ text, at?, audioUrl, marksUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
+- Speech marks (ADR-024): `marksUrl` is a presigned URL of a JSON array of `SpeechMark` `{ t, type: "word" or "sentence", start, end, value }`, where `t` is milliseconds into that step's audio and `start` and `end` are character offsets in the step's `text`. Use it to highlight the word being spoken (for low vision students) or to show the sentence on a Braille display. It is `null` for generative voices (`exactMarks: false`, the default voice Ruth is one): then call `estimateWordMarks(text, audio.duration * 1000)` from `@unseen/engine`. `wordAt(marks, audio.currentTime * 1000)` gives the current word. Never put highlighted words in a live region.
+- Pre-warm: tours of every built-in example and the 40 newest published library diagrams are made in the default voice once a day, so the first play is instant.
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (240 per network per hour), 503 `unavailable`. On any error build the tour in the browser with `buildTour(doc)` from `@unseen/engine` and speak it; the reference player does this.
 - Engine: `buildTour(doc, { title?, maxSteps? })` returns `TourStep[]`; `speakable(text)` turns print math (`x^2 - 4x`) into words (`x squared minus 4 x`).
 - Accessibility: the tour must be pausable, skippable step by step and stoppable from the keyboard. Do not also put the step text in a live region while Polly audio plays, or a screen reader user hears it twice; browser voice steps go through `SpeechBridge.speak`, which respects the user's screen reader mode. Reference: `app/_preview/TourPlayer.tsx`.
@@ -262,3 +268,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Blindfold Reveal. `ChallengeResult.trail`, `BlindfoldChallenge.targetCurve`, `pathTones`, `describeTrail`, `TRAIL_LIMIT`, `AudioRenderer.playPath`. `DiagramCanvas` takes `trail` and `marks`. The voice catalog is feature F33 (F28 is WebHID Braille).
 - 2026-12-09: Touch and phone exploration (F35). `TouchPad` on Explore and the challenge. `BlindfoldChallenge.command` (refuses landmark jumps and the description, which used to let L skip to the answer). `Explorer.announce`.
 - 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
+- 2026-12-09: Speech marks and privacy (ADR-023, ADR-024). Tour steps get `marksUrl`, the answer gets `exactMarks`; engine `parsePollyMarks`, `estimateWordMarks`, `wordAt`, `SpeechMark`. New `GET /api/me`, `DELETE /api/me`, `DELETE /api/classrooms/{code}`, `DELETE /api/assignments/{code}/submissions`. Page `/privacy`. `/api/health` reports `maintenance` (daily retention cleanup and tour pre-warm).

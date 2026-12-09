@@ -102,3 +102,17 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Server:** `server/speech.ts` (was `server/tours.ts`) speaks only text the server trusts: tour steps, a fixed sample sentence per language and guardrail checked tutor answers. Audio is cached in S3 under a hash of engine, voice and the final SSML (`speech/<sha256>.mp3`), so each text in each voice and style is synthesised once. New syntheses count against the global daily cap; on any failure the browser voice speaks.
 **Client:** the choice lives in `localStorage` (`app/_preview/voiceSettings.ts`), with a "My own screen reader" option that keeps every word on the student's own reader.
 **Why not ElevenLabs:** more expressive and has Urdu, but it adds a vendor, a secret and per character cost outside AWS. Revisit for Urdu.
+
+## ADR-022 Voice control: a local grammar first, then a model that can only pick whitelisted actions
+**Decision:** push to talk (a button or the V key) uses the browser's own speech recognition, so no audio leaves the device. `parseVoiceCommand` in `@unseen/engine` maps common phrases without any server call. Only an unmatched phrase goes to `POST /api/voice-intent`, where Nova 2 Lite behind the guardrail must answer through a forced tool that returns one action from a fixed list (open a known page, run a known command, ask the tutor). The browser checks the result again with `isVoiceAction`. The phrase is never stored or logged.
+**Why:** a model that can only choose from a whitelist cannot be talked into doing anything new, and most commands never cost a call.
+
+## ADR-023 Data retention and privacy rights
+**Decision:** `public.cleanup_expired()` (migration `data_retention`) deletes live classes 2 days after they expire, submissions after 180 days, unfinished Photo to Tactile jobs after 7 days and the rest after 90, and rate limit windows after 30. Uploaded photos expire in S3 after 30 days. Challenge runs carry no name or address and stay. The function is security invoker with execute revoked from every client role; the server runs it on the first two health pings (F23) of each day, together with the tour pre-warm (12 seconds each, picking up where the cache stops), guarded by a `maintenance_daily` counter.
+**Rights:** a teacher downloads everything (`GET /api/me`), deletes a student's submissions, a class or the whole account (`DELETE /api/me` with a typed confirmation; owned rows go by `on delete cascade`, photo jobs are deleted first because their key only sets null). Students have no accounts; their teacher deletes for them. The `/privacy` page states all of this in plain English.
+**Why the health ping:** the backend runs no cron of its own, and the ping already runs every 12 hours. A third ping the same day does nothing.
+
+## ADR-024 Speech marks next to cached Polly audio
+**Decision:** for engines that support speech marks (standard, neural, long-form) `server/speech.ts` makes a second Polly call with `OutputFormat: json` and stores word and sentence marks as `speech/<hash>.marks.json` next to the MP3, with offsets mapped onto the plain text (`parsePollyMarks`). Generative voices have no speech marks (checked in the Polly documentation on 2026-12-09), so the client estimates them (`estimateWordMarks`). Marks are made for tours only, where a highlighted word helps a low vision student follow along.
+**Cost:** the marks call is billed like a synthesis but only once per text, voice and style, like the audio itself.
+

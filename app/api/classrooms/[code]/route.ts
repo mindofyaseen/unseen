@@ -5,6 +5,7 @@ import { changeClassroom, classroomByCode, snapshotOf } from "@/server/classroom
 import { hasBackend } from "@/server/db";
 import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
 import { json } from "@/server/http";
+import { deleteClassroom } from "@/server/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
     return res;
   } catch (error) {
     console.error(JSON.stringify({ msg: "classroom change failed", error: String(error) }));
+    return json({ error: "unavailable" }, 503);
+  }
+}
+
+/** Privacy (ADR-023): the class's teacher ends it and deletes it with every student signal. */
+export async function DELETE(request: Request, { params }: { params: Promise<{ code: string }> }) {
+  if (!hasBackend()) return json({ error: "unavailable" }, 503);
+  const code = (await params).code;
+  if (!isClassCode(code)) return json({ error: "not_found" }, 404);
+  const user = await currentUserFast(request);
+  if (!user) return json({ error: "sign_in_required" }, 401);
+  try {
+    const { allowed } = await hit(`user:${user.id}`, LIMITS.privacyRequest);
+    if (!allowed) return json({ error: "rate_limited" }, 429);
+    const result = await deleteClassroom(user.id, code);
+    if (!result.ok) return json({ error: "not_found" }, 404);
+    return json({ deleted: result.deleted });
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "classroom delete failed", error: String(error).slice(0, 200) }));
     return json({ error: "unavailable" }, 503);
   }
 }
