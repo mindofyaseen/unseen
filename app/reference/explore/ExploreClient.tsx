@@ -11,6 +11,7 @@ import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
 import { useVoiceActions } from "../../_preview/VoiceControl";
 import { backend } from "@/lib/backend";
+import { topicById } from "@unseen/curriculum";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
 
 /**
@@ -33,6 +34,8 @@ export default function ExploreClient() {
   /** Where the server can load each non-preset document from, for Polly narration. */
   const [sources, setSources] = useState<Record<string, TourSource>>({});
   const [tourCursor, setTourCursor] = useState<[number, number] | null>(null);
+  /** The curriculum lesson opened with ?topic=, if any. */
+  const [lesson, setLesson] = useState<ReturnType<typeof topicById>>(undefined);
 
   const politeRef = useRef<HTMLDivElement>(null);
   const assertiveRef = useRef<HTMLDivElement>(null);
@@ -107,6 +110,19 @@ export default function ExploreClient() {
         setDocs((d) => ({ [doc.id]: doc, ...d }));
         setDocId(doc.id);
       } else if (preset && FIXTURE_DOCS[preset]) setDocId(preset);
+    });
+  }, []);
+
+  // ?topic=<id> opens a curriculum lesson (F39), for example from the voice command "study hyperbola".
+  // Its objectives and study script are shown as plain text; the tour and tutor use the topic source.
+  useEffect(() => {
+    const topic = topicById(new URLSearchParams(window.location.search).get("topic") ?? "");
+    if (!topic) return;
+    void Promise.resolve().then(() => {
+      setDocs((d) => ({ [topic.doc.id]: topic.doc, ...d }));
+      setSources((s) => ({ ...s, [topic.doc.id]: { kind: "topic", id: topic.id } }));
+      setDocId(topic.doc.id);
+      setLesson(topic);
     });
   }, []);
 
@@ -223,6 +239,23 @@ export default function ExploreClient() {
       <div ref={assertiveRef} aria-live="assertive" className="sr-only" />
       <h1>Explore a diagram by sound</h1>
 
+      {lesson && lesson.doc.id === docId ? (
+        <section aria-labelledby="lesson-title">
+          <h2 id="lesson-title">Lesson: {lesson.title}</h2>
+          <h3>You will</h3>
+          <ul>
+            {lesson.objectives.map((o) => (
+              <li key={o}>{o}</li>
+            ))}
+          </ul>
+          <h3>Study</h3>
+          {lesson.study.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+          <p>Press Start below to explore the diagram by sound, or play the guided tour.</p>
+        </section>
+      ) : null}
+
       <p>
         <label>
           Diagram{" "}
@@ -231,7 +264,7 @@ export default function ExploreClient() {
               .filter((d) => !CATEGORY_OF[d.id])
               .map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.meta.source.kind === "photo" ? "Your photo" : d.meta.source.kind === "equation" ? "Your equation" : "Library"}: {d.meta.title}
+                  {sources[d.id]?.kind === "topic" ? "Lesson" : d.meta.source.kind === "photo" ? "Your photo" : d.meta.source.kind === "equation" ? "Your equation" : "Library"}: {d.meta.title}
                 </option>
               ))}
             {PRESET_CATEGORIES.map((c) => (

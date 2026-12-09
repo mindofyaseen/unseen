@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVoiceAction, normalizePhrase, parseVoiceCommand, VOICE_ROUTES } from "./voicecommands";
+import { confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, VOICE_ROUTES } from "./voicecommands";
 
 describe("voice commands", () => {
   it("normalizes polite and wake words", () => {
@@ -55,5 +55,41 @@ describe("voice commands", () => {
     expect(isVoiceAction({ kind: "eval", code: "x" })).toBe(false);
     expect(isVoiceAction({ kind: "askTutor", question: "x".repeat(301) })).toBe(false);
     expect(VOICE_ROUTES.every((r) => r.href.startsWith("/"))).toBe(true);
+  });
+
+  describe("curriculum lessons", () => {
+    // A stand in for the curriculum's matcher, so the engine test does not depend on it.
+    const lessons: Record<string, { id: string; title: string }> = {
+      hyperbola: { id: "g11-math-hyperbola", title: "The hyperbola" },
+      heap: { id: "g12-cs-heaps", title: "Heaps" },
+    };
+    const resolveTopic = (phrase: string) => Object.entries(lessons).find(([k]) => phrase.includes(k))?.[1] ?? null;
+
+    it("opens a lesson from study phrases, open phrases and bare topic names", () => {
+      const hyperbola = { kind: "openTopic", topic: "g11-math-hyperbola", title: "The hyperbola" };
+      expect(parseVoiceCommand("I want to study grade 11 math hyperbola", { resolveTopic })).toEqual(hyperbola);
+      expect(parseVoiceCommand("teach me about the hyperbola", { resolveTopic })).toEqual(hyperbola);
+      expect(parseVoiceCommand("open the hyperbola lesson", { resolveTopic })).toEqual(hyperbola);
+      expect(parseVoiceCommand("hyperbola", { resolveTopic })).toEqual(hyperbola);
+      expect(parseVoiceCommand("lesson on a max heap", { resolveTopic })?.kind).toBe("openTopic");
+    });
+
+    it("keeps pages, commands and questions ahead of lessons", () => {
+      expect(parseVoiceCommand("open the library", { resolveTopic })).toEqual({ kind: "navigate", route: "library" });
+      expect(parseVoiceCommand("next point", { resolveTopic })?.kind).toBe("command");
+      expect(parseVoiceCommand("what is a hyperbola", { resolveTopic })?.kind).toBe("askTutor");
+      expect(parseVoiceCommand("study hyperbola")).toBeNull();
+      expect(parseVoiceCommand("study photosynthesis", { resolveTopic })).toBeNull();
+    });
+
+    it("checks lesson actions against the curriculum", () => {
+      const a = { kind: "openTopic", topic: "g11-math-hyperbola", title: "The hyperbola" };
+      expect(isVoiceAction(a)).toBe(true);
+      expect(isVoiceAction(a, (id) => id === "g11-math-hyperbola")).toBe(true);
+      expect(isVoiceAction(a, () => false)).toBe(false);
+      expect(isVoiceAction({ ...a, topic: "../admin" })).toBe(false);
+      expect(isVoiceAction({ ...a, title: "" })).toBe(false);
+      expect(confirmAction(a as never)).toBe("Opening the lesson: The hyperbola.");
+    });
   });
 });

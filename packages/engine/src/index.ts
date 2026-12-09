@@ -103,5 +103,5 @@ export {
   type VoiceEntry,
   type VoiceStyle,
 } from "./voices";
-export { VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction } from "./voicecommands";
+export { VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, VOICE_TOPIC_ID, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction, type VoiceOptions } from "./voicecommands";
 export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./speechmarks";

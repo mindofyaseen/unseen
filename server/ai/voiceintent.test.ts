@@ -11,6 +11,7 @@ describe("voice intent", () => {
     expect(toAction({ kind: "command", command_type: "nextLandmark" })).toEqual({ kind: "command", command: { type: "nextLandmark" } });
     expect(toAction({ kind: "navigate", route: "library" })).toEqual({ kind: "navigate", route: "library" });
     expect(toAction({ kind: "playTour" })).toEqual({ kind: "playTour" });
+    expect(toAction({ kind: "openTopic", topic: "g11-math-hyperbola" })).toEqual({ kind: "openTopic", topic: "g11-math-hyperbola", title: "The hyperbola x^2/4 - y^2/9 = 1" });
     expect(toAction({ kind: "askTutor", question: " why is it lowest here " })).toEqual({ kind: "askTutor", question: "why is it lowest here" });
   });
 
@@ -22,6 +23,8 @@ describe("voice intent", () => {
     expect(toAction({ kind: "command", command_type: "setMode", mode: "god" })).toBeNull();
     expect(toAction({ kind: "askTutor", question: "" })).toBeNull();
     expect(toAction({ kind: "run_script" })).toBeNull();
+    expect(toAction({ kind: "openTopic", topic: "g99-math-made-up" })).toBeNull();
+    expect(toAction({ kind: "openTopic" })).toBeNull();
     expect(toAction(undefined)).toBeNull();
   });
 });

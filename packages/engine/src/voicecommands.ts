@@ -34,13 +34,26 @@ export type VoiceAction =
   | { kind: "help" }
   | { kind: "stop" }
   | { kind: "playTour" }
-  | { kind: "askTutor"; question: string };
+  | { kind: "askTutor"; question: string }
+  /** Open a curriculum lesson (F39). The id is checked against the curriculum before it is run. */
+  | { kind: "openTopic"; topic: string; title: string };
+
+/** Topic ids, as the curriculum writes them ("g11-math-hyperbola"). */
+export const VOICE_TOPIC_ID = /^[a-z][a-z0-9-]{2,63}$/;
+
+export interface VoiceOptions {
+  /**
+   * Find the curriculum lesson a phrase asks for ("grade 11 math hyperbola"). The app passes the
+   * curriculum's matcher; the engine does not depend on the curriculum.
+   */
+  resolveTopic?: (phrase: string) => { id: string; title: string } | null;
+}
 
 /** Commands a voice action may carry: everything but setParam, which needs a slider id and value. */
 export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
 
 export const VOICE_HELP =
-  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, or ask the tutor followed by your question.";
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, or ask the tutor followed by your question.";
 
 /** Lower case, no punctuation, no polite or wake words around the command. */
 export function normalizePhrase(text: string): string {
@@ -69,10 +82,14 @@ function move(dx: number, scale: StepScale): VoiceAction {
 }
 
 /** Map a spoken phrase to an action, or null when the grammar does not know it. */
-export function parseVoiceCommand(raw: string): VoiceAction | null {
+export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): VoiceAction | null {
   const t = normalizePhrase(raw);
   if (!t) return null;
   const cmd = (command: Command): VoiceAction => ({ kind: "command", command });
+  const topic = (phrase: string): VoiceAction | null => {
+    const found = options.resolveTopic?.(phrase);
+    return found ? { kind: "openTopic", topic: found.id, title: found.title } : null;
+  };
 
   // Asking the tutor keeps the rest of the phrase as the question.
   const ask = /^(ask( the)? tutor|tutor|ask)\b(.*)$/.exec(t);
@@ -81,10 +98,19 @@ export function parseVoiceCommand(raw: string): VoiceAction | null {
     return q ? { kind: "askTutor", question: q } : null;
   }
 
+  // "study grade 11 math hyperbola", "teach me about circuits", "lesson on heaps".
+  const study = /^(study|learn( about)?|teach me( about)?|(a |the )?lesson (on|about)|open the lesson (on|about)|revise|practice|practise)\s+(.+)$/.exec(t);
+  if (study) {
+    const found = topic(study[7]!);
+    if (found) return found;
+  }
+
   const go = /^(open|go to|goto|take me to|show me|show|switch to)( the)? (.+)$/.exec(t);
   if (go) {
     const route = routeFor(go[3]!);
     if (route) return { kind: "navigate", route };
+    const found = topic(go[3]!);
+    if (found) return found;
   }
 
   // Movement: "left", "go right", "a little left", "a lot right", "move left a bit".
@@ -157,15 +183,15 @@ export function parseVoiceCommand(raw: string): VoiceAction | null {
   const route = routeFor(t);
   if (route) return { kind: "navigate", route };
 
-  // A question goes to the tutor.
-  if (QUESTION.test(t) && t.split(" ").length >= 3) return { kind: "askTutor", question: raw.trim().slice(0, 300) };
-  return null;
+  // A question goes to the tutor; any other phrase may name a lesson ("hyperbola").
+  if (QUESTION.test(t)) return t.split(" ").length >= 3 ? { kind: "askTutor", question: raw.trim().slice(0, 300) } : null;
+  return topic(t);
 }
 
 /** Check an action from an untrusted source (the server's model) against the whitelist. */
-export function isVoiceAction(value: unknown): value is VoiceAction {
+export function isVoiceAction(value: unknown, isTopic?: (id: string) => boolean): value is VoiceAction {
   if (!value || typeof value !== "object") return false;
-  const a = value as { kind?: unknown; route?: unknown; question?: unknown; command?: { type?: unknown; dx?: unknown; dy?: unknown; mode?: unknown; scale?: unknown } };
+  const a = value as { kind?: unknown; route?: unknown; question?: unknown; topic?: unknown; title?: unknown; command?: { type?: unknown; dx?: unknown; dy?: unknown; mode?: unknown; scale?: unknown } };
   switch (a.kind) {
     case "start":
     case "lock":
@@ -178,6 +204,15 @@ export function isVoiceAction(value: unknown): value is VoiceAction {
       return VOICE_ROUTES.some((r) => r.id === a.route);
     case "askTutor":
       return typeof a.question === "string" && a.question.length > 0 && a.question.length <= 300;
+    case "openTopic":
+      return (
+        typeof a.topic === "string" &&
+        VOICE_TOPIC_ID.test(a.topic) &&
+        typeof a.title === "string" &&
+        a.title.length > 0 &&
+        a.title.length <= 160 &&
+        (isTopic ? isTopic(a.topic) : true)
+      );
     case "command": {
       const c = a.command;
       if (!c || !(VOICE_COMMAND_TYPES as readonly unknown[]).includes(c.type)) return false;
@@ -200,6 +235,8 @@ export function confirmAction(a: VoiceAction): string {
       return `Opening ${VOICE_ROUTES.find((r) => r.id === a.route)!.label}.`;
     case "askTutor":
       return "Asking the tutor.";
+    case "openTopic":
+      return `Opening the lesson: ${a.title}.`;
     case "help":
       return VOICE_HELP;
     default:
