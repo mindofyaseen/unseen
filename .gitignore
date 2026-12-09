@@ -55,3 +55,7 @@ amplify.local.json
 aws-well-architected-review-ledger/
 aws-well-architected-review-report.md
 aws-well-architected-review.json
+.wa-review-run*
+aws-well-architected-review-ledger*/
+aws-well-architected-review-report.md*
+.wa-review-scratch-*/
