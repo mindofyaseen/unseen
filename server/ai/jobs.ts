@@ -1,5 +1,5 @@
 import "server-only";
-import { circuitLandmarks, solveCircuit, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
+import { circuitLandmarks, repairTactileDoc, solveCircuit, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import { models } from "../aws";
 import { query } from "../db";
@@ -202,8 +202,17 @@ export async function runCheck(id: string): Promise<StepResult> {
       await fail(id, "Stored document is invalid");
       return { ok: false, status: 500, error: "invalid_document" };
     }
-    let doc = parsed.doc;
+    // M4: fix what is safe to fix without the image (doubled junctions, wire stubs, near-right angles).
+    const repaired = repairTactileDoc(parsed.doc);
+    const repairedOk = parseTactileDoc(repaired.doc);
+    let doc = repairedOk.ok ? repairedOk.doc : parsed.doc;
     const report = verifyTactileDoc(doc);
+    if (repairedOk.ok) {
+      for (const a of repaired.actions) {
+        report.checks.push({ id: a.id, status: "pass", message: a.message });
+        report.summary.pass++;
+      }
+    }
     // At this point job.models holds only the extraction calls; the last one read the photo.
     const extractor = job.models[job.models.length - 1];
     const usedFallback = !!extractor && !job.models.includes(models.extract()[0]!);
