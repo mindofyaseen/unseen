@@ -27,6 +27,7 @@ import { createExplorer } from "@unseen/engine";            // audio, haptics, n
 import { createUnseenClient } from "@unseen/sdk";           // API, auth, classroom realtime
 import { layoutTactile, pageToSvg, pagesToPdf } from "@unseen/braille"; // touch copies
 import { pageToStl } from "@unseen/relief";                 // 3D print
+import { TOPICS, topicById, matchTopic } from "@unseen/curriculum"; // structured lessons
 ```
 
 ### Engine (implemented)
@@ -118,11 +119,11 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 `POST /api/tours` with `{ source, voice?, style?, speed? }`.
 
-- `source`: `{ kind: "preset", id }`, `{ kind: "library", id }` (published only), `{ kind: "job", id }` (status `done` only) or `{ kind: "equation", equations, xRange?, yRange? }` (rebuilt on the server, title spoken as "Your graph").
+- `source`: `{ kind: "preset", id }`, `{ kind: "topic", id }` (a curriculum topic), `{ kind: "library", id }` (published only), `{ kind: "job", id }` (status `done` only) or `{ kind: "equation", equations, xRange?, yRange? }` (rebuilt on the server, title spoken as "Your graph").
 - `voice`, `style`, `speed`: a choice from the voice catalog (see "Voices" below); unknown values fall back to Ruth, Natural, normal speed. `speed` is 0.5 to 2 and snaps to 0.8, 0.9, 1, 1.15 or 1.3.
 - Answer: `{ voice, style, engine, exactMarks, steps: [{ text, at?, audioUrl, marksUrl }], synthesized }`. `audioUrl` is a presigned S3 URL valid for one hour, or `null`: then speak `text` with the browser voice. `at` is the place the step is about; move the sound cursor there while it plays.
 - Speech marks (ADR-024): `marksUrl` is a presigned URL of a JSON array of `SpeechMark` `{ t, type: "word" or "sentence", start, end, value }`, where `t` is milliseconds into that step's audio and `start` and `end` are character offsets in the step's `text`. Use it to highlight the word being spoken (for low vision students) or to show the sentence on a Braille display. It is `null` for generative voices (`exactMarks: false`, the default voice Ruth is one): then call `estimateWordMarks(text, audio.duration * 1000)` from `@unseen/engine`. `wordAt(marks, audio.currentTime * 1000)` gives the current word. Never put highlighted words in a live region.
-- Pre-warm: tours of every built-in example and the 40 newest published library diagrams are made in the default voice once a day, so the first play is instant.
+- Pre-warm: tours of every built-in example, every curriculum topic and the 40 newest published library diagrams are made in the default voice once a day, so the first play is instant.
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (240 per network per hour), 503 `unavailable`. On any error build the tour in the browser with `buildTour(doc)` from `@unseen/engine` and speak it; the reference player does this.
 - Engine: `buildTour(doc, { title?, maxSteps? })` returns `TourStep[]`; `speakable(text)` turns print math (`x^2 - 4x`) into words (`x squared minus 4 x`).
 - Accessibility: the tour must be pausable, skippable step by step and stoppable from the keyboard. Do not also put the step text in a live region while Polly audio plays, or a screen reader user hears it twice; browser voice steps go through `SpeechBridge.speak`, which respects the user's screen reader mode. Reference: `app/_preview/TourPlayer.tsx`.
@@ -144,7 +145,7 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 `POST /api/tutor` with `{ source, question, history?, params?, cursor? }`.
 
-- `source`: the same trusted sources as tours (`preset`, `library`, `job`, `equation`). Any other document gets no tutor.
+- `source`: the same trusted sources as tours (`preset`, `topic`, `library`, `job`, `equation`). Any other document gets no tutor.
 - `question`: 1 to 300 characters. `history`: up to 6 earlier turns `{ role: "student" | "tutor", text }`. `params`: current slider values. `cursor`: `[x, y]` of the sound cursor, or null.
 - Answer: `{ answer, focus, outcome }`. `focus` is `{ id, at }` of the key point the answer is about, or null: move the sound cursor there. `outcome` is `answered`, `blocked_input` (the question was refused, the answer says why) or `not_grounded` (the model's answer was replaced by facts from the diagram).
 - Errors: 400 `invalid_body`, 404 `not_found`, 429 `rate_limited` (300 per network per hour), 503 `daily_ai_budget_reached` or `tutor_unavailable`.
@@ -152,10 +153,22 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 ### Voice control and self-voicing (implemented)
 
-- Grammar (engine): `parseVoiceCommand(text)` returns one `VoiceAction` or null. Actions: `command` (an explorer `Command`, never `setParam` or `moveTo`), `navigate` (a `RouteId` from `VOICE_ROUTES`; the href is fixed there), `start`, `lock`, `repeat`, `help`, `stop`, `playTour`, `askTutor { question }`. Also `isVoiceAction` (strict whitelist check), `confirmAction`, `VOICE_HELP`, `normalizePhrase`.
+- Grammar (engine): `parseVoiceCommand(text)` returns one `VoiceAction` or null. Actions: `command` (an explorer `Command`, never `setParam` or `moveTo`), `navigate` (a `RouteId` from `VOICE_ROUTES`; the href is fixed there), `start`, `lock`, `repeat`, `help`, `stop`, `playTour`, `askTutor { question }`, `openTopic { topic, title }`. `parseVoiceCommand(text, { resolveTopic })` takes an optional resolver (the reference client passes `matchTopic` from `@unseen/curriculum`), so "study grade 11 hyperbola", "teach me about capacitors" or a bare topic name opens a lesson. Also `isVoiceAction(value, isTopic?)` (strict whitelist check; pass `isTopic` to accept only real topic ids), `VOICE_TOPIC_ID`, `confirmAction`, `VOICE_HELP`, `normalizePhrase`.
 - `POST /api/voice-intent` with `{ phrase }` (1 to 200 characters), only for phrases the grammar does not know. Answer: `{ action, outcome }`, where `action` is a `VoiceAction` or null and `outcome` is `chosen`, `none` or `blocked_input`. The phrase passes the guardrail, then Nova 2 Lite picks ids through a forced tool; the server checks the result with `isVoiceAction`. The phrase is never stored or logged. Errors: 400 `invalid_body`, 429 `rate_limited` (600 per network per hour), 503 `daily_ai_budget_reached` or `voice_unavailable`.
 - `POST /api/voices/page` with `{ path, voice, style?, speed? }` returns `{ text, audioUrl }`: the page's name and guidance from the site map, spoken once and cached. Never caller text. 404 `not_found` for an unknown path.
-- Client contract: the browser always runs `isVoiceAction` on server answers before acting. Push to talk is the V key outside text fields or a button; never listen all the time. Actions go out as a cancelable `unseen:voice` window event; a page that runs one calls `preventDefault()` (`useVoiceActions`). The challenge sends commands through `BlindfoldChallenge.command`, so voice cannot skip to the answer. Replies go to a polite live region; with self-voicing on (`VoiceSettings.selfVoicing`, off by default) they are also spoken, and each page is read on arrival. Reference: `app/_preview/VoiceControl.tsx`.
+- The model can also pick `openTopic`; its `topic` is an enum of the real topic ids and the server writes the `title` from the curriculum, never from the model.
+- Client contract: the browser always runs `isVoiceAction` on server answers before acting. Open `openTopic` as `/reference/explore?topic=<id>`. Push to talk is the V key outside text fields or a button; never listen all the time. Actions go out as a cancelable `unseen:voice` window event; a page that runs one calls `preventDefault()` (`useVoiceActions`). The challenge sends commands through `BlindfoldChallenge.command`, so voice cannot skip to the answer. Replies go to a polite live region; with self-voicing on (`VoiceSettings.selfVoicing`, off by default) they are also spoken, and each page is read on arrival. Reference: `app/_preview/VoiceControl.tsx`.
+
+### Structured curriculum (implemented)
+
+`@unseen/curriculum` holds 50 hand built topics (F39, ADR-025): grade 9 and 10, grade 11 and 12 and first year university, in math, physics, statistics and computer science. A topic is `{ id, level, subject, title, aliases, objectives, study, doc, practice }`. `doc` is an exact Tactile document (landmarks are computed, never guessed) and `practice` holds 2 or 3 tasks `{ id, prompt, task }` graded by `gradeHomework` from the engine. Nothing in it comes from a model.
+
+- `GET /api/curriculum`: `{ levels: [{ id, title, subjects: [{ id, title, topics: TopicSummary[] }] }], topicCount }`. A `TopicSummary` is `{ id, level, subject, title, summary, practiceCount }`. Cached for an hour.
+- `GET /api/curriculum?q=<phrase>`: `{ query, matches: (TopicSummary & { score })[] }`, the 5 best matches for a typed or spoken request such as "I want to study grade 11 math hyperbola". Empty when nothing matches. The phrase is not stored.
+- `GET /api/curriculum/{topic}`: the full topic, or 404 `not_found`.
+- Tours and the tutor take `{ kind: "topic", id }` as their source.
+- Package: `TOPICS`, `topicById`, `TOPIC_ID`, `summarize`, `curriculumTree`, `matchTopics(query, limit)`, `matchTopic(query)`, `levelFromPhrase`, `subjectFromPhrase`, `LEVELS`, `SUBJECTS` and the builders (`graph`, `circuit`, `shape`, `network`, `topic`, `mark`) for new topics.
+- Accessibility: read the objectives and the study script as plain text (headings and paragraphs), not through a live region; the student starts exploring when ready. Reference: the lesson section at the top of `app/reference/explore/ExploreClient.tsx` (`?topic=<id>`).
 
 ### SDK (planned shape)
 
@@ -269,3 +282,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-09: Touch and phone exploration (F35). `TouchPad` on Explore and the challenge. `BlindfoldChallenge.command` (refuses landmark jumps and the description, which used to let L skip to the answer). `Explorer.announce`.
 - 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
 - 2026-12-09: Speech marks and privacy (ADR-023, ADR-024). Tour steps get `marksUrl`, the answer gets `exactMarks`; engine `parsePollyMarks`, `estimateWordMarks`, `wordAt`, `SpeechMark`. New `GET /api/me`, `DELETE /api/me`, `DELETE /api/classrooms/{code}`, `DELETE /api/assignments/{code}/submissions`. Page `/privacy`. `/api/health` reports `maintenance` (daily retention cleanup and tour pre-warm).
+- 2026-12-09: Structured curriculum (F39, ADR-025). New package `@unseen/curriculum` (50 topics). `GET /api/curriculum`, `GET /api/curriculum?q=`, `GET /api/curriculum/{topic}`. Tour and tutor source `{ kind: "topic", id }`. Voice action `openTopic`; `parseVoiceCommand` takes `{ resolveTopic }` and `isVoiceAction` takes `isTopic`. Explore opens a lesson with `?topic=<id>`.

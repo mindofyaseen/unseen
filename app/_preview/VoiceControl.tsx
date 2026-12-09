@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { matchTopic, topicById } from "@unseen/curriculum";
 import { VOICE_HELP, VOICE_ROUTES, confirmAction, isVoiceAction, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { playUrl, useVoiceSettings } from "./voiceSettings";
 
@@ -10,6 +11,8 @@ import { playUrl, useVoiceSettings } from "./voiceSettings";
  * - Push to talk: the "Speak a command" button, or the V key outside text fields. The browser's
  *   speech recognition gives text; `parseVoiceCommand` maps it, and unknown phrases go to
  *   `POST /api/voice-intent`. Either way the result is one whitelisted `VoiceAction`.
+ * - "Study grade 11 hyperbola" opens a curriculum lesson (F39): `openTopic` goes to
+ *   `/reference/explore?topic=<id>`, and only ids the curriculum knows are accepted.
  * - The action is sent as a cancelable `unseen:voice` window event. A page that can run it calls
  *   `preventDefault()` (use `useVoiceActions`). Opening a page, help and stop are handled here.
  * - Self-voicing (opt-in, on the Voice page): each page is read aloud on arrival and every reply is
@@ -17,6 +20,12 @@ import { playUrl, useVoiceSettings } from "./voiceSettings";
  */
 
 export const VOICE_EVENT = "unseen:voice";
+
+const resolveTopic = (phrase: string) => {
+  const t = matchTopic(phrase);
+  return t ? { id: t.id, title: t.title } : null;
+};
+const isTopic = (id: string) => Boolean(topicById(id));
 
 /** Run voice actions on a page. Return true from the handler when the page ran the action. */
 export function useVoiceActions(handler: (action: VoiceAction) => boolean) {
@@ -78,6 +87,11 @@ export default function VoiceControl() {
   }
 
   async function run(action: VoiceAction) {
+    if (action.kind === "openTopic") {
+      say(confirmAction(action));
+      router.push(`/reference/explore?topic=${encodeURIComponent(action.topic)}`);
+      return;
+    }
     if (action.kind === "navigate") {
       const r = VOICE_ROUTES.find((x) => x.id === action.route)!;
       say(confirmAction(action));
@@ -100,7 +114,7 @@ export default function VoiceControl() {
   }
 
   async function understand(phrase: string) {
-    const local = parseVoiceCommand(phrase);
+    const local = parseVoiceCommand(phrase, { resolveTopic });
     if (local) return run(local);
     const res = await fetch("/api/voice-intent", {
       method: "POST",
@@ -108,7 +122,7 @@ export default function VoiceControl() {
       body: JSON.stringify({ phrase: phrase.slice(0, 200) }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { action?: unknown } | null;
-    if (res?.ok && isVoiceAction(body?.action)) return run(body.action);
+    if (res?.ok && isVoiceAction(body?.action, isTopic)) return run(body.action);
     say(`Sorry, I did not catch that. Say help to hear what you can say.`);
   }
 

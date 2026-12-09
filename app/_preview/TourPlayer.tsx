@@ -15,6 +15,7 @@ import { useVoiceSettings } from "./voiceSettings";
 
 export type TourSource =
   | { kind: "preset"; id: string }
+  | { kind: "topic"; id: string }
   | { kind: "library"; id: string }
   | { kind: "job"; id: string }
   | { kind: "equation"; equations: string[]; xRange?: [number, number]; yRange?: [number, number] };

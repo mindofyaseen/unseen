@@ -39,6 +39,7 @@ export function speakable(text: string): string {
     .replace(/\s=\s/g, " equals ")
     .replace(/\s\+\s/g, " plus ")
     .replace(/\s?\*\s?/g, " times ")
+    .replace(/(?<=[\w)])\s?\/\s?(?=[\w(])/g, " over ")
     .replace(/\b(\d+)([a-z])\b/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();

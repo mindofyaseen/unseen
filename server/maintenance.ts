@@ -1,4 +1,5 @@
 import "server-only";
+import { TOPICS } from "@unseen/curriculum";
 import { DEFAULT_VOICE, buildTour, presets } from "@unseen/engine";
 import { query } from "./db";
 import { LIMITS, hit } from "./guard";
@@ -19,20 +20,13 @@ export interface MaintenanceReport {
   prewarm?: { sources: number; steps: number; made: number; complete: boolean };
 }
 
-const extraSources: Array<() => Promise<DocSource[]>> = [];
-
-/** Let another module (the curriculum) add its own trusted sources to the pre-warm list. */
-export function addPrewarmSources(fn: () => Promise<DocSource[]>) {
-  extraSources.push(fn);
-}
-
 async function prewarmSources(): Promise<DocSource[]> {
   const out: DocSource[] = presets().map((p) => ({ kind: "preset", id: p.doc.id }));
   const { rows } = await query<{ id: string }>(
     `select id from public.diagrams where status = 'published' order by updated_at desc limit 40`,
   );
   out.push(...rows.map((r) => ({ kind: "library" as const, id: r.id })));
-  for (const fn of extraSources) out.push(...(await fn().catch(() => [])));
+  out.push(...TOPICS.map((t) => ({ kind: "topic" as const, id: t.id })));
   return out;
 }
 

@@ -38,6 +38,7 @@ describe("speakable", () => {
     expect(speakable("y = sin(x) and x^3")).toBe("y equals sine of x and x cubed");
     expect(speakable("Vertex at (2, -1)")).toBe("Vertex at (2, minus 1)");
     expect(speakable("2^n * x")).toBe("2 to the power n times x");
+    expect(speakable("x^2/4 - y^2/9 = 1")).toBe("x squared over 4 minus y squared over 9 equals 1");
   });
   it("leaves plain sentences alone", () => {
     expect(speakable("The curve comes down from the upper left.")).toBe("The curve comes down from the upper left.");
