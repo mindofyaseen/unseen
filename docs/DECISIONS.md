@@ -45,7 +45,7 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Implemented (2026-12-08):** `POST /api/tours` narrates only text the server trusts (a preset, a published library diagram, a finished Photo to Tactile job, or a graph it rebuilds from equations), never caller text, so it is not an open text to speech service. Each step is stored at `tours/<sha256 of engine, voice, speed, text>.mp3` in the media bucket and synthesised once. New syntheses share a global daily cap (600); past it, or when Polly is slow, a step has no audio and the browser voice reads it. Speech marks were dropped: the player moves the sound cursor per step instead, which needs no word timing.
 
 ## ADR-010 Non-Amplify resources in CloudFormation
-**Decision:** S3 bucket, AppSync Events API, IAM role, Scheduler, Lambda pinger, Guardrail and Budgets live in one CloudFormation stack per environment under `infra/`.
+**Decision:** S3 bucket, AppSync Events API, IAM role, Scheduler, Lambda pinger and Guardrail live in one CloudFormation stack per environment under `infra/`. The account budget is still set by hand; moving it into the stack is tracked as WA-7 in `docs/WELL_ARCHITECTED.md`.
 **Why:** Reproducible, reviewable and needs no extra tooling or bootstrap.
 
 ## ADR-011 Next.js app at the repo root, packages as workspaces

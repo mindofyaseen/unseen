@@ -119,7 +119,7 @@ Draft tables, all in `public`, each migration with grants, RLS and policies:
 | IAM role for the Amplify environment | least-privilege: Bedrock invoke on named models, S3 on one bucket, Polly synthesize, AppSync Events publish, logs. |
 | EventBridge Scheduler + Lambda pinger | daily `GET /api/health` that touches the database, so the backend never pauses during judging. Alarms on failure. |
 | Bedrock Guardrail | content filters for the AI tutor (users can be minors). |
-| AWS Budgets + CloudWatch alarm | email at 50 and 80 percent of monthly cap. The app also stops paid calls itself (circuit breaker). |
+| AWS Budgets + CloudWatch alarm | email at 50 and 80 percent of monthly cap. Today the account budget is set by hand outside IaC; moving it into `infra/` is tracked as WA-7. The app also stops paid calls itself (circuit breaker). |
 
 ## 5. Key flows
 

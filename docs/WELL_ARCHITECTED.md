@@ -6,7 +6,7 @@ Unseen is reviewed against the AWS Well-Architected Framework (all six pillars) 
 
 | Date | Milestone | Mode | Result | Report |
 |---|---|---|---|---|
-| (pending) | Phase 3 AI pipeline complete | full + GenAI Lens | | |
+| 2026-12-09 | Phase 8 M2 and M3 (curriculum, mastery, study classes) | full (261 BPs, Cloud Foundations in scope) + GenAI Lens (51 BPs) | Maturity 3 (OPS 2, SEC 3, REL 3, PERF 3, COST 3, SUS 4; Cloud Foundations 2). 0 Critical, 3 High, 16 Medium, 14 Low; lens 4 Medium, 14 Low. WA-1 to WA-4 still hold. | Local only, not committed (confidential) |
 
 ## Tracked findings
 
@@ -104,3 +104,20 @@ filter msg = "bedrock call" and outcome = "transient_error"
 **Verified live on preview (2026-12-08):** Photo to Tactile job `5119249d` wrote exactly two lines: `extract` on `qwen.qwen3-vl-235b-a22b` (17161 ms, 4628 in, 973 out, 5112 micro-dollars, `ok`) and `crosscheck` on `us.amazon.nova-2-lite-v1:0` (789 ms, 1332 in, 63 out, 643 micro-dollars, `ok`).
 
 **Status:** done (preview).
+
+## Findings from the 2026-12-09 review
+
+The full report and evidence ledger stay on the reviewer's machine because they hold account details. The findings that need work are tracked here.
+
+| ID | Severity | Finding | BPs | Status |
+|---|---|---|---|---|
+| WA-5 | High | The health alarm has no action, so nobody is told about an outage, and the ping runs only every 12 hours. Add an SNS topic with an email subscription (address passed at deploy, never committed) and ping every 15 minutes during judging. | OPS06-BP01, REL06-BP03 | open |
+| WA-6 | High | IAM users with AdministratorAccess have no MFA and hold access keys that were never rotated. Needs the account owner's yes before any IAM change. | FND02-BP02, FND02-BP08 | open (owner) |
+| WA-7 | Medium | The account budget was made outside IaC. Move it into `infra/` with the WA-5 topic. | COST01-BP01 | open |
+| WA-8 | Medium | No CloudTrail trail, GuardDuty, or Amplify access and firewall logs. | SEC04-BP01, FND05-BP03 | open |
+| WA-9 | Medium | No golden evaluation set: model and prompt changes are not re-scored. Phase 8 M4 builds it in `tools/eval`. | GENOPS01-BP01, GENPERF01-BP01 | wip (M4) |
+| WA-10 | Medium | No Dependabot, npm audit gate, CodeQL or secret scanning, and deploys are not gated on CI. | SEC06-BP01, OPS03-BP02 | open |
+| WA-11 | Medium | No KPIs, latency targets, RTO or RPO, load test or restore drill. | OPS02-BP01, REL13-BP01, REL07-BP04 | open |
+| WA-12 | Medium | No runbooks, incident plan, threat model or data classification table. | OPS05-BP01, SEC10-BP01, SEC01-BP06, SEC07-BP01 | open |
+
+Note: `tools/eval` and `tools/persona-sim` are listed in the repo layout but are not committed yet; the review counted them as missing.
