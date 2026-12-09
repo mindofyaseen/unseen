@@ -2,6 +2,7 @@ import { getHealth } from "@/server/health";
 
 // Always run at request time: this route checks live dependencies.
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 /**
  * Liveness and readiness check. Used by the keep-warm scheduler, uptime alarms and judges.

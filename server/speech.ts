@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { resolveVoice, ssmlFor, type ResolvedVoice, type TourStep, type VoiceChoice } from "@unseen/engine";
+import { parsePollyMarks, resolveVoice, ssmlFor, type ResolvedVoice, type TourStep, type VoiceChoice } from "@unseen/engine";
 import { mediaBucket, region, s3Client } from "./aws";
 import { LIMITS, hit } from "./guard";
 
@@ -14,6 +14,9 @@ import { LIMITS, hit } from "./guard";
  * and style is synthesised once and then served from S3. New syntheses count against a global
  * daily cap; when it is spent, or Polly is slow or down, the caller gets no audio and the browser
  * voice speaks instead. Callers pass only text the server trusts (never raw client text).
+ *
+ * Speech marks (ADR-024): for engines that support them (not generative) a JSON file of word and
+ * sentence timings sits next to the MP3, with offsets on the plain text.
  */
 
 const STEP_TIMEOUT_MS = 8_000;
@@ -35,6 +38,30 @@ async function exists(key: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Polly gives speech marks for standard, neural and long-form voices, not generative ones. */
+export const hasExactMarks = (r: ResolvedVoice) => r.engine !== "generative";
+
+const marksKey = (audio: string) => audio.replace(/\.mp3$/, ".marks.json");
+
+/** Store word and sentence marks next to the audio. A failure only means no marks. */
+async function ensureMarks(text: string, r: ResolvedVoice, audio: string): Promise<string | null> {
+  const key = marksKey(audio);
+  if (await exists(key)) return key;
+  try {
+    const res = await pollyClient().send(
+      new SynthesizeSpeechCommand({ Engine: r.engine, OutputFormat: "json", SpeechMarkTypes: ["sentence", "word"], TextType: "ssml", Text: ssmlFor(text, r), VoiceId: r.voice.id as never }),
+    );
+    const marks = parsePollyMarks(await res.AudioStream!.transformToString(), text);
+    await s3Client().send(
+      new PutObjectCommand({ Bucket: mediaBucket(), Key: key, Body: JSON.stringify(marks), ContentType: "application/json", CacheControl: "public, max-age=31536000, immutable" }),
+    );
+    return key;
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "polly marks failed", voice: r.voice.id, error: String(error).slice(0, 200) }));
+    return null;
   }
 }
 
@@ -61,14 +88,31 @@ async function ensureAudio(text: string, r: ResolvedVoice): Promise<{ key: strin
 
 const withTimeout = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
-/** A presigned URL for the text in the chosen voice, or null (speak it with the browser voice). */
-export async function speakUrl(text: string, choice: Partial<VoiceChoice>, timeoutMs = STEP_TIMEOUT_MS): Promise<{ url: string; made: boolean } | null> {
+const sign = (key: string) => getSignedUrl(s3Client(), new GetObjectCommand({ Bucket: mediaBucket(), Key: key }), { expiresIn: URL_TTL_SEC });
+
+/**
+ * A presigned URL for the text in the chosen voice, or null (speak it with the browser voice).
+ * With `marks`, also a URL of its speech marks when the engine has them (null for generative voices).
+ */
+export async function speakUrl(
+  text: string,
+  choice: Partial<VoiceChoice>,
+  timeoutMs = STEP_TIMEOUT_MS,
+  opts: { marks?: boolean } = {},
+): Promise<{ url: string; made: boolean; marksUrl: string | null } | null> {
   try {
     const r = resolveVoice(choice);
-    const result = await withTimeout(ensureAudio(text, r), timeoutMs);
+    const result = await withTimeout(
+      (async () => {
+        const audio = await ensureAudio(text, r);
+        if (!audio) return null;
+        const marks = opts.marks && hasExactMarks(r) ? await ensureMarks(text, r, audio.key) : null;
+        return { ...audio, marks };
+      })(),
+      timeoutMs,
+    );
     if (!result) return null;
-    const url = await getSignedUrl(s3Client(), new GetObjectCommand({ Bucket: mediaBucket(), Key: result.key }), { expiresIn: URL_TTL_SEC });
-    return { url, made: result.made };
+    return { url: await sign(result.key), made: result.made, marksUrl: result.marks ? await sign(result.marks) : null };
   } catch (error) {
     console.error(JSON.stringify({ msg: "polly speech failed", error: String(error).slice(0, 200) }));
     return null;
@@ -78,20 +122,23 @@ export async function speakUrl(text: string, choice: Partial<VoiceChoice>, timeo
 export interface NarratedStep extends TourStep {
   /** Presigned URL of the Polly audio, or null: speak this step with the browser voice. */
   audioUrl: string | null;
+  /** Presigned URL of exact speech marks (JSON array of SpeechMark), or null: use estimateWordMarks. */
+  marksUrl: string | null;
 }
 
 export async function narrate(steps: TourStep[], choice: Partial<VoiceChoice>): Promise<{ steps: NarratedStep[]; made: number }> {
   const deadline = Date.now() + TOUR_DEADLINE_MS;
-  const out: NarratedStep[] = steps.map((s) => ({ ...s, audioUrl: null }));
+  const out: NarratedStep[] = steps.map((s) => ({ ...s, audioUrl: null, marksUrl: null }));
   let made = 0;
   for (let i = 0; i < steps.length; i += CONCURRENCY) {
     if (Date.now() > deadline) break;
     await Promise.all(
       steps.slice(i, i + CONCURRENCY).map(async (step, j) => {
-        const r = await speakUrl(step.text, choice);
+        const r = await speakUrl(step.text, choice, STEP_TIMEOUT_MS, { marks: true });
         if (!r) return;
         if (r.made) made++;
         out[i + j]!.audioUrl = r.url;
+        out[i + j]!.marksUrl = r.marksUrl;
       }),
     );
   }

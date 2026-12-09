@@ -104,3 +104,4 @@ export {
   type VoiceStyle,
 } from "./voices";
 export { VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction } from "./voicecommands";
+export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./speechmarks";

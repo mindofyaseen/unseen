@@ -4,7 +4,7 @@ import { hasBackend } from "@/server/db";
 import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
 import { json } from "@/server/http";
 import { DocSource, loadTrustedDoc } from "@/server/sources";
-import { narrate } from "@/server/speech";
+import { hasExactMarks, narrate } from "@/server/speech";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const steps = buildTour(loaded.doc, { title: loaded.title });
     const choice = resolveVoice({ voice, style: style as StyleId | undefined, speed });
     const narrated = await narrate(steps, { voice: choice.voice.id, style: choice.style.id, speed });
-    return json({ voice: choice.voice.id, style: choice.style.id, engine: choice.engine, steps: narrated.steps, synthesized: narrated.made });
+    return json({ voice: choice.voice.id, style: choice.style.id, engine: choice.engine, exactMarks: hasExactMarks(choice), steps: narrated.steps, synthesized: narrated.made });
   } catch (error) {
     console.error(JSON.stringify({ msg: "tour failed", source: source.kind, error: String(error) }));
     return json({ error: "unavailable" }, 503);

@@ -42,6 +42,10 @@ export const LIMITS = {
   voiceIntent: { bucket: "voice_intent", max: 600, windowSec: 3600 },
   /** Touch copy download beacons per network per hour (Impact Dashboard counts). */
   impactEvent: { bucket: "impact_event", max: 120, windowSec: 3600 },
+  /** Maintenance (retention cleanup and tour pre-warm) runs on the first two health pings of each day. */
+  maintenanceDaily: { bucket: "maintenance_daily", max: 2, windowSec: 86_400 },
+  /** Privacy requests (data export, deletions) per signed-in teacher per hour. */
+  privacyRequest: { bucket: "privacy_request", max: 30, windowSec: 3600 },
   /** New Polly syntheses per day for the whole app (about 300 characters each, so at most about $3 a day). */
   pollyDaily: { bucket: "polly_daily", max: 600, windowSec: 86_400 },
 } as const satisfies Record<string, Limit>;
