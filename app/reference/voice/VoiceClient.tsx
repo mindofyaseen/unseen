@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AudioRenderer, LANGUAGES, SPEEDS, describeSoundProfile, sonifyFor, stylesFor, sweepSeconds, type Gender, type SoundProfile } from "@unseen/engine";
+import { AudioRenderer, LANGUAGES, SPEEDS, speechFor, urduVoice, describeSoundProfile, sonifyFor, stylesFor, sweepSeconds, type Gender, type SoundProfile } from "@unseen/engine";
 import { useSoundProfile } from "../../_preview/soundProfile";
 import { playUrl, useVoiceSettings } from "../../_preview/voiceSettings";
 
@@ -18,6 +18,18 @@ export default function VoiceClient() {
   const [status, setStatus] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [sound, setSound] = useSoundProfile();
+
+  function tryLanguage() {
+    const out = speechFor("Vertex at 2, minus 1", settings.speechLanguage);
+    const missing = settings.speechLanguage === "ur" && !urduVoice();
+    setStatus(missing ? `${out.text} (This device has no Urdu voice, so the browser voice reads English. Screen readers get the Urdu text.)` : out.text);
+    if (typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(out.spokenText);
+    u.lang = out.lang;
+    if (out.voice) u.voice = out.voice;
+    speechSynthesis.speak(u);
+  }
   const toneRef = useRef<AudioRenderer | null>(null);
 
   // Play the profile: the bottom to the top of a graph in the middle, then left to right.
@@ -57,6 +69,30 @@ export default function VoiceClient() {
     <main id="main">
       <h1>Voice</h1>
       <p>Choose who reads tours, tutor answers and the story to you. Your choice is saved in this browser only.</p>
+
+      <fieldset>
+        <legend>Spoken language</legend>
+        <label>
+          <input type="radio" name="speechLanguage" checked={settings.speechLanguage === "en"} onChange={() => set({ speechLanguage: "en" })} /> English
+        </label>
+        <br />
+        <label>
+          <input
+            type="radio"
+            name="speechLanguage"
+            checked={settings.speechLanguage === "ur"}
+            onChange={() => set({ speechLanguage: "ur", narrator: "system" })}
+          />{" "}
+          Urdu (<span lang="ur">اردو</span>)
+        </label>
+        <p className="pv-caption">
+          Urdu reads positions, key points and modes in Urdu; titles and labels stay as written. It uses your screen reader or this device&apos;s Urdu voice
+          (Edge and Android phones have one), so the narrator becomes your own voice. You can also say speak Urdu or speak English.
+        </p>
+        <button type="button" onClick={tryLanguage}>
+          Try the language
+        </button>
+      </fieldset>
 
       <fieldset>
         <legend>Narrator</legend>

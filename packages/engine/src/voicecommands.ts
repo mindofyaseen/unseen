@@ -49,7 +49,7 @@ export type VoiceAction =
   | { kind: "setSound"; change: SoundChange };
 
 /** The voice changes a phrase can ask for. */
-export const VOICE_CHANGES = ["slower", "faster", "normalSpeed", "male", "female"] as const;
+export const VOICE_CHANGES = ["slower", "faster", "normalSpeed", "male", "female", "urdu", "english"] as const;
 export type VoiceChange = (typeof VOICE_CHANGES)[number];
 
 /** Topic ids, as the curriculum writes them ("g11-math-hyperbola"). */
@@ -67,7 +67,7 @@ export interface VoiceOptions {
 export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
 
 export const VOICE_HELP =
-  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, use a male voice, use a female voice, lower the pitch, mono, play curves slower, or ask the tutor followed by your question.";
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, speak Urdu, speak English, use a male voice, use a female voice, lower the pitch, mono, play curves slower, or ask the tutor followed by your question.";
 
 /** Lower case, no punctuation, no polite or wake words around the command. */
 export function normalizePhrase(text: string): string {
@@ -101,6 +101,8 @@ function voiceChange(t: string): VoiceChange | null {
   if (/^((speak|talk|read|go) )?(a (little|bit) )?(slower|more slowly)$|^slow (it )?down$|^(you are |youre )?(talking |speaking )?too fast$/.test(t)) return "slower";
   if (/^((speak|talk|read|go) )?(a (little|bit) )?(faster|more quickly|quicker)$|^speed (it )?up$|^(you are |youre )?(talking |speaking )?too slow(ly)?$/.test(t)) return "faster";
   if (/^((go )?back to |use |reset( the)? )?(the )?normal (speed|pace)$|^reset( the)? speed$/.test(t)) return "normalSpeed";
+  const lang = /^((please )?(speak|talk|use|switch to|change to|in) )?(urdu|english)( please)?$|^(urdu|english) (mein|main|me) (bolo|bolain|boliye|baat karo)$/.exec(t);
+  if (lang) return (lang[4] ?? lang[6]) === "urdu" ? "urdu" : "english";
   const g = /^((use|switch to|change to|change the voice to|give me|i want|i prefer) )?(a |the )?(male|man|mans|boy|female|woman|womans|girl|lady|ladys) voice$/.exec(t);
   if (g) return /^(male|man|mans|boy)$/.test(g[4]!) ? "male" : "female";
   return null;
@@ -303,6 +305,8 @@ export function confirmAction(a: VoiceAction): string {
         normalSpeed: "Back to normal speed.",
         male: "Switching to a male voice.",
         female: "Switching to a female voice.",
+        urdu: "Speaking Urdu.",
+        english: "Speaking English.",
       }[a.change];
     default:
       return "";

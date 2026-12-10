@@ -167,6 +167,8 @@ export function ssmlFor(text: string, r: ResolvedVoice): string {
  * the style is kept when the new voice supports it. Returns the same choice when nothing fits.
  */
 export function applyVoiceChange(choice: VoiceChoice, change: VoiceChange): VoiceChoice {
+  // The speech language is kept apart from the Polly voice (ADR-039); the app applies it.
+  if (change === "urdu" || change === "english") return choice;
   const r = resolveVoice(choice);
   if (change === "slower" || change === "faster" || change === "normalSpeed") {
     const i = SPEEDS.indexOf(SPEEDS.find((s) => s === resolvedSpeed(choice.speed)) ?? 1);

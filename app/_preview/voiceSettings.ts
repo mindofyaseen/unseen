@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { DEFAULT_VOICE, resolveVoice, type StyleId, type VoiceChoice } from "@unseen/engine";
+import { DEFAULT_VOICE, SPEECH_LANGUAGE_KEY, resolveVoice, type SpeechLanguage, type StyleId, type VoiceChoice } from "@unseen/engine";
 
 /**
  * The listener's narration settings, kept in this browser only (localStorage).
@@ -12,10 +12,12 @@ export interface VoiceSettings extends VoiceChoice {
   narrator: "natural" | "system";
   /** Self-voicing (ADR-022): read each page and every voice command reply aloud, for listeners without a screen reader. Off by default. */
   selfVoicing: boolean;
+  /** The language the app speaks (ADR-039). Urdu uses the device's Urdu voice or screen reader; Polly has no Urdu voice. */
+  speechLanguage: SpeechLanguage;
 }
 
 const KEY = "unseen.voice";
-const DEFAULTS: VoiceSettings = { ...DEFAULT_VOICE, narrator: "natural", selfVoicing: false };
+const DEFAULTS: VoiceSettings = { ...DEFAULT_VOICE, narrator: "natural", selfVoicing: false, speechLanguage: "en" };
 
 let cached: VoiceSettings | null = null;
 const listeners = new Set<() => void>();
@@ -25,7 +27,7 @@ function read(): VoiceSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<VoiceSettings> | null;
     const r = resolveVoice(raw ?? {});
-    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural", selfVoicing: raw?.selfVoicing === true };
+    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural", selfVoicing: raw?.selfVoicing === true, speechLanguage: raw?.speechLanguage === "ur" ? "ur" : "en" };
   } catch {
     cached = DEFAULTS;
   }
@@ -38,6 +40,8 @@ export function saveVoiceSettings(next: Partial<VoiceSettings>): VoiceSettings {
   cached = { ...merged, voice: r.voice.id, style: r.style.id as StyleId };
   try {
     localStorage.setItem(KEY, JSON.stringify(cached));
+    // The engine's SpeechBridge reads this key, so every page speaks the chosen language.
+    localStorage.setItem(SPEECH_LANGUAGE_KEY, cached.speechLanguage);
   } catch {
     // Private mode: settings last for this page only.
   }

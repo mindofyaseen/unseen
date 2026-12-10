@@ -48,7 +48,7 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   { id: "join_class", examples: ["join a class", "join my live class"], feature: "Live Classroom", actions: ["navigate"] },
   {
     id: "settings",
-    examples: ["speak slower", "use a male voice", "lower the pitch", "mono", "play curves slower", "voice settings"],
+    examples: ["speak slower", "speak Urdu", "use a male voice", "lower the pitch", "mono", "play curves slower", "voice settings"],
     feature: "Voice catalog and styles, and the personal sound profile",
     actions: ["navigate", "setVoice", "setSound"],
   },
