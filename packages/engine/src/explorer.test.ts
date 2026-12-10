@@ -157,3 +157,13 @@ describe("Explorer in free mode", () => {
     expect(e.position[0]).toBe(1);
   });
 });
+
+describe("sampleCurve (ADR-040)", () => {
+  it("samples the traced curve across the x range with the cursor index", () => {
+    const explorer = new Explorer(assertTactileDoc(structuredClone(fixtures.parabola)));
+    const s = explorer.sampleCurve(40)!;
+    expect(s.ys).toHaveLength(40);
+    expect(s.cursor).toBe(0);
+    expect(s.ys.filter(Number.isFinite).length).toBeGreaterThan(30);
+  });
+});

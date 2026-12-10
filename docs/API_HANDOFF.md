@@ -286,6 +286,12 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `VoiceSettings.speechLanguage` is `"en"` or `"ur"`; saving it also writes `SPEECH_LANGUAGE_KEY`. The voice actions `setVoice` with `change: "urdu"` or `"english"` switch it.
 - New engine phrases that are spoken often should get a template in `urdu.ts` with a test.
 
+### Braille line (implemented, ADR-040)
+
+- `@unseen/braille` exports `brailleGraph(samples, { cells?, yMin?, yMax?, cursor? })`: one line of Unicode 8-dot Braille, 2 samples per cell, 4 heights, cursor column filled, gaps left empty.
+- `Explorer.sampleCurve(count)` returns `{ label, ys, cursor, yMin, yMax }` for the traced curve (or the first one), or `null` when the diagram has no curve.
+- `app/_preview/BrailleLine.tsx` renders it under the heading "Braille line" with a cells selector (`localStorage` key `unseen.brailleCells`). Keep it out of live regions so it is never spoken.
+
 ### SDK (planned shape)
 
 ```ts
@@ -414,3 +420,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Page to lesson (ADR-037). `POST /api/ai/page`; `PageReading`, `buildPageLesson`, `diagramHint`, `PAGE_LIMITS` in `@unseen/curriculum`; `/reference/page-lesson`; voice route `page`; Photo helpers moved to `app/reference/photo/pipeline.ts`.
 - 2026-12-10: Offline mode (ADR-038). `public/sw.js`, `app/OfflineSupport.tsx`, the `/offline` page; Equation builds locally when offline.
 - 2026-12-10: Urdu speech (ADR-039). `toUrdu`, `speechFor`, `VoiceSettings.speechLanguage`, voice changes `urdu` and `english`.
+- 2026-12-10: Braille line for refreshable displays (ADR-040). `brailleGraph`, `Explorer.sampleCurve`, `BrailleLine`.

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import TouchPad from "../../_preview/TouchPad";
+import BrailleLine from "../../_preview/BrailleLine";
 import TouchExport from "../../_preview/TouchExport";
 import EmbedButton from "../../_preview/EmbedButton";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
@@ -44,6 +45,7 @@ export default function ExploreClient() {
   const assertiveRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<Explorer | null>(null);
+  const getExplorer = useCallback(() => explorerRef.current, []);
   const [soundProfile] = useSoundProfile();
   // A changed sound profile (for example "lower the pitch" by voice) applies at once.
   useEffect(() => explorerRef.current?.setSonify(sonifyFor(soundProfile)), [soundProfile]);
@@ -348,6 +350,7 @@ export default function ExploreClient() {
             <p aria-hidden="true">Focus here and use the keyboard. {status}</p>
           </div>
           <TouchPad doc={doc} explorer={() => explorerRef.current} />
+          <BrailleLine explorer={getExplorer} cursor={cursor} params={params} />
 
           {doc.params.length > 0 && (
             <fieldset>
