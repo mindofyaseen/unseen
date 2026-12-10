@@ -257,6 +257,12 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - Explore has a "Copy embed code" button (`app/_preview/EmbedButton.tsx`, temporary UI): a preset or topic gives a short link, any other diagram goes in the fragment.
 - Every other page keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 
+### 3D surfaces (implemented, ADR-036)
+
+- `@unseen/engine`: `buildSurface({ expr, x?, y?, n? })` returns `{ ok: true, surface }` or `{ ok: false, error }` (never throws; only x and y allowed). `Surface` has `n`, `xs`, `ys`, `z[j][i]` (null where undefined), `zMin`, `zMax`, `highest`, `lowest`, `point(i, j)`, `tone(i, j, cfg)`, `rowTones(j, cfg)`, `columnTones(i, cfg)`, `shape()`, `uphill(i, j)`, `describePoint(i, j)`, `describe()`, `nearest(x, y)` and `table()`. Also `SURFACE_PRESETS` and `SURFACE_LIMITS`.
+- Page `/reference/surface` (temporary UI). Keys: arrows move, Enter where am I and uphill, R row, C column, D describe, H highest, L lowest, ? keys, Escape stop. Voice: "open surfaces" (route id `surface`).
+- No API route and no schema change.
+
 ### SDK (planned shape)
 
 ```ts
@@ -381,3 +387,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Personal sound profile (ADR-033). Voice action `setSound` (also chosen by the model); `Explorer.setSonify`. Engine `SoundProfile`, `SOUND_CHANGES`, `applySoundChange`, `sonifyFor`, `sweepSeconds`, `cleanSoundProfile`, `describeSoundProfile`, `soundChange`. Client `app/_preview/soundProfile.ts`.
 - 2026-12-10: Accessible tests in study classes (ADR-034). Teacher routes `/api/study-classes/{code}/tests` and `/tests/{id}`; student routes `GET /api/study/tests` and `POST /api/study/tests/{id}` (`start`, `answer`, `finish`). Curriculum `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`. Tables `study_tests`, `study_test_attempts`, `study_test_answers`.
 - 2026-12-10: Open standard and embed (ADR-035). `GET /schema/tactile-v1.json`, the `/embed` player page, `encodeDocForUrl`, `decodeDocFromUrl`, `embedUrl`, `embedCode`, `SHARE_MAX_CHARS` in `@unseen/tactile-schema`, `curvePoints` in `@unseen/engine`.
+- 2026-12-10: 3D surfaces (ADR-036). `buildSurface`, `Surface`, `SURFACE_PRESETS`, `SURFACE_LIMITS` in `@unseen/engine`; the `/reference/surface` page; voice route `surface`.

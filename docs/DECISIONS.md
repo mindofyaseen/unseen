@@ -189,3 +189,8 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Safety:** the embed page calls no API, has no forms (`form-action 'none'`), no camera or microphone, and sends no referrer. Its input is validated by the schema like any model output, and links over 60,000 characters are refused. Framing is limited to `/embed` by the header rules in `next.config.ts` (checked: a page on another origin can frame `/embed` but not `/reference/explore`).
 **Not yet:** a script tag that turns `<img>` diagrams on a page into players, and an oEmbed endpoint.
 
+## ADR-036 Hearing a 3D surface
+**Decision (2026-12-10):** a surface z = f(x, y) is explored as a grid (21 by 21 by default, odd so the middle is a grid point) on its own page, `/reference/surface`. The arrow keys walk it: left and right change x, up and down change y, and height is pitch on the student's own sound profile. R and C play the current row or column as a sweep, Enter says the height and which way is uphill, H and L jump to the highest and lowest points. The engine finds the shape (flat, a tilted plane, a bowl, a dome, a saddle, hills and valleys, or a slope) from a plane fit and the interior peaks, pits and saddles of the grid, never by asking a model.
+**Why:** multivariable calculus, contour maps and physics fields are where blind students hit a wall: a 3D plot is the most visual diagram there is. Walking it as a landscape with pitch for height turns it into something to explore, and the uphill direction gives the gradient in plain words.
+**Not in the schema yet:** Tactile JSON v1 stays two dimensional. A surface element (with relief export as a height map STL) would be a v2 change and waits for real use.
+

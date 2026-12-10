@@ -16,6 +16,7 @@ export const VOICE_ROUTES = [
   { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
   { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
   { id: "equation", href: "/reference/equation", label: "Equation", words: ["equation", "equations", "formula", "graph maker"] },
+  { id: "surface", href: "/reference/surface", label: "Surfaces", words: ["surface", "surfaces", "3d", "three d", "landscape"] },
   { id: "library", href: "/reference/library", label: "the Library", words: ["library", "search"] },
   { id: "teacher", href: "/reference/teacher", label: "Teacher", words: ["teacher", "teachers", "sign in", "log in"] },
   { id: "join", href: "/reference/join", label: "Join a class", words: ["join", "class", "live class", "classroom"] },
