@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
     "eval": "vitest run --config tools/eval/vitest.config.mts",
+    "eval:assistant": "vitest run --config tools/eval/vitest.config.mts tools/eval/assistant",
     "eval:render": "python tools/eval/render.py"
   },
   "dependencies": {
