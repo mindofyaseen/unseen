@@ -163,6 +163,7 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 ### Personal assistant (implemented, ADR-028)
 One entry point for everything a student asks, by voice or text. The UI can use it in place of calling `/api/voice-intent` and `/api/tutor` separately.
+- Live on preview since 2026-12-10 (checked: grammar, memory, voice change, model choice, engine answer and a refusal).
 - `POST /api/assistant` with `{ text, source?, history?, params?, cursor?, voice?, memory? }`. `memory` is `{ topics: string[] }` (at most 5 topic ids, newest first) from `loadMemory()` in `app/_preview/assistantMemory.ts`; it makes "continue where I left off" and "what was I studying" work (ADR-030) and is never stored. `text` is 1 to 300 characters. `source` is the open diagram (same `DocSource` as the tutor); without it, diagram questions get a plain "open a diagram first" reply. `voice` is optional, as for the tutor.
 - Answer: `{ say, action, tool, focus, via, outcome, audioUrl }`.
   - `say` is always set: speak it (or play `audioUrl`).
