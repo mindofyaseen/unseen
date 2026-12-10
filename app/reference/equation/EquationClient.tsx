@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { TactileDoc } from "@unseen/tactile-schema";
-import type { VerificationReport } from "@unseen/engine";
+import { docFromEquations, verifyTactileDoc, type VerificationReport } from "@unseen/engine";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import { LOCAL_DOC_KEY } from "../localDoc";
 
@@ -31,6 +31,17 @@ export default function EquationClient() {
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, 4);
+      // The engine is deterministic and runs in the browser too, so offline (ADR-038) it builds the diagram here.
+      if (!navigator.onLine) {
+        const local = docFromEquations({ equations });
+        if (!local.ok) {
+          setError(local.error);
+          return;
+        }
+        setResult({ doc: local.doc, verification: verifyTactileDoc(local.doc) });
+        requestAnimationFrame(() => headingRef.current?.focus());
+        return;
+      }
       const res = await fetch("/api/diagrams/from-equation", {
         method: "POST",
         headers: { "content-type": "application/json" },

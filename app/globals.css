@@ -62,3 +62,15 @@ button {
   color: inherit;
   cursor: pointer;
 }
+
+/* Offline notice (ADR-038): fixed at the bottom so it never covers the page heading. */
+.offline-banner {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 50;
+  padding: 0.75rem 1rem;
+  background: #3a2c00;
+  color: #fff4cc;
+  border-top: 2px solid #f5c542;
+  text-align: center;
+}

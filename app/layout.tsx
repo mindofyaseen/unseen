@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import OfflineSupport from "./OfflineSupport";
 
 export const metadata: Metadata = {
   title: "Unseen: a STEM lab you can hear and touch",
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to main content
         </a>
         {children}
+        <OfflineSupport />
       </body>
     </html>
   );
