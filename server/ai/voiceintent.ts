@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tool } from "@aws-sdk/client-bedrock-runtime";
 import { TOPICS, topicById } from "@unseen/curriculum";
-import { VOICE_CHANGES, VOICE_COMMAND_TYPES, VOICE_ROUTES, isVoiceAction, type VoiceAction } from "@unseen/engine";
+import { SOUND_CHANGES, VOICE_CHANGES, VOICE_COMMAND_TYPES, VOICE_ROUTES, isVoiceAction, type VoiceAction } from "@unseen/engine";
 import { parseChain } from "../aws";
 import { converseWithFallback } from "./converse";
 import { guardInput } from "./guardrail";
@@ -17,7 +17,7 @@ export const voiceChain = () => parseChain(process.env.UNSEEN_MODEL_VOICE, ["us.
 
 const TOOL = "choose_action";
 
-const KINDS = ["command", "navigate", "openTopic", "setVoice", "start", "lock", "repeat", "help", "stop", "playTour", "askTutor", "none"] as const;
+const KINDS = ["command", "navigate", "openTopic", "setVoice", "setSound", "start", "lock", "repeat", "help", "stop", "playTour", "askTutor", "none"] as const;
 
 const isTopic = (id: string) => Boolean(topicById(id));
 
@@ -28,6 +28,7 @@ Actions:
 - navigate: open a page. route is one of: ${VOICE_ROUTES.map((r) => `${r.id} (${r.label})`).join(", ")}.
 - openTopic: open a lesson from the curriculum, for example "I want to study grade 11 hyperbolas" or "teach me about capacitors". topic is one of these ids: ${TOPICS.map((t) => `${t.id} (${t.title})`).join("; ")}.
 - setVoice: change how the app speaks. voice_change is one of: slower, faster, normalSpeed, male (a male voice), female (a female voice).
+- setSound: change how diagrams sound. sound_change is one of: lowerPitch, higherPitch, widerRange, narrowerRange, mono (for a student who hears with one ear), stereo, slowerSweep (play curves slower), fasterSweep, resetSound.
 - start: press the page's main start button. lock: lock a guess. repeat: repeat the last message. help: list what the student can say. stop: stop speaking or playing. playTour: play the guided audio tour.
 - askTutor: the phrase is a question about the diagram or the maths in it. Put the question in question.
 - none: the phrase asks for something else, is unclear or is not a request.
@@ -57,6 +58,7 @@ const tools: Tool[] = [
             route: { type: "string", enum: VOICE_ROUTES.map((r) => r.id) },
             topic: { type: "string", enum: TOPICS.map((t) => t.id) },
             voice_change: { type: "string", enum: [...VOICE_CHANGES] },
+            sound_change: { type: "string", enum: [...SOUND_CHANGES] },
             question: { type: "string", description: "Only for askTutor: the student's question, at most 300 characters." },
           },
           required: ["kind"],
@@ -66,7 +68,7 @@ const tools: Tool[] = [
   },
 ];
 
-type Raw = { kind?: unknown; command_type?: unknown; direction?: unknown; size?: unknown; mode?: unknown; route?: unknown; topic?: unknown; question?: unknown; voice_change?: unknown };
+type Raw = { kind?: unknown; command_type?: unknown; direction?: unknown; size?: unknown; mode?: unknown; route?: unknown; topic?: unknown; question?: unknown; voice_change?: unknown; sound_change?: unknown };
 
 /** Turn the model's tool input into a whitelisted action, or null. Never trusts the shape it got. */
 export function toAction(raw: Raw | undefined): VoiceAction | null {
@@ -96,6 +98,9 @@ export function toAction(raw: Raw | undefined): VoiceAction | null {
     }
     case "setVoice":
       action = { kind: "setVoice", change: raw.voice_change };
+      break;
+    case "setSound":
+      action = { kind: "setSound", change: raw.sound_change };
       break;
     case "askTutor":
       action = { kind: "askTutor", question: typeof raw.question === "string" ? raw.question.trim().slice(0, 300) : "" };

@@ -113,3 +113,19 @@ export { answerExactly, normalizeQuestion, type AskOptions, type ExactAnswer } f
 export { ASSISTANT_HELP, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";
 export { MIN_FIT_POINTS, fitCurve, type CurveFamily, type CurveFit, type CurveFitOptions } from "./curvefit";
 export { BUILD_LIMITS, buildDoc, isBuildSpec, parseBuild, spokenToExpr, type BuildResult, type BuildSpec } from "./build";
+export {
+  DEFAULT_SOUND_PROFILE,
+  SOUND_CHANGES,
+  applySoundChange,
+  cleanSoundProfile,
+  describeSoundProfile,
+  sonifyFor,
+  soundChange,
+  sweepSeconds,
+  type PitchLevel,
+  type PitchRange,
+  type SoundChange,
+  type SoundProfile,
+  type StereoMode,
+  type SweepSpeed,
+} from "./soundprofile";

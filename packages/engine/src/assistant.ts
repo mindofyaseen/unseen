@@ -46,7 +46,12 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
   { id: "study", examples: ["teach me hyperbolas", "study grade 11 capacitors", "continue where I left off"], feature: "Curriculum lessons and practice", actions: ["openTopic"] },
   { id: "homework", examples: ["what homework do I have", "open my homework"], feature: "Solve and Draw Back homework", actions: ["navigate"] },
   { id: "join_class", examples: ["join a class", "join my live class"], feature: "Live Classroom", actions: ["navigate"] },
-  { id: "settings", examples: ["speak slower", "use a male voice", "voice settings"], feature: "Voice catalog and styles", actions: ["navigate", "setVoice"] },
+  {
+    id: "settings",
+    examples: ["speak slower", "use a male voice", "lower the pitch", "mono", "play curves slower", "voice settings"],
+    feature: "Voice catalog and styles, and the personal sound profile",
+    actions: ["navigate", "setVoice", "setSound"],
+  },
   {
     id: "build",
     examples: ["plot y equals x squared minus 4", "build a circuit with a 9 volt battery and 100 and 200 ohm resistors in parallel", "draw a triangle with sides 3, 4 and 5"],
@@ -71,7 +76,7 @@ export function toolForAction(action: VoiceAction): AssistantToolId {
   }
   if (action.kind === "askTutor") return "ask_diagram";
   if (action.kind === "openTopic") return "study";
-  if (action.kind === "setVoice") return "settings";
+  if (action.kind === "setVoice" || action.kind === "setSound") return "settings";
   if (action.kind === "help") return "help";
   if (action.kind === "build") return "build";
   return "explore";
@@ -79,4 +84,4 @@ export function toolForAction(action: VoiceAction): AssistantToolId {
 
 /** Said when the student asks what the assistant can do. Plain, short, and spoken. */
 export const ASSISTANT_HELP =
-  "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, plot y equals x squared, draw a triangle with sides 3, 4 and 5, next point, where am I, what homework do I have, speak slower, continue where I left off, or join a class.";
+  "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, plot y equals x squared, draw a triangle with sides 3, 4 and 5, next point, where am I, what homework do I have, speak slower, lower the pitch, continue where I left off, or join a class.";

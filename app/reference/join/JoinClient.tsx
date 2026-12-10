@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TactileDoc } from "@unseen/tactile-schema";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, speakPoint } from "@unseen/engine";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, sonifyFor, speakPoint } from "@unseen/engine";
 import { isClassCode, type ClassEvent, type ClassSnapshot, type JoinResponse } from "@/lib/classroomProtocol";
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
+import { loadSoundProfile, useSoundProfile } from "../../_preview/soundProfile";
 
 /**
  * Student side of the Live Inclusive Classroom (F10). Join with the 6 digit code, explore the
@@ -36,6 +37,9 @@ export default function JoinClient() {
   const assertiveRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<Explorer | null>(null);
+  const [soundProfile] = useSoundProfile();
+  // A changed sound profile (for example "lower the pitch" by voice) applies at once.
+  useEffect(() => explorerRef.current?.setSonify(sonifyFor(soundProfile)), [soundProfile]);
   const audioRef = useRef<AudioRenderer | null>(null);
   const speechRef = useRef<SpeechBridge | null>(null);
   const hapticsRef = useRef<Haptics | null>(null);
@@ -70,7 +74,7 @@ export default function JoinClient() {
     audio.detach();
     speech.detach();
     haptics.detach();
-    const explorer = new Explorer(doc);
+    const explorer = new Explorer(doc, { sonify: sonifyFor(loadSoundProfile()) });
     explorerRef.current = explorer;
     audio.attach(explorer);
     speech.attach(explorer);

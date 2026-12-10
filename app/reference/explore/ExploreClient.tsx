@@ -11,9 +11,10 @@ import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
 import { useVoiceActions } from "../../_preview/VoiceControl";
 import { rememberLesson } from "../../_preview/assistantMemory";
+import { loadSoundProfile, useSoundProfile } from "../../_preview/soundProfile";
 import { backend } from "@/lib/backend";
 import { topicById } from "@unseen/curriculum";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint } from "@unseen/engine";
 
 /**
  * Reference explorer (F02 to F04, F22): any Tactile document with full landmark announcements,
@@ -42,6 +43,9 @@ export default function ExploreClient() {
   const assertiveRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<Explorer | null>(null);
+  const [soundProfile] = useSoundProfile();
+  // A changed sound profile (for example "lower the pitch" by voice) applies at once.
+  useEffect(() => explorerRef.current?.setSonify(sonifyFor(soundProfile)), [soundProfile]);
   const audioRef = useRef<AudioRenderer | null>(null);
   const speechRef = useRef<SpeechBridge | null>(null);
   const hapticsRef = useRef<Haptics | null>(null);
@@ -65,7 +69,7 @@ export default function ExploreClient() {
     speech.detach();
     haptics.detach();
 
-    const explorer = new Explorer(doc);
+    const explorer = new Explorer(doc, { sonify: sonifyFor(loadSoundProfile()) });
     explorerRef.current = explorer;
     audio.attach(explorer);
     speech.attach(explorer);

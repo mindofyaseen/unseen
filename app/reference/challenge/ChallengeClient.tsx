@@ -13,13 +13,16 @@ import {
   describeTrail,
   keyToAction,
   pathTones,
+  sonifyFor,
   soundForScore,
+  sweepSeconds,
   type ChallengeResult,
 } from "@unseen/engine";
 import SoundLegend from "../SoundLegend";
 import DiagramCanvas, { type Mark } from "../../_preview/DiagramCanvas";
 import { useVoiceActions } from "../../_preview/VoiceControl";
 import TouchPad from "../../_preview/TouchPad";
+import { loadSoundProfile } from "../../_preview/soundProfile";
 
 /**
  * Headless reference client for the Blindfold Challenge (F01, F22).
@@ -77,10 +80,13 @@ export default function ChallengeClient() {
     setRevealing(true);
     requestAnimationFrame(() => resultRef.current?.focus());
     const space = challenge.doc.space;
+    // The student's sound profile sets the pitch, stereo width and how fast the paths are played.
+    const profile = loadSoundProfile();
+    const cfg = sonifyFor(profile);
     await speech.speak(`Here is your path. ${describeTrail(r.trail)}`, "assertive");
-    if (live()) await audio.playPath(pathTones(r.trail, space), Math.min(5, Math.max(1.5, r.trail.length / 40)), "triangle");
+    if (live()) await audio.playPath(pathTones(r.trail, space, cfg), sweepSeconds(Math.min(5, Math.max(1.5, r.trail.length / 40)), profile), "triangle");
     if (live()) await speech.speak("Here is the real curve.", "assertive");
-    if (live()) await audio.playPath(pathTones(challenge.targetCurve(), space), 2.5);
+    if (live()) await audio.playPath(pathTones(challenge.targetCurve(), space, cfg), sweepSeconds(2.5, profile));
     if (live()) await audio.playAndWait(r.score >= 60 ? "peak" : "root", 0);
     if (live()) await speech.speak(`${r.summary} Press R to hear the reveal again.`, "assertive");
     if (live()) setRevealing(false);
@@ -131,7 +137,7 @@ export default function ChallengeClient() {
     audio.detach();
     haptics.detach();
     speech.detach();
-    const challenge = new BlindfoldChallenge(DOCS[diagramId], spec);
+    const challenge = new BlindfoldChallenge(DOCS[diagramId], spec, { sonify: sonifyFor(loadSoundProfile()) });
     challengeRef.current = challenge;
     audio.attach(challenge.explorer);
     haptics.attach(challenge.explorer);
