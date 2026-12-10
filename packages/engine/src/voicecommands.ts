@@ -36,7 +36,13 @@ export type VoiceAction =
   | { kind: "playTour" }
   | { kind: "askTutor"; question: string }
   /** Open a curriculum lesson (F39). The id is checked against the curriculum before it is run. */
-  | { kind: "openTopic"; topic: string; title: string };
+  | { kind: "openTopic"; topic: string; title: string }
+  /** Change how the app speaks: slower, faster, normal speed, a male or a female voice. Kept in this browser. */
+  | { kind: "setVoice"; change: VoiceChange };
+
+/** The voice changes a phrase can ask for. */
+export const VOICE_CHANGES = ["slower", "faster", "normalSpeed", "male", "female"] as const;
+export type VoiceChange = (typeof VOICE_CHANGES)[number];
 
 /** Topic ids, as the curriculum writes them ("g11-math-hyperbola"). */
 export const VOICE_TOPIC_ID = /^[a-z][a-z0-9-]{2,63}$/;
@@ -53,7 +59,7 @@ export interface VoiceOptions {
 export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
 
 export const VOICE_HELP =
-  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, or ask the tutor followed by your question.";
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, use a male voice, use a female voice, or ask the tutor followed by your question.";
 
 /** Lower case, no punctuation, no polite or wake words around the command. */
 export function normalizePhrase(text: string): string {
@@ -79,6 +85,16 @@ function routeFor(words: string): RouteId | null {
 
 function move(dx: number, scale: StepScale): VoiceAction {
   return { kind: "command", command: { type: "move", dx, scale } };
+}
+
+/** "speak slower", "slow down", "use a male voice", "normal speed". */
+function voiceChange(t: string): VoiceChange | null {
+  if (/^((speak|talk|read|go) )?(a (little|bit) )?(slower|more slowly)$|^slow (it )?down$|^(you are |youre )?(talking |speaking )?too fast$/.test(t)) return "slower";
+  if (/^((speak|talk|read|go) )?(a (little|bit) )?(faster|more quickly|quicker)$|^speed (it )?up$|^(you are |youre )?(talking |speaking )?too slow(ly)?$/.test(t)) return "faster";
+  if (/^((go )?back to |use |reset( the)? )?(the )?normal (speed|pace)$|^reset( the)? speed$/.test(t)) return "normalSpeed";
+  const g = /^((use|switch to|change to|change the voice to|give me|i want|i prefer) )?(a |the )?(male|man|mans|boy|female|woman|womans|girl|lady|ladys) voice$/.exec(t);
+  if (g) return /^(male|man|mans|boy)$/.test(g[4]!) ? "male" : "female";
+  return null;
 }
 
 /** Map a spoken phrase to an action, or null when the grammar does not know it. */
@@ -174,6 +190,9 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
   const hit = exact[t];
   if (hit) return hit;
 
+  const voice = voiceChange(t);
+  if (voice) return { kind: "setVoice", change: voice };
+
   const point = /^(go to )?(the )?(next|previous|last) (key )?(point|landmark|one)$/.exec(t);
   if (point) return cmd({ type: point[3] === "next" ? "nextLandmark" : "prevLandmark" });
   const curve = /^(the )?(next|previous|other) (curve|line|function|element|shape)$/.exec(t);
@@ -202,6 +221,8 @@ export function isVoiceAction(value: unknown, isTopic?: (id: string) => boolean)
       return Object.keys(a).length === 1;
     case "navigate":
       return VOICE_ROUTES.some((r) => r.id === a.route);
+    case "setVoice":
+      return Object.keys(a).length === 2 && (VOICE_CHANGES as readonly unknown[]).includes((a as { change?: unknown }).change);
     case "askTutor":
       return typeof a.question === "string" && a.question.length > 0 && a.question.length <= 300;
     case "openTopic":
@@ -239,6 +260,14 @@ export function confirmAction(a: VoiceAction): string {
       return `Opening the lesson: ${a.title}.`;
     case "help":
       return VOICE_HELP;
+    case "setVoice":
+      return {
+        slower: "Speaking slower.",
+        faster: "Speaking faster.",
+        normalSpeed: "Back to normal speed.",
+        male: "Switching to a male voice.",
+        female: "Switching to a female voice.",
+      }[a.change];
     default:
       return "";
   }

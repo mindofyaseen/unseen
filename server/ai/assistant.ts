@@ -1,6 +1,6 @@
 import "server-only";
-import { matchTopic } from "@unseen/curriculum";
-import { ASSISTANT_HELP, answerExactly, confirmAction, parseVoiceCommand, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import { matchTopic, topicById } from "@unseen/curriculum";
+import { ASSISTANT_HELP, answerExactly, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
@@ -15,6 +15,8 @@ import { chooseIntent } from "./voiceintent";
  *    the grounded tutor, which answers from the diagram's checked facts and is checked again by the
  *    guardrail.
  * 4. Every other action goes back to the browser to run, with a short spoken confirmation.
+ * 5. "Continue where I left off" and "what was I studying" use the memory the browser sends
+ *    (ADR-030). The server never stores it.
  *
  * The assistant never invents an action, a page or a number. The student's words are never
  * stored or logged.
@@ -27,6 +29,8 @@ export interface AssistantInput {
   history?: TutorTurn[];
   params?: Record<string, number>;
   cursor?: [number, number] | null;
+  /** The student's recent lessons, from their own browser. Ids are checked against the curriculum. */
+  memory?: unknown;
   deadline: number;
 }
 
@@ -41,7 +45,7 @@ export interface AssistantReply {
   focus: { id: string; at: [number, number] } | null;
   /** grammar or engine: no model was used. model: the model chose. */
   via: "grammar" | "engine" | "model" | "none";
-  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "not_understood";
+  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "no_memory" | "not_understood";
   costMicros: number;
 }
 
@@ -51,6 +55,7 @@ const resolveTopic = (phrase: string) => {
 };
 
 export const NOT_UNDERSTOOD = "Sorry, I did not understand that. You can say help to hear what I can do.";
+export const NO_MEMORY = "I do not remember a lesson yet in this browser. Say teach me and a topic, for example teach me hyperbolas.";
 export const NO_DIAGRAM = "I can answer that once a diagram is open. Say teach me and a topic, or open the library to find a diagram.";
 
 export interface AssistantDeps {
@@ -64,6 +69,18 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
   const text = input.text.replace(/\s+/g, " ").trim().slice(0, 300);
   let costMicros = 0;
   let via: AssistantReply["via"] = "grammar";
+  const remembered = memoryIntent(text);
+  if (remembered) {
+    const topics = cleanMemory(input.memory).topics.flatMap((id) => topicById(id) ?? []);
+    const last = topics[0];
+    if (!last) return { say: NO_MEMORY, action: null, tool: "study", focus: null, via, outcome: "no_memory", costMicros };
+    if (remembered === "resume") {
+      const action: VoiceAction = { kind: "openTopic", topic: last.id, title: last.title };
+      return { say: `Picking up where you left off. ${confirmAction(action)}`, action, tool: "study", focus: null, via, outcome: "done", costMicros };
+    }
+    const say = `You recently studied ${spokenList(topics.slice(0, 3).map((t) => t.title))}. Say continue to open ${last.title} again.`;
+    return { say, action: null, tool: "study", focus: null, via, outcome: "answered", costMicros };
+  }
   let action = parseVoiceCommand(text, { resolveTopic });
   // The grammar sends any question to the tutor; here the model decides, because "what homework do
   // I have" is not about the diagram. Only an explicit "ask the tutor ..." skips the model.

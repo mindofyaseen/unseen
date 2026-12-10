@@ -92,6 +92,7 @@ export {
   SPEEDS,
   STYLES,
   findVoice,
+  applyVoiceChange,
   languageOf,
   resolveVoice,
   ssmlFor,
@@ -105,7 +106,8 @@ export {
   type VoiceEntry,
   type VoiceStyle,
 } from "./voices";
-export { VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, VOICE_TOPIC_ID, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction, type VoiceOptions } from "./voicecommands";
+export { VOICE_CHANGES, VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, VOICE_TOPIC_ID, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction, type VoiceChange, type VoiceOptions } from "./voicecommands";
+export { EMPTY_MEMORY, MEMORY_TOPICS, cleanMemory, memoryIntent, rememberTopic, spokenList, type AssistantMemory, type MemoryIntent } from "./memory";
 export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./speechmarks";
 export { answerExactly, normalizeQuestion, type AskOptions, type ExactAnswer } from "./askdiagram";
 export { ASSISTANT_HELP, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";

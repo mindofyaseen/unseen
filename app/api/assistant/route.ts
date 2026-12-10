@@ -29,6 +29,8 @@ const Body = z.object({
     .default([]),
   params: z.record(z.string().max(32), z.number().finite()).optional(),
   cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
+  /** The student's recent lessons, kept in their browser (ADR-030). Never stored. */
+  memory: z.object({ topics: z.array(z.string().max(64)).max(5) }).optional(),
   /** Speak the reply with this natural voice (ADR-021); omitted: the client speaks it. */
   voice: z
     .object({ voice: z.string().max(32), style: z.string().max(32).optional(), speed: z.number().min(0.5).max(2).optional() })
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
     if (body.source && !loaded) return json({ error: "not_found" }, 404);
     const deps: AssistantDeps = (await budgetAvailable()) ? { chooseIntent, askTutor } : noModel;
     const reply = await runAssistant(
-      { text: body.text, doc: loaded, history: body.history, params: body.params, cursor: body.cursor ?? null, deadline: Date.now() + 22_000 },
+      { text: body.text, doc: loaded, history: body.history, params: body.params, cursor: body.cursor ?? null, memory: body.memory, deadline: Date.now() + 22_000 },
       deps,
     );
     await spend(reply.costMicros);

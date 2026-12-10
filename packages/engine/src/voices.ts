@@ -1,3 +1,5 @@
+import type { VoiceChange } from "./voicecommands";
+
 /**
  * Voice catalog for natural narration with Amazon Polly (ADR-021).
  *
@@ -158,3 +160,27 @@ export function ssmlFor(text: string, r: ResolvedVoice): string {
   if (r.style.domain) body = `<amazon:domain name="${r.style.domain}">${body}</amazon:domain>`;
   return `<speak>${body}</speak>`;
 }
+
+/**
+ * Apply a spoken voice change ("speak slower", "use a male voice") to the listener's choice.
+ * Speed moves one step through SPEEDS. A new gender keeps the language and, when it can, the accent;
+ * the style is kept when the new voice supports it. Returns the same choice when nothing fits.
+ */
+export function applyVoiceChange(choice: VoiceChoice, change: VoiceChange): VoiceChoice {
+  const r = resolveVoice(choice);
+  if (change === "slower" || change === "faster" || change === "normalSpeed") {
+    const i = SPEEDS.indexOf(SPEEDS.find((s) => s === resolvedSpeed(choice.speed)) ?? 1);
+    const next = change === "normalSpeed" ? 1 : SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, i + (change === "faster" ? 1 : -1)))]!;
+    return { ...choice, speed: next };
+  }
+  if (r.voice.gender === change) return choice;
+  const language = languageOf(r.voice.id);
+  const options = (language?.voices ?? []).filter((v) => v.gender === change && v.age === "adult");
+  const pick = options.find((v) => v.accent === r.voice.accent) ?? options[0];
+  if (!pick) return choice;
+  const style = stylesFor(pick.id).some((s) => s.id === r.style.id) ? r.style.id : "natural";
+  return { ...choice, voice: pick.id, style };
+}
+
+const resolvedSpeed = (speed: number | undefined) =>
+  SPEEDS.reduce((best, s) => (Math.abs(s - (speed ?? 1)) < Math.abs(best - (speed ?? 1)) ? s : best), 1 as number);
