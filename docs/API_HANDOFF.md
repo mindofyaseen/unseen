@@ -271,6 +271,13 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - Client helpers in `app/reference/photo/pipeline.ts`: `uploadImage(file)` and `convert(imageKey, hint, onProgress)`, shared by the Photo and Page lesson pages.
 - Page `/reference/page-lesson` (temporary UI): Read the page, then Previous, Repeat and Next speak one part at a time. Voice: "open textbook page" (route id `page`).
 
+### Offline mode (implemented, ADR-038)
+
+- `public/sw.js` is registered by `app/OfflineSupport.tsx` (in the root layout, production builds only). It saves the pages listed in `PAGES` and their static files; add a page there only if it works with no API. `/api` is never cached.
+- `app/OfflineSupport.tsx` renders the offline notice in a `role="status"` region (class `offline-banner`) outside `main`.
+- `/offline` lists what works without a connection. Any new feature that needs the server must fail with a plain spoken message when `navigator.onLine` is false.
+- Equation to Tactile calls `docFromEquations` and `verifyTactileDoc` in the browser when offline; online it still uses `POST /api/diagrams/from-equation`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -397,3 +404,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Open standard and embed (ADR-035). `GET /schema/tactile-v1.json`, the `/embed` player page, `encodeDocForUrl`, `decodeDocFromUrl`, `embedUrl`, `embedCode`, `SHARE_MAX_CHARS` in `@unseen/tactile-schema`, `curvePoints` in `@unseen/engine`.
 - 2026-12-10: 3D surfaces (ADR-036). `buildSurface`, `Surface`, `SURFACE_PRESETS`, `SURFACE_LIMITS` in `@unseen/engine`; the `/reference/surface` page; voice route `surface`.
 - 2026-12-10: Page to lesson (ADR-037). `POST /api/ai/page`; `PageReading`, `buildPageLesson`, `diagramHint`, `PAGE_LIMITS` in `@unseen/curriculum`; `/reference/page-lesson`; voice route `page`; Photo helpers moved to `app/reference/photo/pipeline.ts`.
+- 2026-12-10: Offline mode (ADR-038). `public/sw.js`, `app/OfflineSupport.tsx`, the `/offline` page; Equation builds locally when offline.

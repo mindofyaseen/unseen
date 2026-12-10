@@ -55,6 +55,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F48 | Open standard and embed: the Tactile JSON schema at a public URL, and a "hear this diagram" player any website can put in a frame; the diagram travels in the link and is never stored (ADR-035) | T1 | done | - | - |
 | F49 | Hear a 3D surface: walk z = f(x, y) with the arrow keys, height is pitch, rows and columns as sweeps, uphill direction and shape found by the engine (ADR-036) | T1 | done | - | - |
 | F50 | Whole textbook page to an audio lesson: one photo read in order, equations spoken in words, each diagram converted on request, a curriculum question at the end (ADR-037) | T1 | done | - | - |
+| F51 | Offline mode: curriculum, practice, Explore, Equation, Surfaces and the challenge work with no connection; a notice says what needs the internet (ADR-038) | T1 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
