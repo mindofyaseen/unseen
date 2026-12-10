@@ -226,6 +226,25 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - The Data API gives a signed-in teacher read and delete on `study_classes`, `study_students` (never the token hash) and `study_mastery` of their own classes, and update of a class's `title` and `open`. Students and results are written only by the server.
 - Accessibility: speak `speakProgress` when a topic opens and after each attempt. Offer "Hint" as a button and a key, and say the rung ("Hint 2 of 3"). A worked step is a choice the student makes, never automatic.
 
+**Accessible tests in a study class (ADR-034)**
+
+| Route | Body | Returns | Who |
+|---|---|---|---|
+| `GET /api/study-classes/{code}/tests` | | 200 `{ tests: [{ id, title, practiceIds, minutes, extraPct, totalMinutes, open, createdAt, started, finished }] }` | the class's teacher |
+| `POST /api/study-classes/{code}/tests` | `{ title, practiceIds (1 to 20 curriculum practice ids), minutes (1 to 180), extraPct? (0 to 200, default 50) }` | 201 `{ id }` | the class's teacher. 400 `unknown_practice` for an unknown or repeated id |
+| `GET /api/study-classes/{code}/tests/{id}` | | 200 `{ ...test, items: [{ topicId, practiceId, title, prompt }], students: [{ studentId, firstName, startedAt, finishedAt, done, answered, score, scores }] }` | the class's teacher |
+| `PATCH /api/study-classes/{code}/tests/{id}` | `{ title?, open? }` | 200 `{ ok: true }` | the class's teacher. A closed test cannot be started; started attempts run to their deadline |
+| `DELETE /api/study-classes/{code}/tests/{id}` | | 200 `{ deleted }` | the class's teacher; every attempt and answer goes too |
+| `GET /api/study/tests` | | 200 `{ tests: [{ ...test, status: ready, in_progress, done or closed, deadline, msLeft }] }` | the student, by `x-student-token` |
+| `POST /api/study/tests/{id}` | `{ op: "start" }` | 200 `{ test, items: [{ topicId, practiceId, title, prompt, answered }] }` | the student. Fixes the deadline once: base time plus the extra time share. Calling it again resumes. 403 `test_closed` |
+| `POST /api/study/tests/{id}` | `{ op: "answer", practiceId, answer }` (the practice answer shape) | 200 `{ answered, of, say }` | the student. Graded by the engine and kept; the score is not returned. A task can be answered again until the deadline. 409 `time_up` or `finished`, 400 `not_in_test` |
+| `POST /api/study/tests/{id}` | `{ op: "finish" }` | 200 `{ summary: { answered, of, score, say }, scores }` | the student hands in (or reads the result after time is up) |
+
+- Every answer the server receives up to 30 seconds after the deadline still counts. Unanswered tasks score 0.
+- Accessibility: open each task's topic diagram in the explorer, speak the prompt, and speak `spokenTimeLeft(msLeft)` (from `@unseen/curriculum`) on a key and at 10, 5 and 1 minutes left. No hints during a test. Speak `say` after each answer and `summary.say` at the end. Never rely on a visible timer alone.
+- Curriculum helpers: `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`.
+- The teacher's data export includes `studyTests`, `studyTestAttempts` and `studyTestAnswers`. The Data API gives the teacher read and delete on their classes' tests and attempts, read on answers, and update of a test's `title` and `open`; attempts and answers are written only by the server.
+
 ### SDK (planned shape)
 
 ```ts
@@ -348,3 +367,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Curve fit repair (ADR-031). A traced graph curve that closely follows a line, parabola, exponential or sine wave with simple numbers becomes an exact `function` element; report check `repair.curve.<id>`. Engine `fitCurve`, `MIN_FIT_POINTS`, `CurveFit`, `CurveFamily`, `CurveFitOptions`.
 - 2026-12-10: Draw by ear (ADR-032). Voice action `build` and assistant tool `build`; outcome `not_built`. Engine `parseBuild`, `buildDoc`, `spokenToExpr`, `isBuildSpec`, `BUILD_LIMITS`, `BuildSpec`, `BuildResult`. `LOCAL_DOC_EVENT` in `app/reference/localDoc.ts`.
 - 2026-12-10: Personal sound profile (ADR-033). Voice action `setSound` (also chosen by the model); `Explorer.setSonify`. Engine `SoundProfile`, `SOUND_CHANGES`, `applySoundChange`, `sonifyFor`, `sweepSeconds`, `cleanSoundProfile`, `describeSoundProfile`, `soundChange`. Client `app/_preview/soundProfile.ts`.
+- 2026-12-10: Accessible tests in study classes (ADR-034). Teacher routes `/api/study-classes/{code}/tests` and `/tests/{id}`; student routes `GET /api/study/tests` and `POST /api/study/tests/{id}` (`start`, `answer`, `finish`). Curriculum `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`. Tables `study_tests`, `study_test_attempts`, `study_test_answers`.
