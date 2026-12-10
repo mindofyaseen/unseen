@@ -58,6 +58,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F51 | Offline mode: curriculum, practice, Explore, Equation, Surfaces and the challenge work with no connection; a notice says what needs the internet (ADR-038) | T1 | done | - | - |
 | F52 | Urdu speech: positions, key points, modes and voice replies spoken in Urdu through screen readers or the device Urdu voice; "speak Urdu" by voice (ADR-039) | T1 | done | - | - |
 | F53 | Braille line: the traced curve on one line of a refreshable Braille display in 8-dot cells, with the cursor column filled (ADR-040) | T1 | done | - | - |
+| F54 | LTI 1.3 launch: open an Unseen lesson from Moodle, Canvas or any LTI 1.3 course page in one click (ADR-041, docs/LTI.md) | T1 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

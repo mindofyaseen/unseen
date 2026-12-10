@@ -292,6 +292,12 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `Explorer.sampleCurve(count)` returns `{ label, ys, cursor, yMin, yMax }` for the traced curve (or the first one), or `null` when the diagram has no curve.
 - `app/_preview/BrailleLine.tsx` renders it under the heading "Braille line" with a cells selector (`localStorage` key `unseen.brailleCells`). Keep it out of live regions so it is never spoken.
 
+### LTI 1.3 launch (implemented, ADR-041)
+
+- `GET` or `POST /api/lti/login` with `iss`, `login_hint`, optional `client_id` and `lti_message_hint`: `302` to the platform's authorization endpoint, sets the `unseen_lti` cookie. `400` with plain text when the platform is not registered.
+- `POST /api/lti/launch` with form fields `id_token` and `state`: `303` to the linked page on this site, or `400` with plain text. Nothing is stored.
+- Platforms come from the `LTI_PLATFORMS` variable; setup steps for teachers and admins are in `docs/LTI.md`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -421,3 +427,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Offline mode (ADR-038). `public/sw.js`, `app/OfflineSupport.tsx`, the `/offline` page; Equation builds locally when offline.
 - 2026-12-10: Urdu speech (ADR-039). `toUrdu`, `speechFor`, `VoiceSettings.speechLanguage`, voice changes `urdu` and `english`.
 - 2026-12-10: Braille line for refreshable displays (ADR-040). `brailleGraph`, `Explorer.sampleCurve`, `BrailleLine`.
+- 2026-12-10: LTI 1.3 launch (ADR-041). `/api/lti/login`, `/api/lti/launch`, `LTI_PLATFORMS`.
