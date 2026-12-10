@@ -22,3 +22,4 @@ export {
   type TactilePage,
 } from "./layout";
 export { brailleDots, pageToSvg, pagesToPdf, type SvgOptions } from "./render";
+export { brailleGraph, type BrailleGraphOptions } from "./graph";
