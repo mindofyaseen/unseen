@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { LANGUAGES, SPEEDS, stylesFor, type Gender } from "@unseen/engine";
+import { AudioRenderer, LANGUAGES, SPEEDS, describeSoundProfile, sonifyFor, stylesFor, sweepSeconds, type Gender, type SoundProfile } from "@unseen/engine";
+import { useSoundProfile } from "../../_preview/soundProfile";
 import { playUrl, useVoiceSettings } from "../../_preview/voiceSettings";
 
 /**
  * Voice settings (ADR-021). Choose the narrator for tours, tutor answers and the story:
  * a natural Amazon Polly voice (by language, gender, accent and age) and a speaking style,
- * or the student's own screen reader. Saved in this browser only.
+ * or the student's own screen reader. Also the personal sound profile for diagrams (ADR-033).
+ * Saved in this browser only.
  */
 export default function VoiceClient() {
   const [settings, set] = useVoiceSettings();
@@ -15,6 +17,17 @@ export default function VoiceClient() {
   const [accent, setAccent] = useState("all");
   const [status, setStatus] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [sound, setSound] = useSoundProfile();
+  const toneRef = useRef<AudioRenderer | null>(null);
+
+  // Play the profile: the bottom to the top of a graph in the middle, then left to right.
+  async function trySound(p: SoundProfile) {
+    const audio = (toneRef.current ??= new AudioRenderer({ style: "precise" }));
+    const c = sonifyFor(p);
+    setStatus(describeSoundProfile(p));
+    await audio.sweep(c.lowHz, c.highHz, 0, 0, sweepSeconds(1.2, p));
+    await audio.sweep(Math.sqrt(c.lowHz * c.highHz), Math.sqrt(c.lowHz * c.highHz), -c.panWidth, c.panWidth, sweepSeconds(1.2, p));
+  }
 
   const language = LANGUAGES.find((l) => l.code === settings.language) ?? LANGUAGES[0]!;
   const accents = useMemo(() => [...new Map(language.voices.map((v) => [v.accent, v.accentLabel])).entries()], [language]);
@@ -64,6 +77,36 @@ export default function VoiceClient() {
         <p className="pv-caption">
           For listening without a screen reader. Leave it off if you use NVDA, JAWS, VoiceOver or TalkBack, so you do not hear things twice. Press V on any page, or the Speak a command button, to control Unseen by voice; say help to hear what you can say.
         </p>
+      </fieldset>
+
+
+      <fieldset>
+        <legend>How diagrams sound</legend>
+        <p className="pv-caption">Your sound profile changes pitch, stereo and speed for every diagram. You can also say: lower the pitch, higher the pitch, wider range, mono, stereo, play curves slower or reset the sound.</p>
+        {(
+          [
+            ["pitch", "Pitch", [["low", "Low"], ["normal", "Normal"], ["high", "High"]]],
+            ["range", "Pitch range", [["narrow", "Narrow (one octave)"], ["normal", "Normal (two octaves)"], ["wide", "Wide (three octaves)"]]],
+            ["stereo", "Left and right", [["full", "Full stereo"], ["gentle", "Gentle stereo"], ["mono", "Mono (one ear)"]]],
+            ["sweep", "Curve speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]],
+          ] as const
+        ).map(([key, label, options]) => (
+          <p key={key}>
+            <label>
+              {label}{" "}
+              <select value={sound[key]} onChange={(e) => setSound({ [key]: e.target.value } as Partial<SoundProfile>)}>
+                {options.map(([v, text]) => (
+                  <option key={v} value={v}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </p>
+        ))}
+        <button type="button" className="pv-btn" onClick={() => void trySound(sound)}>
+          Try my sound
+        </button>
       </fieldset>
 
       {settings.narrator === "natural" && (

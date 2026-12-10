@@ -1,5 +1,6 @@
 import type { Command, StepScale } from "./explorer";
 import { isBuildSpec, parseBuild, type BuildSpec } from "./build";
+import { SOUND_CHANGES, soundChange, type SoundChange } from "./soundprofile";
 
 /**
  * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
@@ -41,7 +42,9 @@ export type VoiceAction =
   /** Change how the app speaks: slower, faster, normal speed, a male or a female voice. Kept in this browser. */
   | { kind: "setVoice"; change: VoiceChange }
   /** Draw by ear: build an exact diagram from a spoken description (`build.ts`). */
-  | { kind: "build"; spec: BuildSpec };
+  | { kind: "build"; spec: BuildSpec }
+  /** Personal sound profile: pitch, range, stereo or mono, curve speed (`soundprofile.ts`). */
+  | { kind: "setSound"; change: SoundChange };
 
 /** The voice changes a phrase can ask for. */
 export const VOICE_CHANGES = ["slower", "faster", "normalSpeed", "male", "female"] as const;
@@ -62,7 +65,7 @@ export interface VoiceOptions {
 export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
 
 export const VOICE_HELP =
-  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, use a male voice, use a female voice, or ask the tutor followed by your question.";
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, use a male voice, use a female voice, lower the pitch, mono, play curves slower, or ask the tutor followed by your question.";
 
 /** Lower case, no punctuation, no polite or wake words around the command. */
 export function normalizePhrase(text: string): string {
@@ -199,6 +202,8 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
 
   const voice = voiceChange(t);
   if (voice) return { kind: "setVoice", change: voice };
+  const sound = soundChange(t);
+  if (sound) return { kind: "setSound", change: sound };
 
   const point = /^(go to )?(the )?(next|previous|last) (key )?(point|landmark|one)$/.exec(t);
   if (point) return cmd({ type: point[3] === "next" ? "nextLandmark" : "prevLandmark" });
@@ -236,6 +241,8 @@ export function isVoiceAction(value: unknown, isTopic?: (id: string) => boolean)
       return Object.keys(a).length === 2 && (VOICE_CHANGES as readonly unknown[]).includes((a as { change?: unknown }).change);
     case "askTutor":
       return typeof a.question === "string" && a.question.length > 0 && a.question.length <= 300;
+    case "setSound":
+      return Object.keys(a).length === 2 && (SOUND_CHANGES as readonly unknown[]).includes((a as { change?: unknown }).change);
     case "build":
       return Object.keys(a).length === 2 && isBuildSpec((a as { spec?: unknown }).spec);
     case "openTopic":
@@ -271,6 +278,18 @@ export function confirmAction(a: VoiceAction): string {
       return "Asking the tutor.";
     case "build":
       return "Building it.";
+    case "setSound":
+      return {
+        lowerPitch: "Lower sounds.",
+        higherPitch: "Higher sounds.",
+        widerRange: "A wider pitch range.",
+        narrowerRange: "A narrower pitch range.",
+        mono: "Mono sound: both ears hear everything. Say where am I to hear the position.",
+        stereo: "Stereo sound.",
+        slowerSweep: "Playing curves slower.",
+        fasterSweep: "Playing curves faster.",
+        resetSound: "Sound settings reset.",
+      }[a.change];
     case "openTopic":
       return `Opening the lesson: ${a.title}.`;
     case "help":

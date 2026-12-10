@@ -145,7 +145,7 @@ function distanceToPolyline(p: Vec2, pts: Vec2[]): number {
  */
 export class Explorer extends Emitter<ExplorerEvents> {
   readonly doc: TactileDoc;
-  private readonly cfg: SonifyConfig;
+  private cfg: SonifyConfig;
   private readonly announceLandmarks: boolean;
   private readonly stepFraction: number;
 
@@ -193,6 +193,12 @@ export class Explorer extends Emitter<ExplorerEvents> {
   }
 
   /** The sound that should be playing right now. */
+  /** Change how the diagram sounds (the personal sound profile) without moving the cursor. */
+  setSonify(cfg: SonifyConfig): void {
+    this.cfg = cfg;
+    this.emit("tone", this.tone());
+  }
+
   tone(): ToneFrame {
     const pan = xToPan(this.cursor[0], this.doc.space, this.cfg);
     if (this.mode === "trace") {

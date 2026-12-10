@@ -1,5 +1,5 @@
 {
-  "about": "The assistant test set (ADR-028): 106 things a student might say, with the tool that should handle each. doc names the diagram that is open; answer is a phrase the spoken reply must contain when the engine computes it. tool null means the assistant should say it did not understand.",
+  "about": "The assistant test set (ADR-028): 110 things a student might say, with the tool that should handle each. doc names the diagram that is open; answer is a phrase the spoken reply must contain when the engine computes it. tool null means the assistant should say it did not understand.",
   "memory": { "topics": ["g11-math-hyperbola", "g9-math-quadratic-graphs"] },
   "cases": [
     { "text": "read this photo for me", "tool": "open_photo" },
@@ -119,6 +119,10 @@
     {"text": "build a circuit with a 9 volt battery and 100 and 200 ohm resistors in series", "tool": "build", "answer": "300 ohms"},
     {"text": "make a circuit with a twelve volt battery and three 100 ohm resistors in parallel", "tool": "build"},
     {"text": "draw a triangle with sides 3, 4 and 5", "tool": "build", "answer": "right triangle"},
-    {"text": "draw a right triangle with legs 6 and 8", "tool": "build"}
+    {"text": "draw a right triangle with legs 6 and 8", "tool": "build"},
+    {"text": "lower the pitch", "tool": "settings"},
+    {"text": "I can only hear with one ear", "tool": "settings"},
+    {"text": "play the curves slower", "tool": "settings"},
+    {"text": "the beeps are too high for me, can you make them deeper", "tool": "settings"}
   ]
 }

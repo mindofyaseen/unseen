@@ -12,8 +12,8 @@ const { runAssistant } = await import("../../../server/ai/assistant");
  * The rest need the model; `npm run eval:assistant` scores them live.
  */
 describe("assistant test set (offline)", () => {
-  it("has 106 sentences covering every tool", () => {
-    expect(CASES).toHaveLength(106);
+  it("has 110 sentences covering every tool", () => {
+    expect(CASES).toHaveLength(110);
   });
 
   it("routes every sentence it can handle without a model to the right tool", async () => {

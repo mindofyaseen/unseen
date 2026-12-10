@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { VOICE_HELP, VOICE_ROUTES, applyVoiceChange, buildDoc, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { VOICE_HELP, VOICE_ROUTES, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
+import { loadSoundProfile, saveSoundProfile } from "./soundProfile";
 import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
 
 /**
@@ -14,7 +15,8 @@ import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
  *   speech recognition gives text; `parseVoiceCommand` maps it, and unknown phrases go to the
  *   personal assistant, `POST /api/assistant` (ADR-028), with the recent lessons from this browser
  *   (ADR-030). Either way the result is a spoken reply and at most one whitelisted `VoiceAction`.
- * - "Speak slower" and "use a male voice" (`setVoice`) change the voice settings here.
+ * - "Speak slower" and "use a male voice" (`setVoice`) change the voice settings here, and "lower the
+ *   pitch", "mono" or "play curves slower" (`setSound`) change the personal sound profile.
  * - "Study grade 11 hyperbola" opens a curriculum lesson (F39): `openTopic` goes to
  *   `/reference/explore?topic=<id>`, and only ids the curriculum knows are accepted.
  * - The action is sent as a cancelable `unseen:voice` window event. A page that can run it calls
@@ -124,6 +126,13 @@ export default function VoiceControl() {
       const next = applyVoiceChange(before, action.change);
       if (next.speed === before.speed && next.voice === before.voice) return say("That is already the setting.");
       saveVoiceSettings(next);
+      return say(confirmAction(action));
+    }
+    if (action.kind === "setSound") {
+      const before = loadSoundProfile();
+      const next = applySoundChange(before, action.change);
+      if (JSON.stringify(next) === JSON.stringify(before)) return say(`That is already the setting. ${describeSoundProfile(before)}`);
+      saveSoundProfile(next);
       return say(confirmAction(action));
     }
     if (action.kind === "stop") {
