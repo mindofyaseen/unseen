@@ -1,5 +1,6 @@
 import type { Element, Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
 import { parseValue } from "./circuit";
+import { fitCurve } from "./curvefit";
 import { polygonLandmarks } from "./shapes";
 
 /**
@@ -65,7 +66,25 @@ export function repairTactileDoc(doc: TactileDoc, options: RepairOptions = {}): 
   let out: TactileDoc = structuredClone(doc);
   out = repairCircuit(out, eps, actions);
   out = repairGeometry(out, eps, angleTol, actions);
+  out = repairGraphs(out, actions);
   return { doc: out, actions };
+}
+
+// ---------------------------------------------------------------- graphs
+
+/** Replace a traced graph curve by its exact expression when the points fit one closely (idea C). */
+function repairGraphs(doc: TactileDoc, actions: RepairAction[]): TactileDoc {
+  let changed = false;
+  const elements = doc.elements.map((e): Element => {
+    if (e.type !== "curve" || e.closed) return e;
+    const fit = fitCurve(e.points);
+    if (!fit) return e;
+    changed = true;
+    actions.push({ id: `repair.curve.${e.id}`, message: `The traced curve ${e.label ?? e.id} matches y = ${fit.expr} closely, so the exact ${fit.family} is used` });
+    const fn: Element = { type: "function", id: e.id, expr: fit.expr, domain: fit.domain };
+    return e.label === undefined ? fn : { ...fn, label: e.label };
+  });
+  return changed ? { ...doc, elements } : doc;
 }
 
 // ---------------------------------------------------------------- circuits
