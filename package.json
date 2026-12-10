@@ -41,6 +41,7 @@
     "@unseen/engine": "1.0.0",
     "@unseen/relief": "1.0.0",
     "@unseen/tactile-schema": "1.0.0",
+    "jose": "^6.3.1",
     "next": "16.5.0",
     "pg": "8.23.1",
     "react": "19.3.1",
