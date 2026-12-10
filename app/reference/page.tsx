@@ -29,6 +29,9 @@ export default function Page() {
           <Link href="/reference/equation">Equation to Tactile</Link>: type an equation and see its verification report.
         </li>
         <li>
+          <Link href="/reference/page-lesson">Page to lesson</Link>: photograph a whole textbook page and hear it as one lesson.
+        </li>
+        <li>
           <Link href="/reference/surface">Surfaces</Link>: hear a 3D surface z = f(x, y) by walking it with the arrow keys.
         </li>
         <li>

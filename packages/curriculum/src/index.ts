@@ -136,3 +136,4 @@ export function matchTopics(query: string, limit = 5): TopicMatch[] {
 export function matchTopic(query: string): Topic | null {
   return matchTopics(query, 1)[0]?.topic ?? null;
 }
+export { PAGE_LIMITS, PageBlock, PageReading, buildPageLesson, diagramHint, type LessonStep, type PageLesson } from "./page";
