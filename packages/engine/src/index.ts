@@ -107,4 +107,5 @@ export {
 } from "./voices";
 export { VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, VOICE_TOPIC_ID, confirmAction, isVoiceAction, normalizePhrase, parseVoiceCommand, type RouteId, type VoiceAction, type VoiceOptions } from "./voicecommands";
 export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./speechmarks";
+export { answerExactly, normalizeQuestion, type AskOptions, type ExactAnswer } from "./askdiagram";
 export { ASSISTANT_HELP, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";

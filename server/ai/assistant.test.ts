@@ -37,16 +37,31 @@ describe("assistant", () => {
   });
 
   it("sends a diagram question to the grounded tutor and moves the cursor", async () => {
+    chooseIntent.mockResolvedValue({ action: { kind: "askTutor", question: "why does it open upward" }, outcome: "chosen", costMicros: 5 });
+    askTutor.mockResolvedValue({ answer: "Because a is positive.", focus: { id: "vertex", at: [2, -1] }, outcome: "answered", modelId: "m", costMicros: 40 });
+    const r = await run("why does it open upward", { doc });
+    expect(askTutor.mock.calls[0]![0]).toMatchObject({ question: "why does it open upward", doc: doc.doc });
+    expect(r).toMatchObject({ say: "Because a is positive.", action: null, tool: "ask_diagram", focus: { id: "vertex" }, outcome: "answered", costMicros: 45 });
+  });
+
+  it("answers a question the engine can compute with no model at all", async () => {
+    const r = await run("what is the slope at x equals 3", { doc });
+    expect(r).toMatchObject({ say: "The slope at x equals 3 is 2. The curve is going up there.", tool: "ask_diagram", via: "engine", outcome: "answered", costMicros: 0 });
+    expect(r.focus?.at).toEqual([3, 0]);
+    expect(chooseIntent).not.toHaveBeenCalled();
+    expect(askTutor).not.toHaveBeenCalled();
+  });
+
+  it("computes the answer when the model rephrases a diagram question", async () => {
     chooseIntent.mockResolvedValue({ action: { kind: "askTutor", question: "where is the lowest point" }, outcome: "chosen", costMicros: 5 });
-    askTutor.mockResolvedValue({ answer: "The lowest point is at 2, minus 1.", focus: { id: "min-1", at: [2, -1] }, outcome: "answered", modelId: "m", costMicros: 40 });
-    const r = await run("where is the lowest point", { doc });
-    expect(askTutor.mock.calls[0]![0]).toMatchObject({ question: "where is the lowest point", doc: doc.doc });
-    expect(r).toMatchObject({ say: "The lowest point is at 2, minus 1.", action: null, tool: "ask_diagram", focus: { id: "min-1" }, outcome: "answered", costMicros: 45 });
+    const r = await run("where does it turn around", { doc });
+    expect(r).toMatchObject({ say: "The vertex, the lowest point is at 2, minus 1.", via: "model", costMicros: 5 });
+    expect(askTutor).not.toHaveBeenCalled();
   });
 
   it("an explicit ask the tutor skips the model", async () => {
     askTutor.mockResolvedValue({ answer: "It opens upward.", focus: null, outcome: "answered", modelId: "m", costMicros: 40 });
-    const r = await run("ask the tutor which way does it open", { doc });
+    const r = await run("ask the tutor why it opens upward", { doc });
     expect(chooseIntent).not.toHaveBeenCalled();
     expect(r).toMatchObject({ via: "grammar", outcome: "answered" });
   });
