@@ -75,6 +75,7 @@ export function normalizePhrase(text: string): string {
     .trim();
 }
 
+const TOOL_WORDS = /\b(photo|picture|image|camera|scan|equation|formula|plot|library|diagram|homework|class|voice)s?\b/;
 const QUESTION = /^(what|where|why|how|when|which|who|is|are|does|do|can|tell me|explain)\b/;
 
 function routeFor(words: string): RouteId | null {
@@ -202,9 +203,13 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
   const route = routeFor(t);
   if (route) return { kind: "navigate", route };
 
-  // A question goes to the tutor; any other phrase may name a lesson ("hyperbola").
-  if (QUESTION.test(t)) return t.split(" ").length >= 3 ? { kind: "askTutor", question: raw.trim().slice(0, 300) } : null;
-  return topic(t);
+  // A question goes to the tutor. A short phrase may name a lesson ("hyperbola", "ohms law"); a
+  // longer sentence that only mentions a topic word ("I have an image of a graph") is left to the
+  // model, which can tell a lesson from a photo or the library.
+  const words = t.split(" ").length;
+  if (QUESTION.test(t)) return words >= 3 ? { kind: "askTutor", question: raw.trim().slice(0, 300) } : null;
+  // A phrase that names a tool ("hear an equation") is also left to the model.
+  return words <= 3 && !TOOL_WORDS.test(t) ? topic(t) : null;
 }
 
 /** Check an action from an untrusted source (the server's model) against the whitelist. */
