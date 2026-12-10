@@ -161,6 +161,20 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 - The model can also pick `openTopic`; its `topic` is an enum of the real topic ids and the server writes the `title` from the curriculum, never from the model.
 - Client contract: the browser always runs `isVoiceAction` on server answers before acting. Open `openTopic` as `/reference/explore?topic=<id>`. Push to talk is the V key outside text fields or a button; never listen all the time. Actions go out as a cancelable `unseen:voice` window event; a page that runs one calls `preventDefault()` (`useVoiceActions`). The challenge sends commands through `BlindfoldChallenge.command`, so voice cannot skip to the answer. Replies go to a polite live region; with self-voicing on (`VoiceSettings.selfVoicing`, off by default) they are also spoken, and each page is read on arrival. Reference: `app/_preview/VoiceControl.tsx`.
 
+### Personal assistant (implemented, ADR-028)
+One entry point for everything a student asks, by voice or text. The UI can use it in place of calling `/api/voice-intent` and `/api/tutor` separately.
+- `POST /api/assistant` with `{ text, source?, history?, params?, cursor?, voice? }`. `text` is 1 to 300 characters. `source` is the open diagram (same `DocSource` as the tutor); without it, diagram questions get a plain "open a diagram first" reply. `voice` is optional, as for the tutor.
+- Answer: `{ say, action, tool, focus, via, outcome, audioUrl }`.
+  - `say` is always set: speak it (or play `audioUrl`).
+  - `action` is a `VoiceAction` for the browser to run (the same whitelist and handler as voice control: check it with `isVoiceAction`, then run it), or null when the reply is only spoken.
+  - `tool` is an `AssistantToolId` from `ASSISTANT_TOOLS` (engine), or null.
+  - `focus` is `{ id, at }`: move the sound cursor there.
+  - `via` is `grammar` (no model, free), `model` or `none`.
+  - `outcome` is one of `done`, `answered`, `not_grounded`, `blocked_input`, `no_diagram`, `not_understood`.
+- How it works: the voice grammar first, then Nova 2 Lite picks one whitelisted action, then a diagram question goes to the grounded tutor. When the day's AI budget is used up, grammar commands still work.
+- Errors: 400 `invalid_body`, 404 `not_found` (source), 429 `rate_limited` (600 per network per hour), 503 `assistant_unavailable`. The student's words are never stored or logged.
+- Engine: `ASSISTANT_TOOLS` (the tool list, with examples), `ASSISTANT_HELP` (the spoken help) and `toolForAction`.
+
 ### Structured curriculum (implemented)
 
 `@unseen/curriculum` holds 50 hand built topics (F39, ADR-025): grade 9 and 10, grade 11 and 12 and first year university, in math, physics, statistics and computer science. A topic is `{ id, level, subject, title, aliases, objectives, study, doc, practice }`. `doc` is an exact Tactile document (landmarks are computed, never guessed) and `practice` holds 2 or 3 tasks `{ id, prompt, task }` graded by `gradeHomework` from the engine. Nothing in it comes from a model.
@@ -314,6 +328,7 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Voice catalog (ADR-021). 22 English Polly voices in 8 accents and 8 speaking styles. `GET /api/voices`, `POST /api/voices/sample`, page `/reference/voice`. `POST /api/tours` takes `style` and a numeric `speed` (was `normal` or `slow`); `POST /api/tutor` takes `voice` and returns `audioUrl`. `server/tours.ts` is now `server/speech.ts`.
 - 2026-12-08: Blindfold Reveal. `ChallengeResult.trail`, `BlindfoldChallenge.targetCurve`, `pathTones`, `describeTrail`, `TRAIL_LIMIT`, `AudioRenderer.playPath`. `DiagramCanvas` takes `trail` and `marks`. The voice catalog is feature F33 (F28 is WebHID Braille).
 - 2026-12-09: Touch and phone exploration (F35). `TouchPad` on Explore and the challenge. `BlindfoldChallenge.command` (refuses landmark jumps and the description, which used to let L skip to the answer). `Explorer.announce`.
+- 2026-12-10: Personal assistant (ADR-028). `POST /api/assistant`; `ASSISTANT_TOOLS`, `ASSISTANT_HELP` and `toolForAction` in the engine.
 - 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
 - 2026-12-09: Speech marks and privacy (ADR-023, ADR-024). Tour steps get `marksUrl`, the answer gets `exactMarks`; engine `parsePollyMarks`, `estimateWordMarks`, `wordAt`, `SpeechMark`. New `GET /api/me`, `DELETE /api/me`, `DELETE /api/classrooms/{code}`, `DELETE /api/assignments/{code}/submissions`. Page `/privacy`. `/api/health` reports `maintenance` (daily retention cleanup and tour pre-warm).
 - 2026-12-09: Structured curriculum (F39, ADR-025). New package `@unseen/curriculum` (50 topics). `GET /api/curriculum`, `GET /api/curriculum?q=`, `GET /api/curriculum/{topic}`. Tour and tutor source `{ kind: "topic", id }`. Voice action `openTopic`; `parseVoiceCommand` takes `{ resolveTopic }` and `isVoiceAction` takes `isTopic`. Explore opens a lesson with `?topic=<id>`.

@@ -136,3 +136,10 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Measured, not assumed:** `tools/eval` holds 15 drawn images (6 circuits, 6 shapes, 2 graphs and one prompt injection) with exact expectations. `npm run eval` calls the real models with the developer's own credentials, caches each model answer and scores it twice, without and with repair, with the same `processTactileDoc` the live route uses, so the eval and production cannot drift apart. Every model or prompt change is re-scored the same way (WA-9).
 **Why not ask the model again:** a second call costs money and time, and is not more exact. A right angle is a rule, not an opinion.
 **Known gap:** the images are drawn by a script, so they are cleaner than a phone photo of a worksheet. Real photos join the set as teachers allow it.
+
+## ADR-028 One personal assistant in front of every feature
+**Decision (user, 2026-12-10):** the product had grown too complex. A student should not need to learn feature names or menus. `POST /api/assistant` is one entry point: the student says what they want, and the assistant runs the right existing feature and answers in plain spoken words.
+**How:** the free voice grammar runs first, so simple commands need no model. Otherwise Nova 2 Lite picks one action from the existing voice whitelist (ADR-022). A question about the open diagram goes to the grounded tutor (F15), which answers only from the diagram's checked facts and is checked again by the guardrail. The tool list lives in one file (`packages/engine/src/assistant.ts`).
+**Rule for growth:** a new feature reaches students as a new assistant tool with its action, never as a new screen.
+**Why not a general chat bot:** a free chat model can invent numbers and pages. Here the model only chooses from a fixed list, numbers come from the engine or the checked facts, and the browser runs only whitelisted actions.
+**Known gaps:** every question costs one model call before the tutor (about 1 to 3 seconds). The tool choice is not yet measured; a test set of sample sentences is the next step.
