@@ -61,13 +61,14 @@ export function buildPageLesson(reading: PageReading): PageLesson {
     if (b.kind === "diagram") {
       if (diagrams.length >= PAGE_LIMITS.diagrams) {
         skipped++;
-        steps.push({ kind: "text", say: `A diagram: ${b.text}` });
+        steps.push({ kind: "text", say: `A diagram: ${speakable(b.text)}` });
         continue;
       }
       diagrams.push({ description: b.text, where: b.where, hint: diagramHint(b.text, b.where) });
-      steps.push({ kind: "diagram", say: `Diagram ${diagrams.length}: ${b.text}`, diagram: diagrams.length - 1 });
+      steps.push({ kind: "diagram", say: `Diagram ${diagrams.length}: ${speakable(b.text)}`, diagram: diagrams.length - 1 });
     } else if (b.kind === "equation") steps.push({ kind: "equation", say: `Equation: ${speakable(b.text)}` });
-    else steps.push({ kind: b.kind, say: b.text });
+    // Inline math in prose ("y = ax^2 + c") is spoken too; plain sentences pass through unchanged.
+    else steps.push({ kind: b.kind, say: speakable(b.text) });
   }
   const query = [reading.subject ?? "", reading.title, ...reading.blocks.filter((b) => b.kind === "heading").map((b) => b.text)].join(" ");
   const topic = matchTopic(query);
