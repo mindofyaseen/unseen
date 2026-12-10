@@ -2,6 +2,7 @@ import "server-only";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { changeClassroom } from "./classroom";
 import { query } from "./db";
+import { exportTestData } from "./exams";
 import { exportStudyData } from "./study";
 
 /**
@@ -11,7 +12,7 @@ import { exportStudyData } from "./study";
  */
 
 export async function exportMyData(userId: string) {
-  const [teacher, diagrams, assignments, submissions, classrooms, jobs, study] = await Promise.all([
+  const [teacher, diagrams, assignments, submissions, classrooms, jobs, study, tests] = await Promise.all([
     query(`select display_name, school, created_at from public.teachers where user_id = $1`, [userId]),
     query(`select id, title, subject, summary, status, verification, created_at, updated_at, doc from public.diagrams where owner_id = $1 order by created_at`, [userId]),
     query(`select id, code, title, task, open, due_at, created_at from public.assignments where owner_id = $1 order by created_at`, [userId]),
@@ -24,6 +25,7 @@ export async function exportMyData(userId: string) {
     query(`select code, title, open, created_at, expires_at from public.classrooms where owner_id = $1 order by created_at`, [userId]),
     query(`select id, status, confidence, created_at from public.ai_jobs where owner_id = $1 order by created_at`, [userId]),
     exportStudyData(userId),
+    exportTestData(userId),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -34,6 +36,7 @@ export async function exportMyData(userId: string) {
     classrooms: classrooms.rows,
     photoJobs: jobs.rows,
     ...study,
+    ...tests,
   };
 }
 

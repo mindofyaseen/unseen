@@ -58,6 +58,8 @@ export const LIMITS = {
   practiceSubmit: { bucket: "practice_submit", max: 3000, windowSec: 3600 },
   /** Per teacher or per student token: class and progress reads and changes. */
   studyRead: { bucket: "study_read", max: 600, windowSec: 3600 },
+  /** Per student token: test starts, answers and hand ins (ADR-034). */
+  testAnswer: { bucket: "test_answer", max: 600, windowSec: 3600 },
 } as const satisfies Record<string, Limit>;
 
 /** Best-effort client IP from the proxy chain. Only used, hashed, for rate limiting. */

@@ -7,6 +7,7 @@ export * from "./types";
 export { graph, circuit, shape, network, topic, mark } from "./build";
 export type { PracticeSpec, TopicSpec, GraphSpec, CircuitSpec, ShapeSpec, NetworkSpec } from "./build";
 export * from "./mastery";
+export * from "./exam";
 export { hintFor, answerPhrases, givesAnswerAway, practiceById, type Hint, type HintRung } from "./hints";
 
 /** Every topic, built once. Order: level, then the order written in each file. */
