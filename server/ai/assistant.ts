@@ -1,6 +1,6 @@
 import "server-only";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { ASSISTANT_HELP, answerExactly, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import { ASSISTANT_HELP, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
@@ -15,7 +15,8 @@ import { chooseIntent } from "./voiceintent";
  *    the grounded tutor, which answers from the diagram's checked facts and is checked again by the
  *    guardrail.
  * 4. Every other action goes back to the browser to run, with a short spoken confirmation.
- * 5. "Continue where I left off" and "what was I studying" use the memory the browser sends
+ * 5. "Plot y equals x squared" or "build a circuit with ..." is built exactly by the engine (draw by ear).
+ * 6. "Continue where I left off" and "what was I studying" use the memory the browser sends
  *    (ADR-030). The server never stores it.
  *
  * The assistant never invents an action, a page or a number. The student's words are never
@@ -45,7 +46,7 @@ export interface AssistantReply {
   focus: { id: string; at: [number, number] } | null;
   /** grammar or engine: no model was used. model: the model chose. */
   via: "grammar" | "engine" | "model" | "none";
-  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "no_memory" | "not_understood";
+  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "no_memory" | "not_built" | "not_understood";
   costMicros: number;
 }
 
@@ -116,6 +117,14 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
     costMicros += answer.costMicros;
     const outcome = answer.outcome === "answered" ? "answered" : answer.outcome === "blocked_input" ? "blocked_input" : "not_grounded";
     return { say: answer.answer, action: null, tool: "ask_diagram", focus: answer.focus, via, outcome, costMicros };
+  }
+
+  // Draw by ear: the engine builds the diagram here only to say what it is (or why it cannot
+  // exist). The browser builds the same document from the same spec, so no document is sent.
+  if (action.kind === "build") {
+    const built = buildDoc(action.spec);
+    if (!built.ok) return { say: built.say, action: null, tool: "build", focus: null, via, outcome: "not_built", costMicros };
+    return { say: built.say, action, tool: "build", focus: null, via, outcome: "done", costMicros };
   }
 
   const say = action.kind === "help" ? ASSISTANT_HELP : confirmAction(action);

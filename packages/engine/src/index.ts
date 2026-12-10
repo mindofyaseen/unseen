@@ -112,3 +112,4 @@ export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./s
 export { answerExactly, normalizeQuestion, type AskOptions, type ExactAnswer } from "./askdiagram";
 export { ASSISTANT_HELP, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";
 export { MIN_FIT_POINTS, fitCurve, type CurveFamily, type CurveFit, type CurveFitOptions } from "./curvefit";
+export { BUILD_LIMITS, buildDoc, isBuildSpec, parseBuild, spokenToExpr, type BuildResult, type BuildSpec } from "./build";

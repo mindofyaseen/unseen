@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
-import { LOCAL_DOC_KEY } from "../localDoc";
+import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import TouchPad from "../../_preview/TouchPad";
 import TouchExport from "../../_preview/TouchExport";
@@ -91,27 +91,35 @@ export default function ExploreClient() {
     setCursor(null);
   }
 
-  // ?preset=<doc id> selects an example; ?local=1 loads a document handed over in sessionStorage (Equation to Tactile).
+  // ?preset=<doc id> selects an example; ?local=1 loads a document handed over in sessionStorage
+  // (Equation to Tactile, and draw by ear, which also sends LOCAL_DOC_EVENT when Explore is already open).
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const preset = q.get("preset");
-    let local: TactileDoc | null = null;
-    if (q.get("local") === "1") {
+    const readLocal = (): TactileDoc | null => {
       try {
         const parsed = parseTactileDoc(JSON.parse(sessionStorage.getItem(LOCAL_DOC_KEY) ?? "null"));
-        if (parsed.ok) local = parsed.doc;
+        return parsed.ok ? parsed.doc : null;
       } catch {
-        local = null;
+        return null;
       }
-    }
+    };
+    const show = (doc: TactileDoc) => {
+      setDocs((d) => ({ [doc.id]: doc, ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== doc.id)) }));
+      setDocId(doc.id);
+    };
+    const q = new URLSearchParams(window.location.search);
+    const preset = q.get("preset");
+    const local = q.get("local") === "1" ? readLocal() : null;
     // Applied after the first paint, like the fetch-based loaders below.
     void Promise.resolve().then(() => {
-      if (local) {
-        const doc = local;
-        setDocs((d) => ({ [doc.id]: doc, ...d }));
-        setDocId(doc.id);
-      } else if (preset && FIXTURE_DOCS[preset]) setDocId(preset);
+      if (local) show(local);
+      else if (preset && FIXTURE_DOCS[preset]) setDocId(preset);
     });
+    const onLocal = () => {
+      const doc = readLocal();
+      if (doc) show(doc);
+    };
+    window.addEventListener(LOCAL_DOC_EVENT, onLocal);
+    return () => window.removeEventListener(LOCAL_DOC_EVENT, onLocal);
   }, []);
 
   // ?topic=<id> opens a curriculum lesson (F39), for example from the voice command "study hyperbola".
