@@ -7,6 +7,7 @@ import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../localDoc";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import TouchPad from "../../_preview/TouchPad";
 import TouchExport from "../../_preview/TouchExport";
+import EmbedButton from "../../_preview/EmbedButton";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
 import { useVoiceActions } from "../../_preview/VoiceControl";
@@ -323,6 +324,10 @@ export default function ExploreClient() {
       />
 
       <DiagramCanvas doc={doc} params={active ? params : undefined} cursor={active ? cursor : tourCursor} />
+      <EmbedButton
+        title={doc.meta.title}
+        source={CATEGORY_OF[doc.id] ? { preset: doc.id } : lesson && lesson.doc.id === doc.id ? { topic: lesson.id } : { doc }}
+      />
 
       {!active ? (
         <button type="button" onClick={() => void begin()} style={{ marginTop: "1rem" }}>

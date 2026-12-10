@@ -183,3 +183,9 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Data:** three tables (`study_tests`, `study_test_attempts`, `study_test_answers`) with RLS. The class's teacher reads, closes and deletes; clients cannot insert or update attempts or answers, so a score cannot be forged (checked live: a direct insert by the teacher is refused with 403). Attempts and answers leave with the student and with the class, and are in the teacher's data export.
 **Not yet:** a test page in the UI (the frontend team owns it) and starting a test by voice through the assistant.
 
+## ADR-035 Tactile JSON as an open standard, and a "hear this diagram" embed
+**Decision (2026-12-10):** the Tactile JSON v1 JSON Schema is served at `/schema/tactile-v1.json` for any origin, under the MIT licence. A new page, `/embed`, plays one diagram and may be framed by any website; every other page still refuses framing. The diagram travels in the link: a built in example or curriculum topic by id, any other diagram as base64url JSON in the URL fragment.
+**Why:** a blind student meets most diagrams outside Unseen, in a teacher's blog, a school portal or an online textbook. If those pages can carry a frame that plays the diagram, accessibility spreads without each site building it. Putting the diagram in the fragment means the server never receives it: nothing to store, moderate or delete, and no account.
+**Safety:** the embed page calls no API, has no forms (`form-action 'none'`), no camera or microphone, and sends no referrer. Its input is validated by the schema like any model output, and links over 60,000 characters are refused. Framing is limited to `/embed` by the header rules in `next.config.ts` (checked: a page on another origin can frame `/embed` but not `/reference/explore`).
+**Not yet:** a script tag that turns `<img>` diagrams on a page into players, and an oEmbed endpoint.
+

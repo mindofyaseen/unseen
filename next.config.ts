@@ -21,6 +21,16 @@ const csp = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+/** The "hear this diagram" player may be framed by any site (ADR-035); it calls no API and stores nothing. */
+const embedCsp = csp.replace("frame-ancestors 'none'", "frame-ancestors *").replace("form-action 'self'", "form-action 'none'");
+
+const embedHeaders = [
+  { key: "Content-Security-Policy", value: embedCsp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), gamepad=(self), geolocation=(), payment=()" },
+];
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -40,7 +50,11 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      // Every page except the embed player keeps frame-ancestors 'none' and X-Frame-Options DENY.
+      { source: "/((?!embed$|embed/).*)", headers: securityHeaders },
+      { source: "/embed", headers: embedHeaders },
+    ];
   },
 };
 

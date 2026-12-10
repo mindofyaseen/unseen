@@ -52,6 +52,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F45 | Draw by ear: a student says a graph, a series or parallel circuit or a triangle, and the engine builds it exactly with computed key points and opens it to explore, with no AI (ADR-032) | T0 | done | - | - |
 | F46 | Personal sound profile: pitch, pitch range, stereo or mono and curve speed, set on the Voice page or by voice ("lower the pitch", "mono"), kept in the browser (ADR-033) | T0 | done | - | - |
 | F47 | Accessible tests: a teacher builds a timed test from curriculum tasks, every student gets extra time (50 percent by default), the server grades and refuses late answers, the result is spoken (ADR-034). Backend done, page not built | T1 | backend done | - | - |
+| F48 | Open standard and embed: the Tactile JSON schema at a public URL, and a "hear this diagram" player any website can put in a frame; the diagram travels in the link and is never stored (ADR-035) | T1 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

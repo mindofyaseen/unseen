@@ -77,6 +77,12 @@ Kinds: `vertex`, `root`, `intercept`, `intersection`, `max`, `min`, `inflection`
 - The `schema` field is required. Breaking changes create `unseen.tactile/v2` with a migration function in `@unseen/tactile-schema`.
 - The JSON Schema file is published so other tools can adopt Tactile JSON as an open standard.
 
+## Open standard and embedding (ADR-035)
+
+- The JSON Schema (draft 2020-12) is served at `/schema/tactile-v1.json` on every Unseen environment, readable from any origin (`Access-Control-Allow-Origin: *`). Tactile JSON is free to use under the MIT licence.
+- Any web page can play a diagram with a frame: `<iframe src="https://<unseen host>/embed#doc=<base64url of the document's UTF-8 JSON>" title="Hear this diagram: <title>">`. `?preset=<id>` and `?topic=<curriculum id>` work too. `embedCode` and `embedUrl` in `@unseen/tactile-schema` build the code.
+- The document travels in the fragment (after `#`), which browsers never send to a server, so it is not stored or logged. Links longer than `SHARE_MAX_CHARS` (60,000 characters) are refused.
+
 ## Open questions
 
 - 3D primitives (`mesh`, `atom`, `bond`) for chemistry: design in Phase 2.

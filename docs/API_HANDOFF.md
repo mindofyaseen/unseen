@@ -245,6 +245,18 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - Curriculum helpers: `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`.
 - The teacher's data export includes `studyTests`, `studyTestAttempts` and `studyTestAnswers`. The Data API gives the teacher read and delete on their classes' tests and attempts, read on answers, and update of a test's `title` and `open`; attempts and answers are written only by the server.
 
+### Open standard and "hear this diagram" embed (implemented, ADR-035)
+
+| Route | Returns | Notes |
+|---|---|---|
+| `GET /schema/tactile-v1.json` | the Tactile JSON v1 JSON Schema (draft 2020-12) | any origin may read it; cached for an hour |
+| `/embed#doc=<text>`, `/embed?preset=<id>`, `/embed?topic=<id>` | a small player page | the only page any site may frame. It calls no API and stores nothing. "Play the whole curve", then "Explore with the keyboard" (the same keys as Explore) and the touch pad |
+
+- `@unseen/tactile-schema`: `encodeDocForUrl`, `decodeDocFromUrl` (never throws; refuses damaged or oversized text), `embedUrl`, `embedCode`, `SHARE_MAX_CHARS`, `type EmbedSource`.
+- `@unseen/engine`: `curvePoints(doc, elementId?, n?)` gives points along a function curve for a sweep (the challenge uses it too).
+- Explore has a "Copy embed code" button (`app/_preview/EmbedButton.tsx`, temporary UI): a preset or topic gives a short link, any other diagram goes in the fragment.
+- Every other page keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+
 ### SDK (planned shape)
 
 ```ts
@@ -368,3 +380,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Draw by ear (ADR-032). Voice action `build` and assistant tool `build`; outcome `not_built`. Engine `parseBuild`, `buildDoc`, `spokenToExpr`, `isBuildSpec`, `BUILD_LIMITS`, `BuildSpec`, `BuildResult`. `LOCAL_DOC_EVENT` in `app/reference/localDoc.ts`.
 - 2026-12-10: Personal sound profile (ADR-033). Voice action `setSound` (also chosen by the model); `Explorer.setSonify`. Engine `SoundProfile`, `SOUND_CHANGES`, `applySoundChange`, `sonifyFor`, `sweepSeconds`, `cleanSoundProfile`, `describeSoundProfile`, `soundChange`. Client `app/_preview/soundProfile.ts`.
 - 2026-12-10: Accessible tests in study classes (ADR-034). Teacher routes `/api/study-classes/{code}/tests` and `/tests/{id}`; student routes `GET /api/study/tests` and `POST /api/study/tests/{id}` (`start`, `answer`, `finish`). Curriculum `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`. Tables `study_tests`, `study_test_attempts`, `study_test_answers`.
+- 2026-12-10: Open standard and embed (ADR-035). `GET /schema/tactile-v1.json`, the `/embed` player page, `encodeDocForUrl`, `decodeDocFromUrl`, `embedUrl`, `embedCode`, `SHARE_MAX_CHARS` in `@unseen/tactile-schema`, `curvePoints` in `@unseen/engine`.
