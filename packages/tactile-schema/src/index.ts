@@ -44,3 +44,5 @@ export function tactileJsonSchema(): Record<string, unknown> {
     unknown
   >;
 }
+
+export * from "./share";

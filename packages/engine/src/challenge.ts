@@ -8,6 +8,19 @@ import { DEFAULT_SONIFY, normalizedDistance, xToPan, yToFrequency, type SonifyCo
  * sound alone, lock a guess, then see how close you were. Pure logic, no timers or audio.
  */
 
+/**
+ * Points along a function curve of the document (the one with `elementId`, else the first), for
+ * playing the whole curve as one sweep. Empty when the document has no function curve.
+ */
+export function curvePoints(doc: TactileDoc, elementId?: string, n = 120): Vec2[] {
+  const el = doc.elements.find((e) => e.id === elementId && e.type === "function") ?? doc.elements.find((e) => e.type === "function");
+  if (!el || el.type !== "function") return [];
+  const { x } = doc.space;
+  const a = Math.max(x.min, el.domain?.[0] ?? x.min);
+  const b = Math.min(x.max, el.domain?.[1] ?? x.max);
+  return sample(functionOf(el.expr, paramScope(doc.params)), a, b, n).filter(([, y]) => Number.isFinite(y));
+}
+
 export interface ChallengeSpec {
   /** Which landmark kind to find. */
   target: LandmarkKind;
@@ -147,13 +160,7 @@ export class BlindfoldChallenge {
 
   /** Points along the curve the target lies on, left to right, for the reveal sweep. */
   targetCurve(n = 120): Vec2[] {
-    const id = this.target.on?.[0];
-    const el = this.doc.elements.find((e) => e.id === id && e.type === "function") ?? this.doc.elements.find((e) => e.type === "function");
-    if (!el || el.type !== "function") return [];
-    const { x } = this.doc.space;
-    const a = Math.max(x.min, el.domain?.[0] ?? x.min);
-    const b = Math.min(x.max, el.domain?.[1] ?? x.max);
-    return sample(functionOf(el.expr, paramScope(this.doc.params)), a, b, n);
+    return curvePoints(this.doc, this.target.on?.[0], n);
   }
 
   get started(): boolean {
