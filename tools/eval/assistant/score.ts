@@ -47,8 +47,10 @@ export async function scoreCase(run: typeof Run, c: SentenceCase, chooseIntent: 
   const latencyMs = Date.now() - started;
   const skipped = needed && !chooseIntent;
   const got = r.outcome === "not_understood" || r.outcome === "blocked_input" ? null : r.tool;
-  const answerOk = !c.answer || r.via !== "engine" ? true : r.say.includes(c.answer);
-  const ok = !skipped && got === c.tool && answerOk && (!c.answer || r.via === "engine" || chooseIntent !== null);
+  // Engine answers and built diagrams are computed, so their spoken reply is checked too.
+  const computed = r.via === "engine" || c.tool === "build";
+  const answerOk = !c.answer || !computed ? true : r.say.includes(c.answer);
+  const ok = !skipped && got === c.tool && answerOk && (!c.answer || computed || chooseIntent !== null);
   return { text: c.text, expected: c.tool, got, via: r.via, skipped, ok, say: r.say, latencyMs, costMicros: r.costMicros };
 }
 

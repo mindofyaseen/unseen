@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { VOICE_HELP, VOICE_ROUTES, applyVoiceChange, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { VOICE_HELP, VOICE_ROUTES, applyVoiceChange, buildDoc, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
 import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
 
@@ -96,6 +97,16 @@ export default function VoiceControl() {
 
   /** Run one whitelisted action. `said` is the assistant's own reply, when it gave one. */
   async function run(action: VoiceAction, said?: string) {
+    if (action.kind === "build") {
+      // Draw by ear: the engine builds the exact diagram here, then Explore opens it.
+      const built = buildDoc(action.spec);
+      say(said ?? built.say);
+      if (!built.ok) return;
+      sessionStorage.setItem(LOCAL_DOC_KEY, JSON.stringify(built.doc));
+      if (path === "/reference/explore") window.dispatchEvent(new Event(LOCAL_DOC_EVENT));
+      router.push("/reference/explore?local=1");
+      return;
+    }
     if (action.kind === "openTopic") {
       say(said ?? confirmAction(action));
       router.push(`/reference/explore?topic=${encodeURIComponent(action.topic)}`);

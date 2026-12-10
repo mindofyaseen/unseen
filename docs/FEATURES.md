@@ -49,6 +49,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F42 | Ask the diagram: exact spoken answers for slope, roots, vertex, current, power, angles, sides and area, computed by the engine with no model (ADR-029) | T0 | done | - | - |
 | F43 | Assistant memory and spoken voice changes: "continue where I left off", "what was I studying", "speak slower", "use a male voice", all kept in the browser (ADR-030) | T0 | done | - | - |
 | F44 | Curve fit repair: a graph traced from a photo with no printed equation becomes the exact line, parabola, exponential or sine wave when the points fit one closely, so the student hears exact roots and turning points (ADR-031) | T0 | done | - | - |
+| F45 | Draw by ear: a student says a graph, a series or parallel circuit or a triangle, and the engine builds it exactly with computed key points and opens it to explore, with no AI (ADR-032) | T0 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

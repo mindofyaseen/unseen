@@ -1,4 +1,5 @@
 import type { Command, StepScale } from "./explorer";
+import { isBuildSpec, parseBuild, type BuildSpec } from "./build";
 
 /**
  * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
@@ -38,7 +39,9 @@ export type VoiceAction =
   /** Open a curriculum lesson (F39). The id is checked against the curriculum before it is run. */
   | { kind: "openTopic"; topic: string; title: string }
   /** Change how the app speaks: slower, faster, normal speed, a male or a female voice. Kept in this browser. */
-  | { kind: "setVoice"; change: VoiceChange };
+  | { kind: "setVoice"; change: VoiceChange }
+  /** Draw by ear: build an exact diagram from a spoken description (`build.ts`). */
+  | { kind: "build"; spec: BuildSpec };
 
 /** The voice changes a phrase can ask for. */
 export const VOICE_CHANGES = ["slower", "faster", "normalSpeed", "male", "female"] as const;
@@ -102,6 +105,9 @@ function voiceChange(t: string): VoiceChange | null {
 export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): VoiceAction | null {
   const t = normalizePhrase(raw);
   if (!t) return null;
+  // "Plot y equals x squared", "build a circuit with a 9 volt battery and a 100 ohm resistor".
+  const spec = parseBuild(raw);
+  if (spec) return { kind: "build", spec };
   const cmd = (command: Command): VoiceAction => ({ kind: "command", command });
   const topic = (phrase: string): VoiceAction | null => {
     const found = options.resolveTopic?.(phrase);
@@ -230,6 +236,8 @@ export function isVoiceAction(value: unknown, isTopic?: (id: string) => boolean)
       return Object.keys(a).length === 2 && (VOICE_CHANGES as readonly unknown[]).includes((a as { change?: unknown }).change);
     case "askTutor":
       return typeof a.question === "string" && a.question.length > 0 && a.question.length <= 300;
+    case "build":
+      return Object.keys(a).length === 2 && isBuildSpec((a as { spec?: unknown }).spec);
     case "openTopic":
       return (
         typeof a.topic === "string" &&
@@ -261,6 +269,8 @@ export function confirmAction(a: VoiceAction): string {
       return `Opening ${VOICE_ROUTES.find((r) => r.id === a.route)!.label}.`;
     case "askTutor":
       return "Asking the tutor.";
+    case "build":
+      return "Building it.";
     case "openTopic":
       return `Opening the lesson: ${a.title}.`;
     case "help":

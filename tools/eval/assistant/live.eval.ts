@@ -21,7 +21,7 @@ const RESULTS = join(here, "..", "results");
 const enabled = process.env.UNSEEN_EVAL === "1";
 
 describe.skipIf(!enabled)("assistant test set (live model)", () => {
-  it("scores all 100 sentences", async () => {
+  it("scores all 106 sentences", async () => {
     const { runAssistant } = await import("../../../server/ai/assistant");
     const { chooseIntent } = await import("../../../server/ai/voiceintent");
     const results: CaseResult[] = [];
