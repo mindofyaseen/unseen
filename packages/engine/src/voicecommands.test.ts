@@ -55,6 +55,7 @@ describe("voice commands", () => {
     expect(isVoiceAction({ kind: "eval", code: "x" })).toBe(false);
     expect(isVoiceAction({ kind: "askTutor", question: "x".repeat(301) })).toBe(false);
     expect(VOICE_ROUTES.every((r) => r.href.startsWith("/"))).toBe(true);
+    expect(parseVoiceCommand("open surfaces")).toEqual({ kind: "navigate", route: "surface" });
   });
 
   describe("curriculum lessons", () => {

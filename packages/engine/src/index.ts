@@ -129,3 +129,4 @@ export {
   type StereoMode,
   type SweepSpeed,
 } from "./soundprofile";
+export { SURFACE_LIMITS, SURFACE_PRESETS, Surface, buildSurface, type GridPoint, type SurfaceResult, type SurfaceShape, type SurfaceSpec, type SurfaceTone } from "./surface";

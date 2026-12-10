@@ -45,6 +45,15 @@ export const NAV: NavItem[] = [
     ],
   },
   {
+    href: "/reference/surface",
+    label: "Surfaces",
+    steps: [
+      "Type z = f(x, y), for example x^2 - y^2, or pick a bowl, a dome or a saddle.",
+      "Walk the surface with the arrow keys. Height is pitch: high notes are high ground.",
+      "Press R or C to hear a whole row or column, Enter to hear which way is uphill.",
+    ],
+  },
+  {
     href: "/reference/library",
     label: "Library",
     steps: ["Search diagrams that teachers have published.", "Open any result to explore it by sound."],
