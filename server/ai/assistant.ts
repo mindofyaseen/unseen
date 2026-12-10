@@ -1,6 +1,6 @@
 import "server-only";
 import { matchTopic } from "@unseen/curriculum";
-import { ASSISTANT_HELP, confirmAction, parseVoiceCommand, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import { ASSISTANT_HELP, answerExactly, confirmAction, parseVoiceCommand, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
@@ -10,8 +10,10 @@ import { chooseIntent } from "./voiceintent";
  *
  * 1. The free grammar first: simple commands ("next", "where am I", "open the library") need no model.
  * 2. Otherwise a small model picks one action from the same whitelist (`chooseIntent`).
- * 3. A question about the open diagram goes to the grounded tutor, which answers from the
- *    diagram's checked facts and is checked again by the guardrail.
+ * 3. A question about the open diagram is answered exactly by the engine when it can be computed
+ *    (slope, roots, current, angles: ADR-029), with no model at all. Other diagram questions go to
+ *    the grounded tutor, which answers from the diagram's checked facts and is checked again by the
+ *    guardrail.
  * 4. Every other action goes back to the browser to run, with a short spoken confirmation.
  *
  * The assistant never invents an action, a page or a number. The student's words are never
@@ -37,8 +39,8 @@ export interface AssistantReply {
   tool: AssistantToolId | null;
   /** A key point to move the sound cursor to. */
   focus: { id: string; at: [number, number] } | null;
-  /** grammar: no model was used. model: the model chose. */
-  via: "grammar" | "model" | "none";
+  /** grammar or engine: no model was used. model: the model chose. */
+  via: "grammar" | "engine" | "model" | "none";
   outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "not_understood";
   costMicros: number;
 }
@@ -66,6 +68,12 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
   // The grammar sends any question to the tutor; here the model decides, because "what homework do
   // I have" is not about the diagram. Only an explicit "ask the tutor ..." skips the model.
   if (action?.kind === "askTutor" && !/^\W*(ask|tutor)\b/i.test(text)) action = null;
+  // A question the engine can compute needs no model at all (ADR-029).
+  const exact = (q: string) => (input.doc ? answerExactly(input.doc.doc, q, { params: input.params, cursor: input.cursor ?? null }) : null);
+  if (!action || action.kind === "askTutor") {
+    const hit = exact(action?.kind === "askTutor" ? action.question : text);
+    if (hit) return { say: hit.say, action: null, tool: "ask_diagram", focus: hit.focus, via: "engine", outcome: "answered", costMicros };
+  }
   if (!action) {
     const intent = await deps.chooseIntent(text, input.deadline);
     costMicros += intent.costMicros;
@@ -77,6 +85,8 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
 
   if (action.kind === "askTutor") {
     if (!input.doc) return { say: NO_DIAGRAM, action: null, tool: "ask_diagram", focus: null, via, outcome: "no_diagram", costMicros };
+    const computed = via === "model" ? exact(action.question) : null;
+    if (computed) return { say: computed.say, action: null, tool: "ask_diagram", focus: computed.focus, via, outcome: "answered", costMicros };
     const answer = await deps.askTutor({
       doc: input.doc.doc,
       title: input.doc.title,

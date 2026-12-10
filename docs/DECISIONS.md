@@ -143,3 +143,9 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Rule for growth:** a new feature reaches students as a new assistant tool with its action, never as a new screen.
 **Why not a general chat bot:** a free chat model can invent numbers and pages. Here the model only chooses from a fixed list, numbers come from the engine or the checked facts, and the browser runs only whitelisted actions.
 **Known gaps:** every question costs one model call before the tutor (about 1 to 3 seconds). The tool choice is not yet measured; a test set of sample sentences is the next step.
+
+## ADR-029 Ask the diagram: exact answers computed by the engine
+**Decision (2026-12-10):** a question about the open diagram that has an exact answer (the slope at a point, the roots, the vertex, the value at x, where two curves meet, the current through R2, the power used, the voltage across a part, an angle, a side, the area or the perimeter) is answered by the engine, not by a model. `answerExactly(doc, question, { params, cursor })` in `packages/engine/src/askdiagram.ts` reads the question with simple patterns, computes the answer with the function sampler, the circuit solver or the polygon measures, and returns a spoken sentence and a point to move the cursor to.
+**Order:** the assistant tries it on the student's own words first, so these questions cost nothing and need no model. When the model rewrites a question for the tutor, the rewritten question is tried again. Only a question the engine cannot compute goes to the grounded tutor.
+**Why:** a wrong number is worse than no answer. The engine cannot invent a number, and it is free and instant.
+**Rule:** when the engine is not sure what is asked (for example "what is the current" in a circuit with several parts and no part named), it returns nothing and the tutor answers. It never guesses.
