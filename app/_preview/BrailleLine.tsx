@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { brailleGraph } from "@unseen/braille";
 import type { Explorer } from "@unseen/engine";
 
 const KEY = "unseen.brailleCells";
 const SIZES = [14, 20, 32, 40, 80] as const;
+
+function savedCells(): number {
+  try {
+    const saved = Number(localStorage.getItem(KEY));
+    return (SIZES as readonly number[]).includes(saved) ? saved : 40;
+  } catch {
+    return 40;
+  }
+}
 
 /**
  * The traced curve as one line of 8-dot Braille, for refreshable Braille displays (ADR-040).
@@ -14,17 +23,13 @@ const SIZES = [14, 20, 32, 40, 80] as const;
  * The filled column is the cursor. It redraws whenever the cursor or a parameter changes.
  */
 export default function BrailleLine({ explorer, cursor, params }: { explorer: () => Explorer | null; cursor: unknown; params: unknown }) {
-  const [cells, setCells] = useState<number>(40);
-  const [line, setLine] = useState("");
-
-  useEffect(() => {
-    const saved = Number(localStorage.getItem(KEY));
-    if ((SIZES as readonly number[]).includes(saved)) setCells(saved);
-  }, []);
-
-  useEffect(() => {
+  const [cells, setCells] = useState<number>(savedCells);
+  // Redrawn when the cursor or a parameter moves (both are dependencies on purpose).
+  const line = useMemo(() => {
+    void cursor;
+    void params;
     const s = explorer()?.sampleCurve(cells * 2);
-    setLine(s ? brailleGraph(s.ys, { cells, yMin: s.yMin, yMax: s.yMax, cursor: s.cursor }) : "");
+    return s ? brailleGraph(s.ys, { cells, yMin: s.yMin, yMax: s.yMax, cursor: s.cursor }) : "";
   }, [explorer, cursor, params, cells]);
 
   if (!line) return null;
