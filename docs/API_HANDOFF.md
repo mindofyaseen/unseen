@@ -278,6 +278,14 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `/offline` lists what works without a connection. Any new feature that needs the server must fail with a plain spoken message when `navigator.onLine` is false.
 - Equation to Tactile calls `docFromEquations` and `verifyTactileDoc` in the browser when offline; online it still uses `POST /api/diagrams/from-equation`.
 
+### Urdu speech (implemented, ADR-039)
+
+- `@unseen/engine` exports `toUrdu(text)`, `speechFor(text, language?)` (returns `{ text, spokenText, lang, voice }`), `urduVoice()`, `preferredSpeechLanguage()`, `SPEECH_LANGUAGES` and `SPEECH_LANGUAGE_KEY`.
+- `SpeechBridge` speaks the chosen language when its `lang` option is unset. Live regions get the Urdu text and `lang="ur"`. Pass `lang` to force a language.
+- Any speech that does not go through `SpeechBridge` should use `speechFor` so it follows the choice.
+- `VoiceSettings.speechLanguage` is `"en"` or `"ur"`; saving it also writes `SPEECH_LANGUAGE_KEY`. The voice actions `setVoice` with `change: "urdu"` or `"english"` switch it.
+- New engine phrases that are spoken often should get a template in `urdu.ts` with a test.
+
 ### SDK (planned shape)
 
 ```ts
@@ -405,3 +413,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: 3D surfaces (ADR-036). `buildSurface`, `Surface`, `SURFACE_PRESETS`, `SURFACE_LIMITS` in `@unseen/engine`; the `/reference/surface` page; voice route `surface`.
 - 2026-12-10: Page to lesson (ADR-037). `POST /api/ai/page`; `PageReading`, `buildPageLesson`, `diagramHint`, `PAGE_LIMITS` in `@unseen/curriculum`; `/reference/page-lesson`; voice route `page`; Photo helpers moved to `app/reference/photo/pipeline.ts`.
 - 2026-12-10: Offline mode (ADR-038). `public/sw.js`, `app/OfflineSupport.tsx`, the `/offline` page; Equation builds locally when offline.
+- 2026-12-10: Urdu speech (ADR-039). `toUrdu`, `speechFor`, `VoiceSettings.speechLanguage`, voice changes `urdu` and `english`.

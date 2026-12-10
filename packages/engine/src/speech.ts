@@ -1,4 +1,5 @@
 import type { Explorer, Speech } from "./explorer";
+import { speechFor } from "./urdu";
 
 /**
  * Speech output bridge (ADR-009). Browser only.
@@ -17,6 +18,7 @@ export interface SpeechBridgeOptions {
   politeRegion?: HTMLElement | null;
   /** Live region for direct answers (aria-live="assertive"). */
   assertiveRegion?: HTMLElement | null;
+  /** Force a BCP 47 language. Unset: the language chosen in this browser (English or Urdu, ADR-039). */
   lang?: string;
   rate?: number;
 }
@@ -55,21 +57,35 @@ export class SpeechBridge {
 
   say(speech: Speech): void {
     this.last = speech;
+    const out = this.localize(speech.text);
     const region = speech.priority === "assertive" ? this.options.assertiveRegion : this.options.politeRegion;
     if (region) {
       // Clearing first makes screen readers announce a repeated identical message.
       region.textContent = "";
+      region.lang = out.regionLang;
       setTimeout(() => {
-        region.textContent = speech.text;
+        region.textContent = out.text;
       }, 30);
     }
     if (this.options.mode === "voice" && typeof speechSynthesis !== "undefined") {
       if (speech.priority === "assertive") speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(speech.text);
-      u.lang = this.options.lang ?? "en-US";
-      u.rate = this.options.rate ?? 1.05;
-      speechSynthesis.speak(u);
+      speechSynthesis.speak(this.utterance(out));
     }
+  }
+
+  /** The text for the live regions and the utterance settings, in the chosen language. */
+  private localize(text: string) {
+    if (this.options.lang) return { text, regionLang: this.options.lang, spokenText: text, lang: this.options.lang, voice: null };
+    const s = speechFor(text);
+    return { ...s, regionLang: s.text === text ? "en" : "ur" };
+  }
+
+  private utterance(out: { spokenText: string; lang: string; voice: SpeechSynthesisVoice | null }): SpeechSynthesisUtterance {
+    const u = new SpeechSynthesisUtterance(out.spokenText);
+    u.lang = out.lang;
+    if (out.voice) u.voice = out.voice;
+    u.rate = this.options.rate ?? 1.05;
+    return u;
   }
 
   /**
@@ -82,11 +98,13 @@ export class SpeechBridge {
     if (this.options.mode === "voice" && typeof speechSynthesis !== "undefined") {
       return new Promise((resolve) => {
         this.last = { text, priority } as Speech;
+        const out = this.localize(text);
         const region = priority === "assertive" ? this.options.assertiveRegion : this.options.politeRegion;
-        if (region) region.textContent = text;
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = this.options.lang ?? "en-US";
-        u.rate = this.options.rate ?? 1.05;
+        if (region) {
+          region.lang = out.regionLang;
+          region.textContent = out.text;
+        }
+        const u = this.utterance(out);
         const done = () => resolve();
         u.onend = done;
         u.onerror = done;

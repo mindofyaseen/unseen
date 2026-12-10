@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { VOICE_HELP, VOICE_ROUTES, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { VOICE_HELP, VOICE_ROUTES, speechFor, urduVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
 import { loadSoundProfile, saveSoundProfile } from "./soundProfile";
@@ -84,11 +84,15 @@ export default function VoiceControl() {
 
   /** Reply: always in the live region; also aloud with self-voicing. */
   function say(text: string) {
+    const out = speechFor(text);
     setReply("");
-    requestAnimationFrame(() => setReply(text));
+    requestAnimationFrame(() => setReply(out.text));
     if (settingsRef.current.selfVoicing && typeof speechSynthesis !== "undefined") {
       speechSynthesis.cancel();
-      speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      const u = new SpeechSynthesisUtterance(out.spokenText);
+      u.lang = out.lang;
+      if (out.voice) u.voice = out.voice;
+      speechSynthesis.speak(u);
     }
   }
 
@@ -121,6 +125,14 @@ export default function VoiceControl() {
       return;
     }
     if (action.kind === "help") return say(VOICE_HELP);
+    if (action.kind === "setVoice" && (action.change === "urdu" || action.change === "english")) {
+      const language = action.change === "urdu" ? "ur" : "en";
+      if (settingsRef.current.speechLanguage === language) return say("That is already the setting.");
+      // Polly has no Urdu voice, so Urdu always speaks through the device voice or screen reader.
+      saveVoiceSettings(language === "ur" ? { speechLanguage: "ur", narrator: "system" } : { speechLanguage: "en" });
+      if (language === "ur" && !urduVoice()) return say("Speaking Urdu. This device has no Urdu voice, so screen readers get Urdu and the browser voice stays English. Edge and Android phones have Urdu voices.");
+      return say(confirmAction(action));
+    }
     if (action.kind === "setVoice") {
       const before = settingsRef.current;
       const next = applyVoiceChange(before, action.change);
@@ -249,7 +261,7 @@ export default function VoiceControl() {
           {listening ? "Listening" : "Speak a command"}
         </button>
       )}
-      <div className="sr-only" role="status" aria-live="polite">
+      <div className="sr-only" role="status" aria-live="polite" lang={/[؀-ۿ]/.test(reply) ? "ur" : undefined}>
         {reply}
       </div>
     </>

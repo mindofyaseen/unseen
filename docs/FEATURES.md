@@ -56,6 +56,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F49 | Hear a 3D surface: walk z = f(x, y) with the arrow keys, height is pitch, rows and columns as sweeps, uphill direction and shape found by the engine (ADR-036) | T1 | done | - | - |
 | F50 | Whole textbook page to an audio lesson: one photo read in order, equations spoken in words, each diagram converted on request, a curriculum question at the end (ADR-037) | T1 | done | - | - |
 | F51 | Offline mode: curriculum, practice, Explore, Equation, Surfaces and the challenge work with no connection; a notice says what needs the internet (ADR-038) | T1 | done | - | - |
+| F52 | Urdu speech: positions, key points, modes and voice replies spoken in Urdu through screen readers or the device Urdu voice; "speak Urdu" by voice (ADR-039) | T1 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
