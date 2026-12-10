@@ -40,6 +40,8 @@ export const LIMITS = {
   tutorQuestion: { bucket: "tutor_question", max: 300, windowSec: 3600 },
   /** Free form voice commands per network per hour (one small Nova call each; most phrases never reach the server). */
   voiceIntent: { bucket: "voice_intent", max: 600, windowSec: 3600 },
+  /** Assistant turns per network per hour (ADR-028). Simple commands cost nothing; others make one or two model calls. */
+  assistant: { bucket: "assistant", max: 600, windowSec: 3600 },
   /** Touch copy download beacons per network per hour (Impact Dashboard counts). */
   impactEvent: { bucket: "impact_event", max: 120, windowSec: 3600 },
   /** Maintenance (retention cleanup and tour pre-warm) runs on the first two health pings of each day. */

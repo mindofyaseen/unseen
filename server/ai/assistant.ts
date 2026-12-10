@@ -1,0 +1,96 @@
+import "server-only";
+import { matchTopic } from "@unseen/curriculum";
+import { ASSISTANT_HELP, confirmAction, parseVoiceCommand, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import type { TactileDoc } from "@unseen/tactile-schema";
+import { askTutor, type TutorTurn } from "./tutor";
+import { chooseIntent } from "./voiceintent";
+
+/**
+ * The personal assistant (ADR-028): one entry point for everything a student asks.
+ *
+ * 1. The free grammar first: simple commands ("next", "where am I", "open the library") need no model.
+ * 2. Otherwise a small model picks one action from the same whitelist (`chooseIntent`).
+ * 3. A question about the open diagram goes to the grounded tutor, which answers from the
+ *    diagram's checked facts and is checked again by the guardrail.
+ * 4. Every other action goes back to the browser to run, with a short spoken confirmation.
+ *
+ * The assistant never invents an action, a page or a number. The student's words are never
+ * stored or logged.
+ */
+
+export interface AssistantInput {
+  text: string;
+  /** The diagram the student has open, already loaded from a trusted source. */
+  doc?: { doc: TactileDoc; title?: string } | null;
+  history?: TutorTurn[];
+  params?: Record<string, number>;
+  cursor?: [number, number] | null;
+  deadline: number;
+}
+
+export interface AssistantReply {
+  /** What to say to the student. */
+  say: string;
+  /** An action for the browser to run, or null when the reply is only spoken. */
+  action: VoiceAction | null;
+  /** The tool that handled the request, or null when nothing fit. */
+  tool: AssistantToolId | null;
+  /** A key point to move the sound cursor to. */
+  focus: { id: string; at: [number, number] } | null;
+  /** grammar: no model was used. model: the model chose. */
+  via: "grammar" | "model" | "none";
+  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "not_understood";
+  costMicros: number;
+}
+
+const resolveTopic = (phrase: string) => {
+  const t = matchTopic(phrase);
+  return t ? { id: t.id, title: t.title } : null;
+};
+
+export const NOT_UNDERSTOOD = "Sorry, I did not understand that. You can say help to hear what I can do.";
+export const NO_DIAGRAM = "I can answer that once a diagram is open. Say teach me and a topic, or open the library to find a diagram.";
+
+export interface AssistantDeps {
+  chooseIntent: typeof chooseIntent;
+  askTutor: typeof askTutor;
+}
+
+const realDeps: AssistantDeps = { chooseIntent, askTutor };
+
+export async function runAssistant(input: AssistantInput, deps: AssistantDeps = realDeps): Promise<AssistantReply> {
+  const text = input.text.replace(/\s+/g, " ").trim().slice(0, 300);
+  let costMicros = 0;
+  let via: AssistantReply["via"] = "grammar";
+  let action = parseVoiceCommand(text, { resolveTopic });
+  // The grammar sends any question to the tutor; here the model decides, because "what homework do
+  // I have" is not about the diagram. Only an explicit "ask the tutor ..." skips the model.
+  if (action?.kind === "askTutor" && !/^\W*(ask|tutor)\b/i.test(text)) action = null;
+  if (!action) {
+    const intent = await deps.chooseIntent(text, input.deadline);
+    costMicros += intent.costMicros;
+    if (intent.outcome === "blocked_input") return { say: NOT_UNDERSTOOD, action: null, tool: null, focus: null, via: "model", outcome: "blocked_input", costMicros };
+    action = intent.action;
+    via = "model";
+  }
+  if (!action) return { say: NOT_UNDERSTOOD, action: null, tool: null, focus: null, via: via === "model" ? "model" : "none", outcome: "not_understood", costMicros };
+
+  if (action.kind === "askTutor") {
+    if (!input.doc) return { say: NO_DIAGRAM, action: null, tool: "ask_diagram", focus: null, via, outcome: "no_diagram", costMicros };
+    const answer = await deps.askTutor({
+      doc: input.doc.doc,
+      title: input.doc.title,
+      question: action.question,
+      history: input.history ?? [],
+      params: input.params,
+      cursor: input.cursor ?? null,
+      deadline: input.deadline,
+    });
+    costMicros += answer.costMicros;
+    const outcome = answer.outcome === "answered" ? "answered" : answer.outcome === "blocked_input" ? "blocked_input" : "not_grounded";
+    return { say: answer.answer, action: null, tool: "ask_diagram", focus: answer.focus, via, outcome, costMicros };
+  }
+
+  const say = action.kind === "help" ? ASSISTANT_HELP : confirmAction(action);
+  return { say, action, tool: toolForAction(action), focus: null, via, outcome: "done", costMicros };
+}
