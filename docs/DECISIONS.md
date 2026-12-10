@@ -149,3 +149,9 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Order:** the assistant tries it on the student's own words first, so these questions cost nothing and need no model. When the model rewrites a question for the tutor, the rewritten question is tried again. Only a question the engine cannot compute goes to the grounded tutor.
 **Why:** a wrong number is worse than no answer. The engine cannot invent a number, and it is free and instant.
 **Rule:** when the engine is not sure what is asked (for example "what is the current" in a circuit with several parts and no part named), it returns nothing and the tutor answers. It never guesses.
+
+## ADR-030 The assistant remembers in the browser, and changes the voice by voice
+**Decision (2026-12-10):** the assistant remembers the student's recent lessons (at most 5 topic ids) in the student's own browser (`localStorage`, key `unseen.memory`). Each assistant request may carry a copy. "Continue where I left off" reopens the newest lesson and "what was I studying" names the last three, with no model. "Speak slower", "speak faster", "normal speed", "use a male voice" and "use a female voice" are a new whitelisted action, `setVoice`, which changes the voice settings in the browser.
+**Why in the browser:** no account is needed, nothing about the student is stored on the server, and the memory is gone when the student clears the browser. The server checks every id against the curriculum and never stores the memory.
+**Why a whitelisted action:** a phrase still cannot do more than the settings page can. A gender change keeps the language and, when it can, the accent and style.
+**Not done:** the level and practice progress are not sent yet; the curriculum progress store (F40) already keeps them in the same browser.

@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { VOICE_HELP, VOICE_ROUTES, confirmAction, isVoiceAction, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
-import { playUrl, useVoiceSettings } from "./voiceSettings";
+import { VOICE_HELP, VOICE_ROUTES, applyVoiceChange, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { loadMemory } from "./assistantMemory";
+import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
 
 /**
  * Voice control and self-voicing (ADR-022). Temporary preview UI; the 3D frontend keeps the contract:
  * - Push to talk: the "Speak a command" button, or the V key outside text fields. The browser's
- *   speech recognition gives text; `parseVoiceCommand` maps it, and unknown phrases go to
- *   `POST /api/voice-intent`. Either way the result is one whitelisted `VoiceAction`.
+ *   speech recognition gives text; `parseVoiceCommand` maps it, and unknown phrases go to the
+ *   personal assistant, `POST /api/assistant` (ADR-028), with the recent lessons from this browser
+ *   (ADR-030). Either way the result is a spoken reply and at most one whitelisted `VoiceAction`.
+ * - "Speak slower" and "use a male voice" (`setVoice`) change the voice settings here.
  * - "Study grade 11 hyperbola" opens a curriculum lesson (F39): `openTopic` goes to
  *   `/reference/explore?topic=<id>`, and only ids the curriculum knows are accepted.
  * - The action is sent as a cancelable `unseen:voice` window event. A page that can run it calls
@@ -86,26 +89,37 @@ export default function VoiceControl() {
     }
   }
 
-  async function run(action: VoiceAction) {
+  /** Offer an action to the page; true when the page ran it. */
+  function dispatch(action: VoiceAction): boolean {
+    return !window.dispatchEvent(new CustomEvent(VOICE_EVENT, { detail: action, cancelable: true }));
+  }
+
+  /** Run one whitelisted action. `said` is the assistant's own reply, when it gave one. */
+  async function run(action: VoiceAction, said?: string) {
     if (action.kind === "openTopic") {
-      say(confirmAction(action));
+      say(said ?? confirmAction(action));
       router.push(`/reference/explore?topic=${encodeURIComponent(action.topic)}`);
       return;
     }
     if (action.kind === "navigate") {
       const r = VOICE_ROUTES.find((x) => x.id === action.route)!;
-      say(confirmAction(action));
+      say(said ?? confirmAction(action));
       router.push(r.href);
       return;
     }
     if (action.kind === "help") return say(VOICE_HELP);
+    if (action.kind === "setVoice") {
+      const before = settingsRef.current;
+      const next = applyVoiceChange(before, action.change);
+      if (next.speed === before.speed && next.voice === before.voice) return say("That is already the setting.");
+      saveVoiceSettings(next);
+      return say(confirmAction(action));
+    }
     if (action.kind === "stop") {
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
       audioRef.current?.pause();
     }
-    const event = new CustomEvent(VOICE_EVENT, { detail: action, cancelable: true });
-    const handled = !window.dispatchEvent(event);
-    if (handled) {
+    if (dispatch(action)) {
       const c = confirmAction(action);
       if (c) say(c);
     } else if (PAGE_LEVEL.has(action.kind)) {
@@ -114,16 +128,21 @@ export default function VoiceControl() {
   }
 
   async function understand(phrase: string) {
-    const local = parseVoiceCommand(phrase, { resolveTopic });
-    if (local) return run(local);
-    const res = await fetch("/api/voice-intent", {
+    // "Continue where I left off" needs the memory, so it always goes to the assistant.
+    const local = memoryIntent(phrase) ? null : parseVoiceCommand(phrase, { resolveTopic });
+    // A question goes to the page's tutor when there is one (it answers exact questions offline);
+    // otherwise to the assistant, because "what homework do I have" is not about a diagram.
+    if (local?.kind === "askTutor" && dispatch(local)) return;
+    if (local && local.kind !== "askTutor") return run(local);
+    const res = await fetch("/api/assistant", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ phrase: phrase.slice(0, 200) }),
+      body: JSON.stringify({ text: phrase.slice(0, 300), memory: loadMemory() }),
     }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { action?: unknown } | null;
-    if (res?.ok && isVoiceAction(body?.action, isTopic)) return run(body.action);
-    say(`Sorry, I did not catch that. Say help to hear what you can say.`);
+    const body = (await res?.json().catch(() => null)) as { say?: unknown; action?: unknown } | null;
+    const said = typeof body?.say === "string" && body.say ? body.say : undefined;
+    if (res?.ok && isVoiceAction(body?.action, isTopic)) return run(body.action, said);
+    say(res?.ok && said ? said : "Sorry, I did not catch that. Say help to hear what you can say.");
   }
 
   function listen() {

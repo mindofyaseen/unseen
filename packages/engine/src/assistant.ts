@@ -42,10 +42,10 @@ export const ASSISTANT_TOOLS: readonly AssistantTool[] = [
     actions: ["command", "start", "lock", "repeat", "stop", "playTour"],
   },
   { id: "ask_diagram", examples: ["what is the highest point", "where does the curve cross zero"], feature: "AI Tutor, grounded in the diagram", actions: ["askTutor"] },
-  { id: "study", examples: ["teach me hyperbolas", "study grade 11 capacitors"], feature: "Curriculum lessons and practice", actions: ["openTopic"] },
+  { id: "study", examples: ["teach me hyperbolas", "study grade 11 capacitors", "continue where I left off"], feature: "Curriculum lessons and practice", actions: ["openTopic"] },
   { id: "homework", examples: ["what homework do I have", "open my homework"], feature: "Solve and Draw Back homework", actions: ["navigate"] },
   { id: "join_class", examples: ["join a class", "join my live class"], feature: "Live Classroom", actions: ["navigate"] },
-  { id: "settings", examples: ["change the voice", "voice settings"], feature: "Voice catalog and styles", actions: ["navigate"] },
+  { id: "settings", examples: ["speak slower", "use a male voice", "voice settings"], feature: "Voice catalog and styles", actions: ["navigate", "setVoice"] },
   { id: "help", examples: ["what can you do", "help"], feature: "This list", actions: ["help"] },
 ];
 
@@ -64,10 +64,11 @@ export function toolForAction(action: VoiceAction): AssistantToolId {
   }
   if (action.kind === "askTutor") return "ask_diagram";
   if (action.kind === "openTopic") return "study";
+  if (action.kind === "setVoice") return "settings";
   if (action.kind === "help") return "help";
   return "explore";
 }
 
 /** Said when the student asks what the assistant can do. Plain, short, and spoken. */
 export const ASSISTANT_HELP =
-  "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, next point, where am I, what homework do I have, or join a class.";
+  "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, next point, where am I, what homework do I have, speak slower, continue where I left off, or join a class.";

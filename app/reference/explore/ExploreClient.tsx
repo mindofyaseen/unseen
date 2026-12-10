@@ -10,6 +10,7 @@ import TouchExport from "../../_preview/TouchExport";
 import TourPlayer, { type TourSource } from "../../_preview/TourPlayer";
 import TutorPanel from "../../_preview/TutorPanel";
 import { useVoiceActions } from "../../_preview/VoiceControl";
+import { rememberLesson } from "../../_preview/assistantMemory";
 import { backend } from "@/lib/backend";
 import { topicById } from "@unseen/curriculum";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, speakPoint } from "@unseen/engine";
@@ -118,6 +119,7 @@ export default function ExploreClient() {
   useEffect(() => {
     const topic = topicById(new URLSearchParams(window.location.search).get("topic") ?? "");
     if (!topic) return;
+    rememberLesson(topic.id); // so "continue where I left off" can reopen it (ADR-030)
     void Promise.resolve().then(() => {
       setDocs((d) => ({ [topic.doc.id]: topic.doc, ...d }));
       setSources((s) => ({ ...s, [topic.doc.id]: { kind: "topic", id: topic.id } }));

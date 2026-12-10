@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { answerExactly } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import type { TourSource } from "./TourPlayer";
 import { useVoiceActions } from "./VoiceControl";
@@ -9,7 +10,9 @@ import { playUrl, useVoiceSettings } from "./voiceSettings";
 /**
  * AI Audio Tutor panel (F15). The student types (or dictates) a question about the diagram;
  * the answer is spoken through the student's own voice or screen reader and, when it is about one
- * key point, the sound cursor moves there. Works only on diagrams the server can vouch for.
+ * key point, the sound cursor moves there. Questions with an exact answer (slope, roots, current,
+ * angles: ADR-029) are answered here by the engine, instantly and offline. Other questions go to
+ * the tutor, which works only on diagrams the server can vouch for.
  */
 
 type Turn = { role: "student" | "tutor"; text: string };
@@ -62,7 +65,23 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
 
   async function ask(text: string) {
     const q = text.trim().slice(0, 300);
-    if (!q || busy || !source) return;
+    if (!q || busy) return;
+    const exact = answerExactly(doc, q, { params, cursor: cursor ?? null });
+    if (exact) {
+      setTurns((t) => [...t, { role: "student", text: q }, { role: "tutor", text: exact.say }]);
+      setQuestion("");
+      setStatus("");
+      if (exact.focus) onFocus?.(exact.focus.at);
+      await speak(exact.say);
+      inputRef.current?.focus();
+      return;
+    }
+    if (!source) {
+      const m = "I can only compute exact answers for this diagram, such as the slope or the roots. The tutor works on the examples, library diagrams, photos and equations.";
+      setStatus(m);
+      void speak(m);
+      return;
+    }
     setBusy(true);
     setStatus("The tutor is thinking.");
     void speak("The tutor is thinking.");
@@ -101,7 +120,7 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
 
   // Voice commands (ADR-022): "ask the tutor ..." and spoken questions.
   useVoiceActions((action) => {
-    if (action.kind !== "askTutor" || !source) return false;
+    if (action.kind !== "askTutor") return false;
     setQuestion(action.question);
     void ask(action.question);
     return true;

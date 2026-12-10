@@ -163,17 +163,21 @@ Show confidence honestly. `high`: every check agreed. `medium`: a teacher should
 
 ### Personal assistant (implemented, ADR-028)
 One entry point for everything a student asks, by voice or text. The UI can use it in place of calling `/api/voice-intent` and `/api/tutor` separately.
-- `POST /api/assistant` with `{ text, source?, history?, params?, cursor?, voice? }`. `text` is 1 to 300 characters. `source` is the open diagram (same `DocSource` as the tutor); without it, diagram questions get a plain "open a diagram first" reply. `voice` is optional, as for the tutor.
+- `POST /api/assistant` with `{ text, source?, history?, params?, cursor?, voice?, memory? }`. `memory` is `{ topics: string[] }` (at most 5 topic ids, newest first) from `loadMemory()` in `app/_preview/assistantMemory.ts`; it makes "continue where I left off" and "what was I studying" work (ADR-030) and is never stored. `text` is 1 to 300 characters. `source` is the open diagram (same `DocSource` as the tutor); without it, diagram questions get a plain "open a diagram first" reply. `voice` is optional, as for the tutor.
 - Answer: `{ say, action, tool, focus, via, outcome, audioUrl }`.
   - `say` is always set: speak it (or play `audioUrl`).
   - `action` is a `VoiceAction` for the browser to run (the same whitelist and handler as voice control: check it with `isVoiceAction`, then run it), or null when the reply is only spoken.
   - `tool` is an `AssistantToolId` from `ASSISTANT_TOOLS` (engine), or null.
   - `focus` is `{ id, at }`: move the sound cursor there.
   - `via` is `grammar` (no model, free), `engine` (an exact answer computed by the engine, free, ADR-029), `model` or `none`.
-  - `outcome` is one of `done`, `answered`, `not_grounded`, `blocked_input`, `no_diagram`, `not_understood`.
+  - `outcome` is one of `done`, `answered`, `not_grounded`, `blocked_input`, `no_diagram`, `no_memory`, `not_understood`.
+  - When `action` is set, speak `say` instead of your own confirmation: it can carry more ("Picking up where you left off. Opening the lesson: ...").
 - How it works: the voice grammar first, then exact answers from the engine (slope, roots, vertex, current, power, angles, sides, area), then Nova 2 Lite picks one whitelisted action, then any other diagram question goes to the grounded tutor. When the day's AI budget is used up, grammar commands still work.
 - Errors: 400 `invalid_body`, 404 `not_found` (source), 429 `rate_limited` (600 per network per hour), 503 `assistant_unavailable`. The student's words are never stored or logged.
 - Engine: `ASSISTANT_TOOLS` (the tool list, with examples), `ASSISTANT_HELP` (the spoken help) and `toolForAction`.
+- Voice action `setVoice` with `change` one of `slower`, `faster`, `normalSpeed`, `male`, `female` (`VOICE_CHANGES`). Run it with `applyVoiceChange(settings, change)` and save the result as the voice settings. The reference handler is in `app/_preview/VoiceControl.tsx`.
+- Memory (engine): `AssistantMemory`, `cleanMemory`, `rememberTopic`, `memoryIntent`, `spokenList`, `MEMORY_TOPICS`. Client: `loadMemory`, `rememberLesson(topicId)` (call it when a lesson opens) and `forgetMemory` in `app/_preview/assistantMemory.ts`.
+- The reference voice control now sends phrases the grammar does not know to `/api/assistant` (not `/api/voice-intent`), and the tutor panel answers exact questions with `answerExactly` before calling the tutor.
 - Engine: `answerExactly(doc, question, { params?, cursor? })` returns `{ say, focus, kind }` or null, and `normalizeQuestion(text)`. The UI can call `answerExactly` directly for an offline answer with no network.
 
 ### Structured curriculum (implemented)
@@ -329,6 +333,7 @@ New page and URL contracts that stay after the swap:
 - 2026-12-08: Voice catalog (ADR-021). 22 English Polly voices in 8 accents and 8 speaking styles. `GET /api/voices`, `POST /api/voices/sample`, page `/reference/voice`. `POST /api/tours` takes `style` and a numeric `speed` (was `normal` or `slow`); `POST /api/tutor` takes `voice` and returns `audioUrl`. `server/tours.ts` is now `server/speech.ts`.
 - 2026-12-08: Blindfold Reveal. `ChallengeResult.trail`, `BlindfoldChallenge.targetCurve`, `pathTones`, `describeTrail`, `TRAIL_LIMIT`, `AudioRenderer.playPath`. `DiagramCanvas` takes `trail` and `marks`. The voice catalog is feature F33 (F28 is WebHID Braille).
 - 2026-12-09: Touch and phone exploration (F35). `TouchPad` on Explore and the challenge. `BlindfoldChallenge.command` (refuses landmark jumps and the description, which used to let L skip to the answer). `Explorer.announce`.
+- 2026-12-10: Assistant memory and voice changes (ADR-030). `/api/assistant` takes `memory`, outcome `no_memory`. Voice action `setVoice`; engine `applyVoiceChange`, `VOICE_CHANGES`, `memoryIntent`, `rememberTopic`, `cleanMemory`, `spokenList`.
 - 2026-12-10: Ask the diagram (ADR-029). Engine `answerExactly` and `normalizeQuestion`; `/api/assistant` answers with `via: "engine"`.
 - 2026-12-10: Personal assistant (ADR-028). `POST /api/assistant`; `ASSISTANT_TOOLS`, `ASSISTANT_HELP` and `toolForAction` in the engine.
 - 2026-12-09: Voice control and self-voicing (F36, ADR-022). `parseVoiceCommand`, `VOICE_ROUTES`, `isVoiceAction` and friends in the engine. `POST /api/voice-intent`, `POST /api/voices/page`. `VoiceSettings.selfVoicing`. `useVoiceActions` hook and the `unseen:voice` event.
