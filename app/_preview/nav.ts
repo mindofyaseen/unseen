@@ -45,6 +45,15 @@ export const NAV: NavItem[] = [
     ],
   },
   {
+    href: "/reference/page-lesson",
+    label: "Page lesson",
+    steps: [
+      "Take a photo of a whole textbook page and press Read the page.",
+      "Press Next to hear each part in order. Equations are spoken in words.",
+      "On a diagram, press Convert this diagram, then explore it by sound. The last part is a practice question.",
+    ],
+  },
+  {
     href: "/reference/surface",
     label: "Surfaces",
     steps: [

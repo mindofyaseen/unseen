@@ -263,6 +263,14 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - Page `/reference/surface` (temporary UI). Keys: arrows move, Enter where am I and uphill, R row, C column, D describe, H highest, L lowest, ? keys, Escape stop. Voice: "open surfaces" (route id `surface`).
 - No API route and no schema change.
 
+### Page to lesson (implemented, ADR-037)
+
+- `POST /api/ai/page` with `{ imageKey }` (from `/api/uploads`). Streamed like the job steps: HTTP 200, a failure carries `error` and `httpStatus` (429 rate limited, 503 budget, 404 image, 502 or 504 model). Success: `{ lesson: PageLesson, dropped }`. Counts against `UNSEEN_AI_JOBS_PER_DAY`. Nothing is stored.
+- `@unseen/curriculum`: `PageReading` and `PageBlock` (zod), `PAGE_LIMITS`, `buildPageLesson(reading)` and `diagramHint(description, where?)`. `PageLesson` is `{ title, steps: LessonStep[], diagrams: { description, where?, hint }[], practice: { topicId, title, question } | null, skippedDiagrams }`.
+- A diagram is converted with the usual job: `POST /api/ai/jobs` with the same `imageKey` and `hint` from `lesson.diagrams[i]`, then `/extract` and `/check`. Open it with `/reference/explore?job=<id>`; the practice with `/reference/explore?topic=<topicId>`.
+- Client helpers in `app/reference/photo/pipeline.ts`: `uploadImage(file)` and `convert(imageKey, hint, onProgress)`, shared by the Photo and Page lesson pages.
+- Page `/reference/page-lesson` (temporary UI): Read the page, then Previous, Repeat and Next speak one part at a time. Voice: "open textbook page" (route id `page`).
+
 ### SDK (planned shape)
 
 ```ts
@@ -388,3 +396,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Accessible tests in study classes (ADR-034). Teacher routes `/api/study-classes/{code}/tests` and `/tests/{id}`; student routes `GET /api/study/tests` and `POST /api/study/tests/{id}` (`start`, `answer`, `finish`). Curriculum `EXAM_LIMITS`, `examItems`, `examDeadline`, `withinTime`, `spokenTimeLeft`, `examSummary`, `topicOfPractice`. Tables `study_tests`, `study_test_attempts`, `study_test_answers`.
 - 2026-12-10: Open standard and embed (ADR-035). `GET /schema/tactile-v1.json`, the `/embed` player page, `encodeDocForUrl`, `decodeDocFromUrl`, `embedUrl`, `embedCode`, `SHARE_MAX_CHARS` in `@unseen/tactile-schema`, `curvePoints` in `@unseen/engine`.
 - 2026-12-10: 3D surfaces (ADR-036). `buildSurface`, `Surface`, `SURFACE_PRESETS`, `SURFACE_LIMITS` in `@unseen/engine`; the `/reference/surface` page; voice route `surface`.
+- 2026-12-10: Page to lesson (ADR-037). `POST /api/ai/page`; `PageReading`, `buildPageLesson`, `diagramHint`, `PAGE_LIMITS` in `@unseen/curriculum`; `/reference/page-lesson`; voice route `page`; Photo helpers moved to `app/reference/photo/pipeline.ts`.

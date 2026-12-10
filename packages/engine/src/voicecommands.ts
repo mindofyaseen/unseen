@@ -15,6 +15,7 @@ export const VOICE_ROUTES = [
   { id: "challenge", href: "/reference/challenge", label: "the Blindfold Challenge", words: ["challenge", "blindfold", "game"] },
   { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
   { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
+  { id: "page", href: "/reference/page-lesson", label: "Page to lesson", words: ["page", "pages", "page lesson", "page to lesson", "textbook", "textbook page", "whole page"] },
   { id: "equation", href: "/reference/equation", label: "Equation", words: ["equation", "equations", "formula", "graph maker"] },
   { id: "surface", href: "/reference/surface", label: "Surfaces", words: ["surface", "surfaces", "3d", "three d", "landscape"] },
   { id: "library", href: "/reference/library", label: "the Library", words: ["library", "search"] },
