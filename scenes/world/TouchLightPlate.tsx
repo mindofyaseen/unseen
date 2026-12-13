@@ -15,14 +15,18 @@ const BASE = 0.2; // the plate's base is 2 mm thick
  * engine's sound cursor in the document's own units; `level` holds the tone's loudness (0 to 1)
  * and is read every frame without re-rendering React.
  */
-export default function TouchLightPlate({
+export function ReliefPlate({
   doc,
   cursor,
+  cursorRef,
   level,
   reducedMotion,
 }: {
   doc: TactileDoc;
+  /** The sound cursor in document units, or null when idle. */
   cursor: [number, number] | null;
+  /** Optional: a cursor that changes every frame (read in the frame loop, never through React). */
+  cursorRef?: React.RefObject<[number, number] | null>;
   level: React.RefObject<number>;
   reducedMotion: boolean;
 }) {
@@ -30,9 +34,8 @@ export default function TouchLightPlate({
   useEffect(() => () => plate.geometry.dispose(), [plate]);
 
   const target = cursor ? pointOnPlate(plate, doc, cursor) : null;
-  const tx = target?.[0] ?? 0;
-  const tz = target?.[1] ?? 0;
-  const on = target ? 1 : 0;
+  const targetX = target?.[0];
+  const targetZ = target?.[1];
 
   const material = useRef<ShaderMaterial>(null);
   const uniforms = useMemo(
@@ -50,11 +53,14 @@ export default function TouchLightPlate({
 
   // With reduced motion the canvas draws on demand: ask for a frame whenever the cursor moves.
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [tx, tz, on, invalidate]);
+  useEffect(() => invalidate(), [targetX, targetZ, invalidate]);
 
   useFrame((state, delta) => {
     const u = material.current?.uniforms;
     if (!u) return;
+    const live = cursorRef?.current;
+    const [tx, tz] = live ? pointOnPlate(plate, doc, live) : [targetX ?? 0, targetZ ?? 0];
+    const on = live || targetX !== undefined ? 1 : 0;
     const touch = u.uTouch!.value as Vector2;
     const lvl = level.current ?? 0;
     if (reducedMotion) {
@@ -72,11 +78,18 @@ export default function TouchLightPlate({
   });
 
   return (
+    <mesh geometry={plate.geometry}>
+      <shaderMaterial ref={material} uniforms={uniforms} vertexShader={touchLightVertex} fragmentShader={touchLightFragment} />
+    </mesh>
+  );
+}
+
+/** The plate on its own, seen from above (the /world page). */
+export default function TouchLightPlate(props: Parameters<typeof ReliefPlate>[0]) {
+  return (
     <>
       <PerspectiveCamera makeDefault position={[0, 13, 10.5]} fov={38} onUpdate={(c) => c.lookAt(0, 0, 0.4)} />
-      <mesh geometry={plate.geometry}>
-        <shaderMaterial ref={material} uniforms={uniforms} vertexShader={touchLightVertex} fragmentShader={touchLightFragment} />
-      </mesh>
+      <ReliefPlate {...props} />
     </>
   );
 }

@@ -3,7 +3,7 @@
  * light follows the sound cursor the way a fingertip follows a tactile line. What a blind
  * student hears, a sighted visitor sees lit up in the same place.
  *
- * Uniforms: uTouch (world x, z of the cursor), uStrength (0 idle, 1 exploring), uLevel (the
+ * Uniforms: uTouch (plate x, z of the cursor), uStrength (0 idle, 1 exploring), uLevel (the
  * tone's loudness, 0 to 1), uTime (seconds; frozen when motion is reduced), uBase (plate top).
  */
 export const touchLightVertex = /* glsl */ `
@@ -11,7 +11,8 @@ export const touchLightVertex = /* glsl */ `
   varying vec3 vNormal;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    vWorld = world.xyz;
+    // Plate space, not world space: the plate can be moved and scaled as a whole.
+    vWorld = position;
     vNormal = normalize(mat3(modelMatrix) * normal);
     gl_Position = projectionMatrix * viewMatrix * world;
   }

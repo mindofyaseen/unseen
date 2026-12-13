@@ -114,3 +114,123 @@ main.world-main {
 .world-hint {
   color: var(--muted);
 }
+
+/* Home page: the station list scrolls beside a sticky 3D world. */
+main.home-main {
+  position: relative;
+  z-index: 1;
+  max-width: 80rem;
+  padding: 0 var(--space) 6rem;
+}
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 2rem;
+}
+.home-cta {
+  display: inline-block;
+  padding: 0.8rem 1.4rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.home-secondary {
+  color: var(--text);
+}
+.home-world {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-stage {
+  position: sticky;
+  top: 0;
+  height: 48vh;
+  z-index: 0;
+}
+.home-stations ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.station {
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 30rem;
+  position: relative;
+  z-index: 1;
+}
+/* The canvas is behind the page, so text carries its own dark backing wherever it may cross the 3D. */
+.station-text {
+  background: rgba(11, 13, 18, 0.92);
+  border-radius: var(--radius);
+  padding: 1rem 0;
+}
+@media (max-width: 59.99rem) {
+  .station {
+    justify-content: flex-end;
+    padding-bottom: 6vh;
+  }
+  .station-text {
+    padding: 1rem;
+    margin: 0 -1rem;
+  }
+}
+.station h3 {
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  margin: 0.25rem 0 0.75rem;
+}
+.station p {
+  color: var(--muted);
+}
+.station a {
+  color: var(--warm);
+  font-weight: 600;
+}
+.station-number {
+  color: var(--warm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+}
+@media (min-width: 60rem) {
+  .home-world {
+    grid-template-columns: minmax(20rem, 2fr) 3fr;
+    gap: 2rem;
+  }
+  .home-stage {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100vh;
+  }
+  .home-stations {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+.tour {
+  max-width: 60rem;
+  padding: 4rem 0;
+}
+.tour-lede,
+.tour-status {
+  color: var(--muted);
+}
+.tour-steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+.tour-steps li {
+  border: 1px solid #2a3040;
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  background: rgba(11, 13, 18, 0.85);
+}
+.tour-link {
+  color: var(--warm);
+  font-weight: 600;
+}

@@ -232,3 +232,12 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 
 **Why:** judges and sighted teachers need a striking site, blind students need nothing to get in their way. A single decorative canvas behind a fully semantic page gives both, and mirroring the sound cursor with light makes the 3D carry meaning instead of decoration.
 **Next:** M2 hero world and stations, M3 the plate and an audio visualizer in Explore and Challenge, M4 polish, sound design and a Lighthouse and accessibility audit.
+
+## ADR-043 The home page is a tactile STEM world, and the station list is the page
+**Decision (2026-12-13):** `/` is now the flagship home page (`app/(site)/page.tsx`); the old preview landing is gone. It has three parts:
+- **Five stations** (`scenes/world/stations.ts`): hear a graph, walk a circuit, print and touch the relief, feel it on a Braille display, learn together. Each is a list item with a heading, plain text and a link to the real feature. A sticky 3D world (`scenes/world/World.tsx`) beside the list (above it on phones) follows along: the station nearest the middle of the screen, or the one holding keyboard focus, is where the camera flies. With reduced motion the camera cuts and every station shows one still, meaningful frame.
+- **The 3D is built from the product itself:** the curve and the Braille cells come from `Explorer.sampleCurve` and `brailleGraph`, the circuit from the series circuit preset, the relief plate from `pageToStl`, so the world cannot drift from what Unseen really does. The table is a dark field of raised dots (`shaders/dotField.ts`).
+- **"Hear it in 60 seconds"** (`components/tour/JudgeTour.tsx`), with no account: play the parabola as one sweep with a spoken introduction, open the blindfold challenge, and download the 3D printable relief (STL) made in the browser.
+
+Text that can cross the 3D has its own dark backing, because the shared canvas sits behind the page. The camera steps back for tall, narrow views so a station never leaves the frame.
+**Why:** judges should hear, see and hold the product within a minute, and a screen reader user should get the same story as a plain list of five headings with no 3D in the way.

@@ -14,11 +14,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
   return (
     <MotionProvider>
       <StageProvider>
-        {/* Second skip link, right after "Skip to main content": straight to the hands-on lab. */}
-        <a className="skip-link" href="/world#lab">
-          Skip to the lab
-        </a>
         <header className="site-header">
+          {/* Second skip link, right after "Skip to main content": straight to the hands-on lab. */}
+          <a className="skip-link" href="/world#lab">
+            Skip to the lab
+          </a>
           <Link href="/" className="site-mark">
             Unseen
           </Link>
