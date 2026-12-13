@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint } from "@unseen/engine";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint, type ToneFrame } from "@unseen/engine";
 import StageView from "@/components/stage/StageView";
 import { useStage } from "@/components/stage/Stage";
 import PlateFallback from "@/components/stage/PlateFallback";
@@ -22,6 +22,7 @@ export default function WorldClient() {
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [status, setStatus] = useState("Not started.");
   const level = useRef(0);
+  const tone = useRef<ToneFrame | null>(null);
   const explorerRef = useRef<Explorer | null>(null);
   const audioRef = useRef<AudioRenderer | null>(null);
   const speechRef = useRef<SpeechBridge | null>(null);
@@ -51,6 +52,7 @@ export default function WorldClient() {
     });
     explorer.on("tone", (t) => {
       level.current = t.active ? t.gain : 0;
+      tone.current = t;
     });
     setCursor(explorer.position);
     explorer.command({ type: "describe" });
@@ -64,6 +66,7 @@ export default function WorldClient() {
     speechRef.current?.detach();
     hapticsRef.current?.detach();
     level.current = 0;
+    tone.current = null;
     setCursor(null);
     setStatus("Stopped.");
   }
@@ -102,7 +105,7 @@ export default function WorldClient() {
       </section>
 
       <StageView className="world-plate" fallback={<PlateFallback doc={DOC} />}>
-        <TouchLightPlate doc={DOC} cursor={cursor} level={level} reducedMotion={reducedMotion} />
+        <TouchLightPlate doc={DOC} cursor={cursor} level={level} tone={tone} reducedMotion={reducedMotion} />
       </StageView>
 
       <section id="lab" className="world-lab" aria-labelledby="lab-title" tabIndex={-1}>

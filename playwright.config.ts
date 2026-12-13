@@ -5,6 +5,8 @@ import { defineConfig } from "@playwright/test";
  * `npm run build` first, then `npm run e2e`. Uses the installed Microsoft Edge.
  */
 export default defineConfig({
+  // The 3D runs on software WebGL (SwiftShader), which is CPU bound: more workers starve each other.
+  workers: 2,
   testDir: "tests/e2e",
   timeout: 60_000,
   use: {
