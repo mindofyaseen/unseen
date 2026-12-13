@@ -10,35 +10,6 @@
   --space: clamp(1rem, 2vw, 1.5rem);
 }
 
-.stage-root {
-  position: relative;
-  min-height: 100vh;
-}
-
-/* The shared canvas: fixed behind the page, never clickable or focusable. */
-.stage-canvas {
-  position: fixed !important;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.stage-view {
-  position: relative;
-}
-.stage-view-port,
-.stage-view-fallback {
-  position: absolute;
-  inset: 0;
-}
-.stage-view-fallback img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: invert(0.9) sepia(0.2);
-  opacity: 0.85;
-}
-
 .site-header {
   position: relative;
   z-index: 2;

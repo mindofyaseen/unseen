@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { chooseTier, readDeviceSignals, type Tier } from "./quality";
 import { useReducedMotion } from "./useReducedMotion";
+import "@/styles/stage.css";
 
 const StageCanvas = dynamic(() => import("./StageCanvas"), { ssr: false });
 

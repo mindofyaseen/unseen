@@ -305,6 +305,7 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `buildPlate(doc, params?)` and `pointOnPlate(plate, doc, at)` (`scenes/world/plate.ts`) give the printable relief as a `BufferGeometry` and place a diagram point on it.
 - `@unseen/braille`: `layoutTactile(...).plot` (plot rectangle in mm) and `pointOnPage(layout, space, at)`.
 - `/world` is the first page of the flagship site. `npm run e2e` runs the browser tests (build first).
+- `<DiagramStage doc params cursor tone trail marks height>` (ADR-044) shows any document as its relief plate with the tone made visible; pass the explorer's `tone` events in a ref. Used by Explore and the challenge reveal; the reference layout wraps pages in `StageProvider`.
 - `/` is the home page (ADR-043): `STATIONS` and `cameraFor` in `scenes/world/stations.ts`, the scene in `scenes/world/World.tsx` (`active` station, `still` for reduced motion) and `JudgeTour` in `components/tour/JudgeTour.tsx`.
 
 ### SDK (planned shape)
@@ -378,7 +379,7 @@ A plain, clean website for human testing until the flagship 3D interface lands. 
 | Piece | Where | How to replace |
 |---|---|---|
 | Top navigation, per-page guidance box, footer | `app/_preview/PreviewShell.tsx`, `app/_preview/nav.ts` | Delete `app/reference/layout.tsx` and stop importing `PreviewShell` |
-| 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring, reveal trail and marks) | `app/_preview/DiagramCanvas.tsx` | Swap for the Three.js scene; props are `doc`, `params`, `cursor`, `trail`, `marks` |
+| 2D drawing of any Tactile document (grid, functions, curves, polygons, circuits, landmarks, live params, cursor ring, reveal trail and marks) | `app/_preview/DiagramCanvas.tsx` | Now only the no-WebGL fallback of `DiagramStage` (ADR-044) |
 | "Make a touch copy" panel (preview image, Nemeth or UEB, paper, PDF, SVG and STL downloads) | `app/_preview/TouchExport.tsx` | Keep the calls from the section above; restyle freely |
 | "Guided audio tour" panel (play, pause, previous, next, stop; voice from settings) | `app/_preview/TourPlayer.tsx` | Keep the `POST /api/tours` call and the browser voice fallback; restyle freely |
 | Impact Dashboard tiles and bar charts | `app/reference/impact/ImpactClient.tsx` | Keep `GET /api/impact`, the tables and Hear this chart; restyle freely |
@@ -438,3 +439,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: LTI 1.3 launch (ADR-041). `/api/lti/login`, `/api/lti/launch`, `LTI_PLATFORMS`.
 - 2026-12-13: Flagship site foundation (ADR-042). Ownership now with the core team; `layoutTactile().plot`, `pointOnPage`, `StageProvider`, `StageView`, `buildPlate`, `/world`, `npm run e2e`.
 - 2026-12-13: Home page as a tactile STEM world (ADR-043). The preview landing (`app/page.tsx`, `LandingPreview`) was removed.
+- 2026-12-13: Explore and the challenge reveal on the 3D relief plate (ADR-044). `DiagramStage`, `DiagramScene`; `pointOnPlate` clamps to the plot.

@@ -27,4 +27,12 @@ describe("relief plate (ADR-042)", () => {
     expect(high[1]).toBeLessThan(low[1]);
     for (const v of [...low, ...high]) expect(Math.abs(v)).toBeLessThan(8.5);
   });
+
+  it("keeps points outside the diagram's range on the edge of the plot", () => {
+    const { x, y } = doc.space;
+    const far = pointOnPlate(plate, doc, [x.max * 10, y.max * 10]);
+    const edge = pointOnPlate(plate, doc, [x.max, y.max]);
+    expect(far[0]).toBeCloseTo(edge[0], 6);
+    expect(far[1]).toBeCloseTo(edge[1], 6);
+  });
 });

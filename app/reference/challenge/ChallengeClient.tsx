@@ -19,7 +19,8 @@ import {
   type ChallengeResult,
 } from "@unseen/engine";
 import SoundLegend from "../SoundLegend";
-import DiagramCanvas, { type Mark } from "../../_preview/DiagramCanvas";
+import DiagramStage from "@/components/stage/DiagramStage";
+import type { Mark } from "@/scenes/diagram/DiagramScene";
 import { useVoiceActions } from "../../_preview/VoiceControl";
 import TouchPad from "../../_preview/TouchPad";
 import { loadSoundProfile } from "../../_preview/soundProfile";
@@ -270,8 +271,10 @@ export default function ChallengeClient() {
               <p>
                 {describeTrail(result.trail)} Time: {(result.durationMs / 1000).toFixed(1)} seconds.
               </p>
-              <DiagramCanvas doc={DOCS[result.diagramId as keyof typeof DOCS]} trail={result.trail} marks={revealMarks(result)} height={300} />
-              <p className="pv-caption">The dashed pink line is the path you searched. The rings mark where you stopped and where the {result.target.kind} really is.</p>
+              <DiagramStage doc={DOCS[result.diagramId as keyof typeof DOCS]} cursor={[result.target.at[0], result.target.at[1]]} trail={result.trail} marks={revealMarks(result)} height={340} />
+              <p className="pv-caption">
+                The dashed pink line is the path you searched. The green marker is where the {result.target.kind} really is, the orange one is where you stopped.
+              </p>
               <p>
                 <button type="button" onClick={() => void reveal(result)} disabled={revealing}>
                   {revealing ? "Playing the reveal" : "Hear the reveal again (R)"}
@@ -335,7 +338,7 @@ export default function ChallengeClient() {
           tabIndex={-1}
           role="application"
           aria-label={`Blindfold challenge in progress. ${spec.prompt}`}
-          style={{ position: "fixed", inset: 0, background: "#000", color: "#000", outline: "none" }}
+          style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#000", color: "#000", outline: "none" }}
         >
           {/* Truly black. The countdown is for screen readers only and is announced at 10 seconds. */}
           <span className="sr-only">{secondsLeft} seconds left</span>

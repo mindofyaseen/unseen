@@ -241,3 +241,9 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 
 Text that can cross the 3D has its own dark backing, because the shared canvas sits behind the page. The camera steps back for tall, narrow views so a station never leaves the frame.
 **Why:** judges should hear, see and hold the product within a minute, and a screen reader user should get the same story as a plain list of five headings with no 3D in the way.
+
+## ADR-044 Explore and the challenge show the relief plate, with the sound made visible
+**Decision (2026-12-13):** `DiagramStage` (`components/stage/DiagramStage.tsx`) replaces the flat drawing on Explore and in the challenge reveal. It shows any Tactile document as its printable relief plate (`DiagramScene`, rebuilt at low priority when a live parameter moves), lit by the touch light at the sound cursor. The tone is drawn too: a blue ring that widens with loudness and a column whose height is the pitch (110 to 1760 Hz); pan is the cursor's place from left to right. After a challenge the searched path is a dashed pink line and two markers stand at the target (green) and at the guess (orange). Points outside a diagram's range stay on the edge of the plot. With no WebGL the old 2D drawing (`DiagramCanvas`) is the fallback.
+
+The reference pages now sit inside the shared stage (`app/reference/layout.tsx`), without smooth scrolling. The blindfold layer sits above everything, the site header included, and no 3D view exists while the challenge runs.
+**Why:** a sighted teacher or judge should see exactly what the student hears, in the same place on the same plate the student would touch. The blindfold rule (a truly black screen) is unchanged and now tested.

@@ -59,8 +59,9 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F52 | Urdu speech: positions, key points, modes and voice replies spoken in Urdu through screen readers or the device Urdu voice; "speak Urdu" by voice (ADR-039) | T1 | done | - | - |
 | F53 | Braille line: the traced curve on one line of a refreshable Braille display in 8-dot cells, with the cursor column filled (ADR-040) | T1 | done | - | - |
 | F54 | LTI 1.3 launch: open an Unseen lesson from Moodle, Canvas or any LTI 1.3 course page in one click (ADR-041, docs/LTI.md) | T1 | done | - | - |
-| F55 | Flagship 3D site foundation: one shared stage, quality tiers, one motion clock, and the touch light on the printable relief plate at /world (ADR-042) | T0 | in progress (M1 and M2 done) | - | - |
+| F55 | Flagship 3D site foundation: one shared stage, quality tiers, one motion clock, and the touch light on the printable relief plate at /world (ADR-042) | T0 | in progress (M1 to M3 done) | - | - |
 | F56 | Home page as a tactile STEM world: five stations listed in words with a sticky 3D world that follows reading and focus, and a no-account "Hear it in 60 seconds" tour that plays a graph and downloads its 3D relief (ADR-043) | T0 | done | - | - |
+| F57 | Explore and the challenge reveal show the 3D relief plate with the sound made visible: touch light at the cursor, a loudness ring, a pitch column, the searched path and the target and guess markers (ADR-044) | T0 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |

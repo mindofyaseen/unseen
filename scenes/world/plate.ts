@@ -39,9 +39,15 @@ export function buildPlate(doc: TactileDoc, params?: Record<string, number>): Pl
   return { geometry, layout, size: [stl.sizeMm[0] / MM_PER_UNIT, stl.sizeMm[2] / MM_PER_UNIT, stl.sizeMm[1] / MM_PER_UNIT], triangles: count };
 }
 
-/** Where a diagram point (in the document's own units) sits on the plate, as world x and z. */
+/**
+ * Where a diagram point (in the document's own units) sits on the plate, as world x and z.
+ * Points outside the diagram's range stay on the edge of the plot, never off the plate.
+ */
 export function pointOnPlate(plate: Pick<Plate, "layout">, doc: Pick<TactileDoc, "space">, at: [number, number]): [number, number] {
-  const [px, py] = pointOnPage(plate.layout, doc.space, at);
+  const { left, right, top, bottom } = plate.layout.plot;
+  const [rx, ry] = pointOnPage(plate.layout, doc.space, at);
+  const px = Math.min(right, Math.max(left, Number.isFinite(rx) ? rx : left));
+  const py = Math.min(bottom, Math.max(top, Number.isFinite(ry) ? ry : bottom));
   const { widthMm: W, heightMm: H } = plate.layout.graphic;
   return [(px - W / 2) / MM_PER_UNIT, (py - H / 2) / MM_PER_UNIT];
 }
