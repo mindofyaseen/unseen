@@ -306,6 +306,7 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `@unseen/braille`: `layoutTactile(...).plot` (plot rectangle in mm) and `pointOnPage(layout, space, at)`.
 - `/world` is the first page of the flagship site. `npm run e2e` runs the browser tests (build first).
 - `<DiagramStage doc params cursor tone trail marks height>` (ADR-044) shows any document as its relief plate with the tone made visible; pass the explorer's `tone` events in a ref. Used by Explore and the challenge reveal; the reference layout wraps pages in `StageProvider`.
+- 3D loads late (ADR-045): a `StageView` shows its `fallback` (server rendered) until the canvas is live; pass a cheap still picture such as `<PlateFallback doc>`. Import scenes with `next/dynamic` and `ssr:false` so Three.js stays out of the first load. `<WorldSound active count>` is the opt-in station earcon.
 - `/` is the home page (ADR-043): `STATIONS` and `cameraFor` in `scenes/world/stations.ts`, the scene in `scenes/world/World.tsx` (`active` station, `still` for reduced motion) and `JudgeTour` in `components/tour/JudgeTour.tsx`.
 
 ### SDK (planned shape)
@@ -440,3 +441,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-13: Flagship site foundation (ADR-042). Ownership now with the core team; `layoutTactile().plot`, `pointOnPage`, `StageProvider`, `StageView`, `buildPlate`, `/world`, `npm run e2e`.
 - 2026-12-13: Home page as a tactile STEM world (ADR-043). The preview landing (`app/page.tsx`, `LandingPreview`) was removed.
 - 2026-12-13: Explore and the challenge reveal on the 3D relief plate (ADR-044). `DiagramStage`, `DiagramScene`; `pointOnPlate` clamps to the plot.
+- 2026-12-13: Flagship site polish (ADR-045). 3D lazy and gated, `PlateFallback`, `WorldSound`, forced colours use tier 0, `tests/e2e/a11y.spec.ts`.

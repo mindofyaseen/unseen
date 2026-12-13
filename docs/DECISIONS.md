@@ -224,7 +224,7 @@ Short records of decisions and why. Newest last. Change a decision by adding a n
 **Decision (2026-12-13):** The external UI teammate left; the core team now builds the flagship site in `app/(site)/`, `components/`, `scenes/`, `shaders/` and `styles/`. Its foundation:
 - **One WebGL canvas** for the whole site (`components/stage/Stage.tsx`, React Three Fiber 9 and drei 10), fixed behind the page, `aria-hidden`, never focusable and never clickable. Each 3D picture is a `StageView`: a normal DOM box the canvas draws into (drei `View`), so pages keep their own reading order. Three.js loads after the first paint, when the browser is idle.
 - **Quality tiers** (`components/stage/quality.ts`): 0 is a still picture (no WebGL, Save Data or a lost GPU context), 1 is phones and small machines, 2 is the full stage. A lower tier changes only what sighted visitors see.
-- **One motion clock** (`components/motion/Motion.tsx`): Lenis smooth scrolling driven by the GSAP ticker, with ScrollTrigger updated on each scroll. With `prefers-reduced-motion` there is no Lenis, GSAP finishes instantly, the canvas draws only on demand and the touch light jumps instead of gliding. Keyboard scrolling and anchor jumps stay native so focus moves with the reader.
+- **One motion clock** (`components/motion/Motion.tsx`): Lenis smooth scrolling driven by the GSAP ticker (ScrollTrigger was dropped in ADR-045; stations follow an IntersectionObserver). With `prefers-reduced-motion` there is no Lenis, GSAP finishes instantly, the canvas draws only on demand and the touch light jumps instead of gliding. Keyboard scrolling and anchor jumps stay native so focus moves with the reader.
 - **The engine stays the source of truth.** Scenes only read engine events (`cursor`, `tone`); every fact is in the page text and the engine's live regions.
 - **The touch light** (`shaders/touchLight.ts`, `scenes/world/TouchLightPlate.tsx`): the relief plate is the very STL a student prints (`pageToStl`, read back with `readBinaryStl`), lit like raised paper in a dark room, and a warm light follows the sound cursor the way a fingertip follows a tactile line. `layoutTactile` now returns the plot rectangle and `pointOnPage` maps a diagram point onto the page.
 - No drei helper that downloads from a CDN (environment maps, Draco), so the CSP stays as it is.
@@ -247,3 +247,14 @@ Text that can cross the 3D has its own dark backing, because the shared canvas s
 
 The reference pages now sit inside the shared stage (`app/reference/layout.tsx`), without smooth scrolling. The blindfold layer sits above everything, the site header included, and no 3D view exists while the challenge runs.
 **Why:** a sighted teacher or judge should see exactly what the student hears, in the same place on the same plate the student would touch. The blindfold rule (a truly black screen) is unchanged and now tested.
+
+## ADR-045 Flagship site polish: load 3D late, world sound, contrast modes and an accessibility suite
+**Decision (2026-12-13):**
+- **3D loads late.** Every scene, drei's `View` and Three.js are dynamic imports. The shared canvas mounts only once a `StageView` comes within half a screen of view, and on tier 1 (phones and small machines) only after the first scroll, tap or key press. Until then each box shows its still picture (`PlateFallback`, the tactile page as SVG), which is in the server HTML. GSAP ScrollTrigger is no longer loaded.
+- **No layout shift from the voice button.** Its place is held, hidden, until the browser has been checked for speech recognition.
+- **World sound** (`components/sound/WorldSound.tsx`): a toggle on the home page, off by default. When on, each station change plays the product's own "element" earcon, panned from left (first station) to right (last).
+- **Contrast.** `prefers-contrast: more` gives solid text backings, lighter muted text and underlined links. Forced colours (Windows high contrast) put the stage on tier 0, so the still picture is used and outlined.
+- **Accessibility suite.** `tests/e2e/a11y.spec.ts` runs axe on all 15 pages (the two that need the backend run only against a deployed environment), plus forced colours, world sound and the header shift.
+
+**Measured** (Lighthouse 12, mobile emulation, local production build): home performance 58 to 88, total blocking time 1330 ms to 290 ms, LCP 4.6 s to 3.0 s, page weight 724 KB to about 460 KB; accessibility and SEO 100, best practices 96 (one console CSP report). Explore 63 to 79, the world page 71 to 84.
+**Why:** a judge on a mid-range phone should get a usable, readable page at once; the 3D is a reward, never a wait. Sound stays opt in so a screen reader is never talked over.

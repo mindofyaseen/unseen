@@ -1,12 +1,15 @@
 "use client";
 
 import { useDeferredValue } from "react";
+import dynamic from "next/dynamic";
 import type { ToneFrame } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import DiagramCanvas from "@/app/_preview/DiagramCanvas";
-import DiagramScene, { type Mark } from "@/scenes/diagram/DiagramScene";
+import type { Mark } from "@/scenes/diagram/DiagramScene";
 import { useStage } from "./Stage";
 import StageView from "./StageView";
+
+const DiagramScene = dynamic(() => import("@/scenes/diagram/DiagramScene"), { ssr: false });
 
 /**
  * Any Tactile document as its 3D relief plate with the sound made visible (ADR-044). With no

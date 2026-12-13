@@ -205,3 +205,46 @@ main.home-main {
   color: var(--warm);
   font-weight: 600;
 }
+
+/* World sound toggle (ADR-045). */
+.world-sound {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.world-sound[aria-pressed="true"] {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
+/* More contrast on request: solid text backings, no glow, stronger edges. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #e3e7ef;
+  }
+  .station-text {
+    background: #000;
+    border: 1px solid var(--text);
+  }
+  .site-header nav a {
+    text-decoration: underline;
+  }
+}
+
+/* Windows high contrast and other forced colours: the system draws text and the stage uses its
+   still picture (quality tier 0), outlined, so nothing depends on the scene's own colours. */
+@media (forced-colors: active) {
+  .stage-view {
+    border: 1px solid CanvasText;
+  }
+  .world-sound[aria-pressed="true"],
+  .world-cta {
+    border: 2px solid ButtonText;
+  }
+}
+

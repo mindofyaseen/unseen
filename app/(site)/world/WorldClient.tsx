@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { layoutTactile, pageToSvg } from "@unseen/braille";
 import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint } from "@unseen/engine";
 import StageView from "@/components/stage/StageView";
 import { useStage } from "@/components/stage/Stage";
-import TouchLightPlate from "@/scenes/world/TouchLightPlate";
+import PlateFallback from "@/components/stage/PlateFallback";
 import { loadSoundProfile } from "../../_preview/soundProfile";
+
+const TouchLightPlate = dynamic(() => import("@/scenes/world/TouchLightPlate"), { ssr: false });
 
 const DOC = presets().find((p) => p.category === "functions")!.doc;
 
@@ -28,11 +30,6 @@ export default function WorldClient() {
   const assertiveRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  // The still fallback is the tactile page itself, as a drawing.
-  const fallback = useMemo(() => {
-    const svg = pageToSvg(layoutTactile(DOC, { paper: "print-small", printText: false }).graphic);
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-  }, []);
 
   async function start() {
     const audio = (audioRef.current ??= new AudioRenderer());
@@ -104,9 +101,7 @@ export default function WorldClient() {
         </p>
       </section>
 
-      {/* A data URL drawing: next/image would add nothing. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <StageView className="world-plate" fallback={<img src={fallback} alt="" />}>
+      <StageView className="world-plate" fallback={<PlateFallback doc={DOC} />}>
         <TouchLightPlate doc={DOC} cursor={cursor} level={level} reducedMotion={reducedMotion} />
       </StageView>
 
