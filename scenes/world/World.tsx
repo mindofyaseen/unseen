@@ -10,6 +10,7 @@ import { dotFieldFragment, dotFieldVertex } from "@/shaders/dotField";
 import { BrailleStation, CircuitStation, ClassroomStation, CurveStation, PAPER, WARM } from "./Stations3D";
 import { cameraFor, STATIONS } from "./stations";
 import { ReliefPlate } from "./TouchLightPlate";
+import StudioRig, { OBSIDIAN } from "../studio/StudioRig";
 
 const CURVE_DOC = presets().find((p) => p.category === "functions")!.doc;
 const CIRCUIT_DOC = presetById("preset-series-circuit")?.doc ?? presets().find((p) => p.category === "circuits")!.doc;
@@ -88,7 +89,7 @@ export default function World({ active, still }: { active: number | null; still:
     () => ({
       uActive: { value: new Vector2(0, 0) },
       uGlow: { value: 0 },
-      uInk: { value: new Color("#0b0d12") },
+      uInk: { value: new Color(OBSIDIAN) },
       uPaper: { value: new Color(PAPER) },
       uWarm: { value: new Color(WARM) },
     }),
@@ -111,12 +112,11 @@ export default function World({ active, still }: { active: number | null; still:
 
   return (
     <>
-      <color attach="background" args={["#0b0d12"]} />
+      <StudioRig />
       <PerspectiveCamera makeDefault fov={35} near={0.5} far={260} />
       <CameraRig active={active} still={still} />
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[-14, 9, 6]} intensity={1.8} />
-      <pointLight position={[lamp[0], 6, lamp[2] + 3]} intensity={70} distance={20} decay={2} color={WARM} />
+      {/* A warm lamp over the active station, on top of the studio rig. */}
+      <pointLight position={[lamp[0], 6, lamp[2] + 3]} intensity={40} distance={18} decay={2} color={WARM} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
         <planeGeometry args={[140, 70]} />

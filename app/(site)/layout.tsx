@@ -13,7 +13,7 @@ import VoiceControl from "../_preview/VoiceControl";
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <MotionProvider>
-      <StageProvider>
+      <StageProvider className="site-obsidian">
         <header className="site-header">
           {/* Second skip link, right after "Skip to main content": straight to the hands-on lab. */}
           <a className="skip-link" href="/world#lab">

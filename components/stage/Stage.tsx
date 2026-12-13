@@ -32,7 +32,7 @@ export function useStage(): StageState {
  * normal DOM box that the canvas draws into, so the page keeps its own reading order.
  * Three.js loads only after the first paint, and only once a 3D box comes near the screen.
  */
-export default function StageProvider({ children }: { children: React.ReactNode }) {
+export default function StageProvider({ children, className }: { children: React.ReactNode; className?: string }) {
   const reducedMotion = useReducedMotion();
   const [tier, setTier] = useState<Tier | null>(null);
   const [wanted, setWanted] = useState(false);
@@ -63,7 +63,7 @@ export default function StageProvider({ children }: { children: React.ReactNode 
 
   return (
     <StageContext.Provider value={value}>
-      <div ref={root} className="stage-root">
+      <div ref={root} className={className ? `stage-root ${className}` : "stage-root"}>
         {children}
         {live && tier ? <StageCanvas eventSource={root} tier={tier} reducedMotion={reducedMotion} onLost={value.demote} /> : null}
       </div>

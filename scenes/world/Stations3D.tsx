@@ -2,10 +2,13 @@
 
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { RoundedBox } from "@react-three/drei";
 import { CatmullRomCurve3, Matrix4, QuadraticBezierCurve3, Quaternion, Vector3, type InstancedMesh, type Mesh } from "three";
 import { brailleGraph } from "@unseen/braille";
 import { Explorer } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
+import { ANODIZED, BRUSHED, CERAMIC, microRoughness } from "../studio/materials";
+import { AMBER, CYAN } from "../studio/StudioRig";
 
 /**
  * The 3D stations of the tactile STEM world (ADR-043). Decorative: each one mirrors a real
@@ -14,8 +17,8 @@ import type { TactileDoc } from "@unseen/tactile-schema";
  */
 
 export const PAPER = "#e9e4d8";
-export const WARM = "#ffb347";
-const COOL = "#8ab4ff";
+export const WARM = AMBER;
+const COOL = CYAN;
 
 /** The curve of a document as world points, x in [-w/2, w/2], height in [lift, lift + h]. */
 export function curvePoints(doc: TactileDoc, w = 6, h = 3.2, lift = 0.3, n = 120): Vector3[] {
@@ -25,17 +28,17 @@ export function curvePoints(doc: TactileDoc, w = 6, h = 3.2, lift = 0.3, n = 120
   return s.ys.flatMap((y, i) => (Number.isFinite(y) && y >= s.yMin && y <= s.yMax ? [new Vector3(-w / 2 + (w * i) / (n - 1), lift + (h * (y - s.yMin)) / span, 0)] : []));
 }
 
+/** A dark anodized plinth with bevelled edges that catch the studio's rim lights. */
 function Paper({ size }: { size: [number, number, number] }) {
   return (
-    <mesh position={[0, size[1] / 2, 0]}>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={PAPER} roughness={0.95} />
-    </mesh>
+    <RoundedBox args={size} radius={Math.min(0.05, size[1] / 2.2)} smoothness={4} position={[0, size[1] / 2, 0]}>
+      <meshPhysicalMaterial {...ANODIZED} onBeforeCompile={microRoughness} />
+    </RoundedBox>
   );
 }
 
 /** A rod between two points, used for wires, circuit symbols and arcs. */
-function Rod({ a, b, r = 0.06, color = PAPER, glow = 0 }: { a: Vector3; b: Vector3; r?: number; color?: string; glow?: number }) {
+function Rod({ a, b, r = 0.06, glow = 0 }: { a: Vector3; b: Vector3; r?: number; glow?: number }) {
   const { position, quaternion, length } = useMemo(() => {
     const dir = new Vector3().subVectors(b, a);
     return {
@@ -46,8 +49,8 @@ function Rod({ a, b, r = 0.06, color = PAPER, glow = 0 }: { a: Vector3; b: Vecto
   }, [a, b]);
   return (
     <mesh position={position} quaternion={quaternion}>
-      <cylinderGeometry args={[r, r, length, 10]} />
-      <meshStandardMaterial color={color} roughness={0.7} emissive={WARM} emissiveIntensity={glow} />
+      <cylinderGeometry args={[r, r, length, 14]} />
+      <meshPhysicalMaterial {...CERAMIC} emissive={WARM} emissiveIntensity={glow} onBeforeCompile={microRoughness} />
     </mesh>
   );
 }
@@ -68,12 +71,12 @@ export function CurveStation({ doc, active, still }: { doc: TactileDoc; active: 
     <group>
       <Paper size={[7.4, 0.12, 2.2]} />
       <mesh>
-        <tubeGeometry args={[curve, 240, 0.07, 10, false]} />
-        <meshStandardMaterial color={PAPER} roughness={0.6} emissive={WARM} emissiveIntensity={active ? 0.55 : 0.12} />
+        <tubeGeometry args={[curve, 240, 0.07, 14, false]} />
+        <meshPhysicalMaterial {...CERAMIC} emissive={WARM} emissiveIntensity={active ? 0.35 : 0.05} onBeforeCompile={microRoughness} />
       </mesh>
       <mesh ref={bead} position={lowest}>
-        <sphereGeometry args={[0.2, 24, 16]} />
-        <meshStandardMaterial color={WARM} emissive={WARM} emissiveIntensity={1.4} />
+        <sphereGeometry args={[0.2, 32, 20]} />
+        <meshPhysicalMaterial color={WARM} emissive={WARM} emissiveIntensity={1.6} roughness={0.2} clearcoat={1} />
       </mesh>
     </group>
   );
@@ -138,8 +141,8 @@ export function CircuitStation({ doc, active, still }: { doc: TactileDoc; active
       ))}
       {nodes.map((p, i) => (
         <mesh key={i} position={p}>
-          <sphereGeometry args={[0.16, 16, 12]} />
-          <meshStandardMaterial color={PAPER} />
+          <sphereGeometry args={[0.16, 24, 16]} />
+          <meshPhysicalMaterial {...BRUSHED} />
         </mesh>
       ))}
       {Array.from({ length: 6 }, (_, i) => (
@@ -150,7 +153,7 @@ export function CircuitStation({ doc, active, still }: { doc: TactileDoc; active
           }}
         >
           <sphereGeometry args={[0.1, 12, 8]} />
-          <meshStandardMaterial color={COOL} emissive={COOL} emissiveIntensity={active ? 1.6 : 0.6} />
+          <meshStandardMaterial color={COOL} emissive={COOL} emissiveIntensity={active ? 2 : 0.8} toneMapped={false} />
         </mesh>
       ))}
     </group>
@@ -181,8 +184,8 @@ export function BrailleStation({ doc, active }: { doc: TactileDoc; active: boole
     <group>
       <Paper size={[13.4, 0.14, 2]} />
       <instancedMesh ref={mesh} args={[undefined, undefined, Math.max(1, dots.length)]}>
-        <sphereGeometry args={[0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color={PAPER} roughness={0.5} emissive={WARM} emissiveIntensity={active ? 0.35 : 0.05} />
+        <sphereGeometry args={[0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshPhysicalMaterial {...CERAMIC} emissive={WARM} emissiveIntensity={active ? 0.22 : 0.02} onBeforeCompile={microRoughness} />
       </instancedMesh>
     </group>
   );
@@ -204,19 +207,19 @@ export function ClassroomStation({ active, still }: { active: boolean; still: bo
     <group>
       <Paper size={[8.4, 0.12, 5.6]} />
       <mesh position={[0, 0.7, 0]}>
-        <cylinderGeometry args={[0.45, 0.6, 1.2, 24]} />
-        <meshStandardMaterial color={PAPER} emissive={WARM} emissiveIntensity={active ? 0.5 : 0.15} />
+        <cylinderGeometry args={[0.45, 0.6, 1.2, 40]} />
+        <meshPhysicalMaterial {...CERAMIC} emissive={WARM} emissiveIntensity={active ? 0.3 : 0.06} onBeforeCompile={microRoughness} />
       </mesh>
       {students.map((p, i) => (
         <mesh key={i} position={p}>
-          <sphereGeometry args={[0.32, 20, 14]} />
-          <meshStandardMaterial color={PAPER} roughness={0.8} />
+          <sphereGeometry args={[0.32, 32, 20]} />
+          <meshPhysicalMaterial {...CERAMIC} onBeforeCompile={microRoughness} />
         </mesh>
       ))}
       {arcs.map((a, i) => (
         <mesh key={i}>
           <tubeGeometry args={[a, 32, 0.025, 6, false]} />
-          <meshStandardMaterial color={COOL} transparent opacity={0.45} />
+          <meshStandardMaterial color={COOL} emissive={COOL} emissiveIntensity={0.4} transparent opacity={0.5} />
         </mesh>
       ))}
       {arcs.map((_, i) => (
@@ -227,7 +230,7 @@ export function ClassroomStation({ active, still }: { active: boolean; still: bo
           }}
         >
           <sphereGeometry args={[0.09, 12, 8]} />
-          <meshStandardMaterial color={WARM} emissive={WARM} emissiveIntensity={active ? 1.8 : 0.7} />
+          <meshStandardMaterial color={WARM} emissive={WARM} emissiveIntensity={active ? 2.2 : 0.9} toneMapped={false} />
         </mesh>
       ))}
     </group>
