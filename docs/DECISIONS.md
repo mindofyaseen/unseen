@@ -264,3 +264,12 @@ The reference pages now sit inside the shared stage (`app/reference/layout.tsx`)
 
 Also fixed: since ADR-044 split the stage CSS, `.stage-view` overrode the home stage's `position: sticky`, so the 3D scrolled away from the stations; the rule now uses a doubled class.
 **Why:** the 3D read as flat primitives. Studio strips and real materials are what make a surface read as an object, at the cost of one small cube map. The patterns (Lightformer strip rigs, shader injection) were studied in public portfolio repos; no code was copied.
+
+## ADR-047 Flagship 3D craft, step 2B: acoustic shaders on the relief plate and the sound ring
+**Decision (2026-12-13):** the plate's injected shader (`shaders/touchLight.ts`) now shows the sound itself:
+- **Interfering ripples.** Waves spread from the cursor and from a second source that trails it (damped slowly), so they add and cancel while the cursor moves and settle into one clean set of rings when it rests. Wavelength and speed follow the pitch, brightness the loudness, and colour moves from amber (low) to cyan (high). Crests light up and troughs shade the ceramic slightly, so the pattern reads on a bright surface.
+- **Fresnel rim.** Steep walls of raised lines glow cyan at grazing angles, strongest near the cursor and on steep parts of the curve.
+- **Micro displacement.** Raised features lift by a fraction of a millimetre with the waves, scaled by loudness and slope.
+
+Pitch comes from the explorer's tone (`pitchOf`, 110 Hz to 1760 Hz) or, with no tone, from the cursor's height; slope from the cursor's movement in the plot's own proportions (`scenes/world/acoustics.ts`, unit tested). The sound ring is now a shader disc (`shaders/acousticRing.ts`) with rings travelling outward, drawn additively. With reduced motion time is frozen: the rings and ripples hold still. The plate camera (`scenes/world/PlateCamera.tsx`) is shared, so the /world plate also steps back on phones.
+**Why:** the student hears pitch and slope; now a sighted teacher sees them in the same place, as waves on the very plate the student would print.
