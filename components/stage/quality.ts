@@ -11,6 +11,8 @@ export type Tier = 0 | 1 | 2;
 export interface DeviceSignals {
   webgl: boolean;
   saveData?: boolean;
+  /** Windows high contrast or another forced colour scheme: the still picture is used. */
+  forcedColors?: boolean;
   coarsePointer?: boolean;
   /** `navigator.deviceMemory` in GB, where the browser reports it. */
   deviceMemory?: number;
@@ -19,7 +21,7 @@ export interface DeviceSignals {
 }
 
 export function chooseTier(d: DeviceSignals): Tier {
-  if (!d.webgl || d.saveData) return 0;
+  if (!d.webgl || d.saveData || d.forcedColors) return 0;
   if (d.coarsePointer || (d.deviceMemory !== undefined && d.deviceMemory <= 4) || (d.cores !== undefined && d.cores <= 4)) return 1;
   return 2;
 }
@@ -52,6 +54,7 @@ export function readDeviceSignals(): DeviceSignals {
   return {
     webgl,
     saveData: nav.connection?.saveData === true,
+    forcedColors: window.matchMedia?.("(forced-colors: active)").matches ?? false,
     coarsePointer: window.matchMedia?.("(pointer: coarse)").matches ?? false,
     deviceMemory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,

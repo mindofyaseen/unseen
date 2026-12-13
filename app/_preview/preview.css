@@ -577,6 +577,11 @@
   font: inherit;
   cursor: pointer;
 }
+.pv-voice-slot {
+  display: inline-flex;
+  align-items: center;
+  visibility: hidden;
+}
 .pv-voice-btn[aria-pressed="true"] {
   background: var(--pv-accent);
   color: #0b0d12;

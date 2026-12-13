@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { layoutTactile, pageToSvg } from "@unseen/braille";
-import { presets } from "@unseen/engine";
+import { assertTactileDoc } from "@unseen/tactile-schema";
+import { fixtures } from "@unseen/tactile-schema/fixtures";
 import StageView from "@/components/stage/StageView";
 import { useStage } from "@/components/stage/Stage";
 import JudgeTour from "@/components/tour/JudgeTour";
-import World from "@/scenes/world/World";
+import PlateFallback from "@/components/stage/PlateFallback";
+import WorldSound from "@/components/sound/WorldSound";
 import { STATIONS } from "@/scenes/world/stations";
 
-const DOC = presets().find((p) => p.category === "functions")!.doc;
+// Three.js and the scene load after the first paint, in their own chunk.
+const World = dynamic(() => import("@/scenes/world/World"), { ssr: false });
+
+const DOC = assertTactileDoc(fixtures.parabola);
 
 const TEXT: Record<(typeof STATIONS)[number]["id"], { body: string; cta: string }> = {
   curve: {
@@ -45,10 +50,6 @@ export default function HomeClient() {
   const [active, setActive] = useState<number | null>(0);
   const list = useRef<HTMLOListElement>(null);
 
-  const fallback = useMemo(() => {
-    const svg = pageToSvg(layoutTactile(DOC, { paper: "print-small", printText: false }).graphic);
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-  }, []);
 
   // The station nearest the middle of the screen is the active one.
   useEffect(() => {
@@ -79,12 +80,12 @@ export default function HomeClient() {
           <Link href="/world#lab" className="home-secondary">
             Go straight to the lab
           </Link>
+          <WorldSound active={active} count={STATIONS.length} />
         </p>
       </section>
 
       <div className="home-world">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <StageView className="home-stage" fallback={<img src={fallback} alt="" />}>
+        <StageView className="home-stage" fallback={<PlateFallback doc={DOC} />}>
           <World active={active} still={reducedMotion} />
         </StageView>
 

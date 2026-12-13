@@ -21,4 +21,7 @@ describe("chooseTier (ADR-042)", () => {
   it("never asks a smaller tier for more pixels", () => {
     expect(TIER_SETTINGS[1].dpr[1]).toBeLessThan(TIER_SETTINGS[2].dpr[1]);
   });
+  it("uses the still picture under forced colours", () => {
+    expect(chooseTier({ webgl: true, forcedColors: true })).toBe(0);
+  });
 });

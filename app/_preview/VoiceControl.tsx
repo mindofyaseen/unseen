@@ -66,7 +66,8 @@ export default function VoiceControl() {
   const router = useRouter();
   const path = usePathname();
   const [settings] = useVoiceSettings();
-  const [supported, setSupported] = useState(false);
+  // Null until checked: the button's place is kept so the header does not shift.
+  const [supported, setSupported] = useState<boolean | null>(null);
   const [listening, setListening] = useState(false);
   const [reply, setReply] = useState("");
   const recRef = useRef<Recognition | null>(null);
@@ -256,6 +257,7 @@ export default function VoiceControl() {
 
   return (
     <>
+      {supported === null && <span className="pv-voice-btn pv-voice-slot" aria-hidden="true">Speak a command</span>}
       {supported && (
         <button type="button" className="pv-voice-btn" aria-pressed={listening} onClick={listen} aria-keyshortcuts="V">
           {listening ? "Listening" : "Speak a command"}
