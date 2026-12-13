@@ -6,7 +6,7 @@ import { PerspectiveCamera } from "@react-three/drei";
 import { Color, MathUtils, Vector2, type ShaderMaterial } from "three";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { touchLightFragment, touchLightVertex } from "@/shaders/touchLight";
-import { buildPlate, pointOnPlate } from "./plate";
+import { buildPlate, pointOnPlate, type Plate } from "./plate";
 
 const BASE = 0.2; // the plate's base is 2 mm thick
 
@@ -16,12 +16,15 @@ const BASE = 0.2; // the plate's base is 2 mm thick
  * and is read every frame without re-rendering React.
  */
 export function ReliefPlate({
+  plate: given,
   doc,
   cursor,
   cursorRef,
   level,
   reducedMotion,
 }: {
+  /** A plate built by the caller (with live parameters); built here from `doc` when missing. */
+  plate?: Plate;
   doc: TactileDoc;
   /** The sound cursor in document units, or null when idle. */
   cursor: [number, number] | null;
@@ -30,8 +33,9 @@ export function ReliefPlate({
   level: React.RefObject<number>;
   reducedMotion: boolean;
 }) {
-  const plate = useMemo(() => buildPlate(doc), [doc]);
-  useEffect(() => () => plate.geometry.dispose(), [plate]);
+  const own = useMemo(() => (given ? null : buildPlate(doc)), [given, doc]);
+  useEffect(() => () => own?.geometry.dispose(), [own]);
+  const plate = (given ?? own)!;
 
   const target = cursor ? pointOnPlate(plate, doc, cursor) : null;
   const targetX = target?.[0];

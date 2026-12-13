@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
 import SoundLegend from "../SoundLegend";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../localDoc";
-import DiagramCanvas from "../../_preview/DiagramCanvas";
+import DiagramStage from "@/components/stage/DiagramStage";
 import TouchPad from "../../_preview/TouchPad";
 import BrailleLine from "../../_preview/BrailleLine";
 import TouchExport from "../../_preview/TouchExport";
@@ -16,7 +16,7 @@ import { rememberLesson } from "../../_preview/assistantMemory";
 import { loadSoundProfile, useSoundProfile } from "../../_preview/soundProfile";
 import { backend } from "@/lib/backend";
 import { topicById } from "@unseen/curriculum";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint } from "@unseen/engine";
+import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, PRESET_CATEGORIES, SpeechBridge, keyToAction, presets, sonifyFor, speakPoint, type ToneFrame } from "@unseen/engine";
 
 /**
  * Reference explorer (F02 to F04, F22): any Tactile document with full landmark announcements,
@@ -45,6 +45,8 @@ export default function ExploreClient() {
   const assertiveRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const explorerRef = useRef<Explorer | null>(null);
+  // The current tone, read by the 3D plate every frame (never through React state).
+  const toneRef = useRef<ToneFrame | null>(null);
   const getExplorer = useCallback(() => explorerRef.current, []);
   const [soundProfile] = useSoundProfile();
   // A changed sound profile (for example "lower the pitch" by voice) applies at once.
@@ -82,6 +84,9 @@ export default function ExploreClient() {
       setCursor([at[0], at[1]]);
     });
     explorer.on("params", ({ values }) => setParams({ ...values }));
+    explorer.on("tone", (t) => {
+      toneRef.current = t;
+    });
     setParams(explorer.params);
     setActive(true);
     explorer.command({ type: "describe" });
@@ -96,6 +101,7 @@ export default function ExploreClient() {
     hapticsRef.current?.detach();
     setActive(false);
     setCursor(null);
+    toneRef.current = null;
   }
 
   // ?preset=<doc id> selects an example; ?local=1 loads a document handed over in sessionStorage
@@ -325,7 +331,7 @@ export default function ExploreClient() {
         }}
       />
 
-      <DiagramCanvas doc={doc} params={active ? params : undefined} cursor={active ? cursor : tourCursor} />
+      <DiagramStage doc={doc} params={active ? params : undefined} cursor={active ? cursor : tourCursor} tone={toneRef} />
       <EmbedButton
         title={doc.meta.title}
         source={CATEGORY_OF[doc.id] ? { preset: doc.id } : lesson && lesson.doc.id === doc.id ? { topic: lesson.id } : { doc }}
