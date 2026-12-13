@@ -62,3 +62,7 @@ aws-well-architected-review.json
 aws-well-architected-review-ledger*/
 aws-well-architected-review-report.md*
 .wa-review-scratch-*/
+
+# Playwright
+/test-results/
+/playwright-report/

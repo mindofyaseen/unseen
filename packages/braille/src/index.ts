@@ -9,6 +9,7 @@ export {
   dashPattern,
   layoutTactile,
   mathBraille,
+  pointOnPage,
   sampleFunction,
   wrapBraille,
   type KeyEntry,
