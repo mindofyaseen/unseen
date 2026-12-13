@@ -6,18 +6,18 @@ Status: `@unseen/tactile-schema` and `@unseen/engine` are implemented and tested
 
 ## 1. Who owns what
 
-| Path | Owner | Notes |
-|---|---|---|
-| `app/(site)/**` | Frontend | pages, layouts, routes for the UI |
-| `components/**` | Frontend | React components |
-| `scenes/**`, `shaders/**` | Frontend | Three.js scenes, GLSL |
-| `styles/**`, `public/assets/**` | Frontend | CSS, images, models |
-| `app/api/**`, `server/**` | Core | do not edit, open an issue instead |
-| `migrations/**`, `amplify.jsonc`, `next.config.ts`, `app/layout.tsx` | Core | do not edit |
-| `packages/**`, `infra/**`, `tools/**` | Core | import from packages, never copy their code |
-| `docs/**` | Both | propose changes by PR |
+Since 2026-12-13 the core team owns every path, frontend included (ADR-042). The split below is kept as a map of the code, not of people.
 
-Work on feature branches and open PRs into `main`. Never commit secrets or `.env*` files.
+| Path | Part | Notes |
+|---|---|---|
+| `app/(site)/**` | Flagship site | pages and the site shell (stage, motion, voice) |
+| `components/**` | Flagship site | `stage/` (shared canvas, tiers, views), `motion/` (Lenis and GSAP) |
+| `scenes/**`, `shaders/**` | Flagship site | React Three Fiber scenes, GLSL as TypeScript strings |
+| `styles/**`, `public/assets/**` | Flagship site | CSS tokens, images, models |
+| `app/api/**`, `server/**` | Core | route handlers and server logic; the endpoints are frozen |
+| `migrations/**`, `amplify.jsonc`, `next.config.ts`, `app/layout.tsx` | Core | change with care |
+| `packages/**`, `infra/**`, `tools/**` | Core | import from packages, never copy their code |
+| `docs/**` | Both | |
 
 ## 2. What you import
 
@@ -298,6 +298,14 @@ A topic is learned in three stages (F40, ADR-026): **Study** (hear the study scr
 - `POST /api/lti/launch` with form fields `id_token` and `state`: `303` to the linked page on this site, or `400` with plain text. Nothing is stored.
 - Platforms come from the `LTI_PLATFORMS` variable; setup steps for teachers and admins are in `docs/LTI.md`.
 
+### Flagship site foundation (implemented, ADR-042)
+
+- `StageProvider` (`components/stage/Stage.tsx`) wraps the site in `app/(site)/layout.tsx`; `useStage()` gives `{ tier, reducedMotion, demote }`.
+- `<StageView fallback={...}>` draws a scene into a DOM box; the fallback shows on tier 0 and before the device is measured. Put scenes inside it, never a second `<Canvas>`.
+- `buildPlate(doc, params?)` and `pointOnPlate(plate, doc, at)` (`scenes/world/plate.ts`) give the printable relief as a `BufferGeometry` and place a diagram point on it.
+- `@unseen/braille`: `layoutTactile(...).plot` (plot rectangle in mm) and `pointOnPage(layout, space, at)`.
+- `/world` is the first page of the flagship site. `npm run e2e` runs the browser tests (build first).
+
 ### SDK (planned shape)
 
 ```ts
@@ -428,3 +436,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-10: Urdu speech (ADR-039). `toUrdu`, `speechFor`, `VoiceSettings.speechLanguage`, voice changes `urdu` and `english`.
 - 2026-12-10: Braille line for refreshable displays (ADR-040). `brailleGraph`, `Explorer.sampleCurve`, `BrailleLine`.
 - 2026-12-10: LTI 1.3 launch (ADR-041). `/api/lti/login`, `/api/lti/launch`, `LTI_PLATFORMS`.
+- 2026-12-13: Flagship site foundation (ADR-042). Ownership now with the core team; `layoutTactile().plot`, `pointOnPage`, `StageProvider`, `StageView`, `buildPlate`, `/world`, `npm run e2e`.

@@ -90,6 +90,14 @@ export interface TactileLayout {
   graphic: TactilePage;
   key: KeyEntry[];
   pages: TactilePage[];
+  /** The plot area on the graphic page, in mm (page y runs down), so a diagram point can be placed on the page. */
+  plot: { left: number; right: number; top: number; bottom: number };
+}
+
+/** Where a diagram point lands on the graphic page, in mm (page y runs down). */
+export function pointOnPage(layout: TactileLayout, space: { x: { min: number; max: number }; y: { min: number; max: number } }, [x, y]: [number, number]): [number, number] {
+  const { left, right, top, bottom } = layout.plot;
+  return [left + ((x - space.x.min) / (space.x.max - space.x.min)) * (right - left), bottom - ((y - space.y.min) / (space.y.max - space.y.min)) * (bottom - top)];
 }
 
 /** Lay out a Tactile document as a tactile graphic page plus key pages. */
@@ -300,7 +308,7 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
   }
 
   const graphic: TactilePage = { widthMm: W, heightMm: H, title: doc.meta.title, items };
-  return { graphic, key, pages: [graphic, ...keyPages(doc.meta.title, key, W, H, printText)] };
+  return { graphic, key, pages: [graphic, ...keyPages(doc.meta.title, key, W, H, printText)], plot: { left, right, top, bottom } };
 }
 
 // ---------------------------------------------------------------- key pages

@@ -1,0 +1,16 @@
+import { defineConfig } from "@playwright/test";
+
+/**
+ * Browser tests for the flagship site (ADR-042). Not part of `npm run check`: run
+ * `npm run build` first, then `npm run e2e`. Uses the installed Microsoft Edge.
+ */
+export default defineConfig({
+  testDir: "tests/e2e",
+  timeout: 60_000,
+  use: {
+    baseURL: "http://localhost:3911",
+    channel: "msedge",
+    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] },
+  },
+  webServer: { command: "npx next start -p 3911", url: "http://localhost:3911", reuseExistingServer: true, timeout: 60_000 },
+});

@@ -1,0 +1,116 @@
+/* Flagship site (ADR-042). Design tokens first; every colour pair meets WCAG 2.2 AA on --ink. */
+:root {
+  --ink: #0b0d12;
+  --paper: #e9e4d8;
+  --text: #f2f4f8;
+  --muted: #b6bdcb;
+  --warm: #ffb347;
+  --focus: #ffd166;
+  --radius: 12px;
+  --space: clamp(1rem, 2vw, 1.5rem);
+}
+
+.stage-root {
+  position: relative;
+  min-height: 100vh;
+}
+
+/* The shared canvas: fixed behind the page, never clickable or focusable. */
+.stage-canvas {
+  position: fixed !important;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.stage-view {
+  position: relative;
+}
+.stage-view-port,
+.stage-view-fallback {
+  position: absolute;
+  inset: 0;
+}
+.stage-view-fallback img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: invert(0.9) sepia(0.2);
+  opacity: 0.85;
+}
+
+.site-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space);
+  padding: 1rem var(--space);
+}
+.site-mark {
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.site-header nav a {
+  color: var(--muted);
+}
+
+main.world-main {
+  position: relative;
+  z-index: 1;
+  max-width: 72rem;
+  padding: 0 var(--space) 4rem;
+}
+.world-hero {
+  max-width: 44rem;
+  padding: 3rem 0 1rem;
+}
+.world-eyebrow {
+  color: var(--warm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+.world-hero h1 {
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  line-height: 1.05;
+  margin: 0.5rem 0 1rem;
+}
+.world-lede {
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+.world-plate {
+  height: min(62vh, 560px);
+  margin: 1rem 0 2rem;
+}
+.world-lab {
+  max-width: 44rem;
+}
+.world-cta {
+  background: var(--warm);
+  border-color: var(--warm);
+  color: var(--ink);
+  font-weight: 700;
+}
+.world-keys {
+  border: 2px dashed var(--warm);
+  border-radius: var(--radius);
+  padding: 1.5rem 1rem;
+  margin: 1rem 0;
+}
+.world-hint {
+  color: var(--muted);
+}
