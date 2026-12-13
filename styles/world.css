@@ -1,6 +1,6 @@
 /* Flagship site (ADR-042). Design tokens first; every colour pair meets WCAG 2.2 AA on --ink. */
 :root {
-  --ink: #0b0d12;
+  --ink: #06070a;
   --paper: #e9e4d8;
   --text: #f2f4f8;
   --muted: #b6bdcb;
@@ -35,6 +35,11 @@
 }
 .site-header nav a {
   color: var(--muted);
+}
+
+/* The flagship pages stand on the obsidian stage (ADR-046). */
+.stage-root.site-obsidian {
+  background: var(--ink);
 }
 
 main.world-main {
@@ -113,7 +118,8 @@ main.home-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.home-stage {
+/* Doubled class: stage.css (loaded later) sets .stage-view to position: relative. */
+.stage-view.home-stage {
   position: sticky;
   top: 0;
   height: 48vh;
@@ -170,7 +176,7 @@ main.home-main {
     grid-template-columns: minmax(20rem, 2fr) 3fr;
     gap: 2rem;
   }
-  .home-stage {
+  .stage-view.home-stage {
     grid-column: 2;
     grid-row: 1;
     height: 100vh;

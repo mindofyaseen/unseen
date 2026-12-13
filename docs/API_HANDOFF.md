@@ -442,3 +442,4 @@ New page and URL contracts that stay after the swap:
 - 2026-12-13: Home page as a tactile STEM world (ADR-043). The preview landing (`app/page.tsx`, `LandingPreview`) was removed.
 - 2026-12-13: Explore and the challenge reveal on the 3D relief plate (ADR-044). `DiagramStage`, `DiagramScene`; `pointOnPlate` clamps to the plot.
 - 2026-12-13: Flagship site polish (ADR-045). 3D lazy and gated, `PlateFallback`, `WorldSound`, forced colours use tier 0, `tests/e2e/a11y.spec.ts`.
+- 2026-12-13: Studio rig and PBR materials (ADR-046): `scenes/studio/StudioRig.tsx` (`OBSIDIAN`, `AMBER`, `CYAN`), `scenes/studio/materials.ts` (`CERAMIC`, `ANODIZED`, `BRUSHED`, `microRoughness`), `injectTouchLight` replaces the touch light shader pair; `StageProvider` takes an optional `className`.

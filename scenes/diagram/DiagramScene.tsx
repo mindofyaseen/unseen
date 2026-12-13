@@ -8,6 +8,7 @@ import type { ToneFrame } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { buildPlate, pointOnPlate, type Plate } from "../world/plate";
 import { ReliefPlate } from "../world/TouchLightPlate";
+import StudioRig from "../studio/StudioRig";
 
 export type Mark = { at: readonly [number, number]; label: string; color?: string };
 
@@ -108,9 +109,9 @@ export default function DiagramScene({
 
   return (
     <>
-      <color attach="background" args={["#0b0d12"]} />
+      {/* The reference pages keep their own background; the stage lighting is the same. */}
+      <StudioRig background="#0b0d12" />
       <PlateCamera />
-      <ambientLight intensity={0.6} />
       <ReliefPlate plate={plate} doc={doc} cursor={cursor} level={level} reducedMotion={still} />
       <ToneRing plate={plate} doc={doc} cursor={cursor} tone={toneRef} still={still} />
       {path && <Line points={path} color="#ff7eb6" lineWidth={3} dashed dashSize={0.25} gapSize={0.15} />}
