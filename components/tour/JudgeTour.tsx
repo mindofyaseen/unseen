@@ -55,27 +55,43 @@ export default function JudgeTour({ doc, onStep }: { doc: TactileDoc; onStep: (s
   return (
     <section id="tour" className="tour" aria-labelledby="tour-title" tabIndex={-1}>
       <div ref={polite} aria-live="polite" className="sr-only" />
-      <h2 id="tour-title">Hear it in 60 seconds</h2>
-      <p className="tour-lede">No account, no download to install. Headphones help.</p>
+      <div className="tour-head">
+        <p className="eyebrow">
+          <span aria-hidden="true">[06]</span> For judges and first visitors
+        </p>
+        <h2 id="tour-title" className="display-2">
+          Hear it in 60 seconds
+        </h2>
+        <p className="tour-lede">No account, no download to install. Headphones help.</p>
+      </div>
       <ol className="tour-steps">
         <li>
-          <h3>1. Hear a graph</h3>
+          <p className="tour-index" aria-hidden="true">
+            01
+          </p>
+          <h3>Hear a graph</h3>
           <p>A parabola played as sound in three seconds.</p>
-          <button type="button" className="world-cta" onClick={hear} disabled={playing} onFocus={() => onStep(0)}>
+          <button type="button" className="btn btn-primary" data-magnetic onClick={hear} disabled={playing} onFocus={() => onStep(0)}>
             {playing ? "Playing" : "Play the parabola"}
           </button>
         </li>
         <li>
-          <h3>2. Find the top by ear</h3>
+          <p className="tour-index" aria-hidden="true">
+            02
+          </p>
+          <h3>Find the top by ear</h3>
           <p>The blindfold challenge: a black screen, a curve you can only hear, and a score out of 100.</p>
-          <Link href="/reference/challenge" className="tour-link" onFocus={() => onStep(0)}>
+          <Link href="/reference/challenge" className="btn btn-ghost" data-magnetic onFocus={() => onStep(0)}>
             Take the challenge
           </Link>
         </li>
         <li>
-          <h3>3. Hold it in your hands</h3>
+          <p className="tour-index" aria-hidden="true">
+            03
+          </p>
+          <h3>Hold it in your hands</h3>
           <p>The same graph as a 3D printable relief with Braille labels.</p>
-          <button type="button" onClick={download} onFocus={() => onStep(2)}>
+          <button type="button" className="btn btn-ghost" data-magnetic onClick={download} onFocus={() => onStep(2)}>
             Download the relief (STL)
           </button>
         </li>

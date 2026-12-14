@@ -34,7 +34,7 @@ export default function StageView({ children, fallback, className }: { children:
   }, [near, want]);
   return (
     <div ref={box} className={className ? `stage-view ${className}` : "stage-view"} aria-hidden="true">
-      {live && near ? <StageViewPort>{children}</StageViewPort> : <div className="stage-view-fallback">{fallback}</div>}
+      {live && near ? <StageViewPort box={box}>{children}</StageViewPort> : <div className="stage-view-fallback">{fallback}</div>}
     </div>
   );
 }
