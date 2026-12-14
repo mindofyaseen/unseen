@@ -3,7 +3,7 @@
 The single list of every feature and idea. New ideas go to "Inbox" first, then get a tier.
 
 **Tiers:** `T0` hackathon must-have, `T1` hackathon stretch, `T2` Phase 2 (Feb to Q2 2027), `T3` 2028 vision.
-**Status (2026-12-07):** `preview` is live with Postgres, the Blindfold Challenge, Equation and Photo to Tactile, a 38 sound earcon library, a verified example library in seven STEM categories with an exact DC circuit solver, teacher sign-in, the Open Tactile Library and Solve and Draw Back homework. 148 unit tests pass. Signed-in flows still need a browser check on preview.
+**Status (2026-12-14):** `preview` and `production` (https://unseen.amplify.app, first deploy 2026-12-14) run the same build: Postgres, the AI pipeline with its guardrail, the flagship 3D site and every feature marked done below. 405 unit tests and 25 browser tests pass, also against production.
 
 **Status columns:** Backend (core logic and API), Tests, UI. The backend is "done" for a feature when Backend and Tests are both checked and it works in the headless reference client. Legend: `-` not started, `wip`, `done`.
 
@@ -18,7 +18,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F05 | Photo to Tactile: upload, extract, verify, confidence | T0 | done | done | wip |
 | F06 | Equation to Tactile (type an equation, exact result, no AI) | T0 | done | done | - |
 | F07 | Keyboard command grammar (move, mark, connect, undo) | T0 | done | done | wip |
-| F08 | Voice commands (Web Speech recognition) | T1 | - | - | - |
+| F08 | Voice commands (Web Speech recognition): push to talk, a fixed grammar, then a whitelisted free form intent (ADR-022, `/api/voice-intent`) | T1 | done | done | done |
 | F09 | Solve and Draw Back homework with auto-grading and replay | T0 | done | done | wip |
 | F10 | Live Classroom (AppSync Events, 6 digit code, fallback polling) | T0 | done | done | wip |
 | F11 | Braille export (Nemeth and UEB) SVG and PDF | T0 | done | done | wip |
@@ -35,8 +35,8 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
 | F23 | Keep-warm ping every 12 hours + uptime alarm (preview live) | T0 | done | done | n/a |
 | F24 | Budget circuit breaker + rate limits | T0 | done | done | n/a |
-| F25 | Public Tactile JSON standard + read API | T1 | - | - | - |
-| F26 | Offline PWA (cache chapters and audio) | T2 | - | - | - |
+| F25 | Public Tactile JSON standard + read API: shipped as F48 | T1 | done | done | done |
+| F26 | Offline PWA (cache chapters and audio): the engine side shipped as F51; caching narration audio is still open | T2 | wip | wip | wip |
 | F33 | Voice catalog: natural Polly voices by language, gender, accent and style | T1 | done | done | wip |
 | F34 | Blindfold Reveal: your path and the real curve, heard and drawn after each challenge | T0 | done | - | wip |
 | F35 | Touch and phone exploration: drag a finger to hear the diagram, large screen reader buttons, touch runs recorded | T0 | done | - | wip |
@@ -64,9 +64,9 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F57 | Explore and the challenge reveal show the 3D relief plate with the sound made visible: touch light at the cursor, a loudness ring, a pitch column, the searched path and the target and guess markers (ADR-044) | T0 | done | - | - |
 | F58 | Flagship site polish: 3D loads late with a still picture first, opt-in world sound, high and forced contrast modes, axe on every page (ADR-045) | T0 | done | - | - |
 | F59 | Flagship 3D craft: studio lighting and PBR tactile materials (2A, ADR-046), acoustic shaders (2B, ADR-047), post-processing on the top tier (2C, ADR-048), a scroll driven camera rail (2D, ADR-049) and an editorial HUD and layout (2E, ADR-050) | T0 | done | - | - |
-| F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
-| F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
-| F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
+| F27 | Multilingual narration: Urdu shipped as F52; Hindi, Arabic, Spanish and French are open | T2 | wip | wip | wip |
+| F28 | Refreshable Braille displays via WebHID: the Braille line through screen readers shipped as F53; direct WebHID is open | T3 | wip | wip | wip |
+| F29 | LTI 1.3 (Canvas, Moodle, Google Classroom): launch shipped as F54 | T3 | done | done | done |
 | F30 | Batch textbook PDF converter (Step Functions) | T2 | - | - | - |
 | F31 | Chemistry 3D molecules, biology layers, topography | T3 | - | - | - |
 | F32 | Embosser and swell-form presets, 3D printer slicer presets | T2 | - | - | - |
