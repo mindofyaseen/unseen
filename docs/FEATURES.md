@@ -63,7 +63,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F56 | Home page as a tactile STEM world: five stations listed in words with a sticky 3D world that follows reading and focus, and a no-account "Hear it in 60 seconds" tour that plays a graph and downloads its 3D relief (ADR-043) | T0 | done | - | - |
 | F57 | Explore and the challenge reveal show the 3D relief plate with the sound made visible: touch light at the cursor, a loudness ring, a pitch column, the searched path and the target and guess markers (ADR-044) | T0 | done | - | - |
 | F58 | Flagship site polish: 3D loads late with a still picture first, opt-in world sound, high and forced contrast modes, axe on every page (ADR-045) | T0 | done | - | - |
-| F59 | Flagship 3D craft: studio lighting and PBR tactile materials (2A, ADR-046), acoustic shaders (2B, ADR-047); post-processing, camera rail and editorial HUD to follow | T0 | in progress | - | - |
+| F59 | Flagship 3D craft: studio lighting and PBR tactile materials (2A, ADR-046), acoustic shaders (2B, ADR-047), post-processing on the top tier (2C, ADR-048), a scroll driven camera rail (2D, ADR-049) and an editorial HUD and layout (2E, ADR-050) | T0 | done | - | - |
 | F27 | Multilingual narration (Hindi, Arabic, Spanish, French; Urdu open) | T2 | - | - | - |
 | F28 | Refreshable Braille displays via WebHID | T3 | - | - | - |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom) | T3 | - | - | - |
