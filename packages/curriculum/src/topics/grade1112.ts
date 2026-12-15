@@ -735,6 +735,47 @@ export function grade1112(): Topic[] {
 
     // ------------------------------------------------------------ computer science
     topic({
+      id: "g11-cs-graph-traversal",
+      level: L,
+      subject: "cs",
+      title: "Graph traversal: breadth first search",
+      aliases: ["breadth first search", "bfs", "graph traversal", "traversal", "depth first search", "dfs", "visiting a graph"],
+      objectives: ["Walk a graph node by node.", "List the order breadth first search visits the nodes."],
+      study: [
+        "A graph is nodes joined by edges. Here the edges have no direction: you can go either way.",
+        "A joins B and C. B joins D. C joins D and E. D joins F.",
+        "Breadth first search visits the start, then everything one edge away, then everything two edges away, and so on. From A it visits A, then B and C, then D and E, then F.",
+        "Depth first search goes as deep as it can before coming back: from A it visits A, B, D, C, E, then F.",
+      ],
+      doc: network({
+        id: "g11-cs-graph-traversal",
+        title: "A graph to traverse",
+        subject: "cs.graphs",
+        nodes: [
+          { id: "A", at: [0, 2], label: "A", say: "Node A, the start. Joined to B and C." },
+          { id: "B", at: [2, 4], label: "B", say: "Node B, one edge from A. Joined to A and D." },
+          { id: "C", at: [2, 0], label: "C", say: "Node C, one edge from A. Joined to A, D and E." },
+          { id: "D", at: [4, 3], label: "D", say: "Node D, two edges from A. Joined to B, C and F." },
+          { id: "E", at: [4, 0], label: "E", say: "Node E, two edges from A. Joined to C." },
+          { id: "F", at: [6, 3], label: "F", say: "Node F, three edges from A. Joined to D." },
+        ],
+        edges: [
+          { from: "A", to: "B" },
+          { from: "A", to: "C" },
+          { from: "B", to: "D" },
+          { from: "C", to: "D" },
+          { from: "C", to: "E" },
+          { from: "D", to: "F" },
+        ],
+        summary: "A graph with six nodes, A to F, and six edges. Breadth first search from A visits A, B, C, D, E, F.",
+      }),
+      practice: [
+        { kind: "find", prompt: "Find the node breadth first search visits third, starting from A.", landmark: "C-lm" },
+        { kind: "mark", prompt: "Mark both nodes that are exactly two edges from A.", landmarks: ["D-lm", "E-lm"] },
+        { kind: "find", prompt: "Find the node visited last.", landmark: "F-lm" },
+      ],
+    }),
+    topic({
       id: "g12-cs-shortest-path",
       level: L,
       subject: "cs",

@@ -106,3 +106,10 @@ describe("learn routes (F39, F47)", () => {
   });
 });
 
+describe("walk mode (F19)", () => {
+  it("switches to walking trees, graphs and flowcharts", () => {
+    expect(parseVoiceCommand("walk mode")).toEqual({ kind: "command", command: { type: "setMode", mode: "walk" } });
+    expect(isVoiceAction({ kind: "command", command: { type: "setMode", mode: "walk" } })).toBe(true);
+  });
+});
+

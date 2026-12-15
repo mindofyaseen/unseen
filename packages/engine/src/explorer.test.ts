@@ -115,8 +115,8 @@ describe("Explorer in trace mode", () => {
 });
 
 describe("Explorer in free mode", () => {
-  it("starts in free mode for a circuit and gets louder near a component", () => {
-    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors));
+  it("in free mode a circuit gets louder near a component", () => {
+    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors), { mode: "free" });
     expect(e.currentMode).toBe("free");
     e.command({ type: "moveTo", x: 4, y: 2 }); // on R1
     const on = e.tone();
@@ -127,7 +127,7 @@ describe("Explorer in free mode", () => {
   });
 
   it("describes the element under the cursor", () => {
-    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors));
+    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors), { mode: "free" });
     const { speech } = record(e);
     e.command({ type: "moveTo", x: 8, y: 2 });
     e.command({ type: "whereAmI" });
@@ -135,11 +135,14 @@ describe("Explorer in free mode", () => {
   });
 
   it("refuses trace mode when there is no curve", () => {
-    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors));
+    const e = new Explorer(assertTactileDoc(fixtures.parallelResistors), { mode: "free" });
     const { speech } = record(e);
-    e.command({ type: "toggleMode" });
+    e.command({ type: "setMode", mode: "trace" });
     expect(e.currentMode).toBe("free");
     expect(speech.at(-1)?.text).toContain("needs a curve");
+    // T skips trace and goes on to walk mode.
+    e.command({ type: "toggleMode" });
+    expect(e.currentMode).toBe("walk");
   });
 
   it("a failing listener never breaks navigation", () => {

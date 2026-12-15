@@ -29,7 +29,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F16 | Polly narrated guided audio tours (cursor follows the narrator) | T1 | done | done | wip |
 | F17 | Impact dashboard (diagrams converted, challenges, library size, charts you can hear) | T1 | done | done | wip |
 | F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | done | done | wip |
-| F19 | Subjects: CS trees, graphs, flowcharts | T1 | wip | wip | wip |
+| F19 | Subjects: CS trees, graphs, flowcharts; walk mode node by node, flowchart builder | T1 | done | done | done (ADR-052) |
 | F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
 | F21 | Golden diagram evaluation set: 15 drawn circuits, shapes, graphs and an injection, scored before and after deterministic repair (`npm run eval`) | T0 | done | n/a | - |
 | F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
@@ -43,7 +43,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F36 | Voice control and self-voicing: push to talk commands, a free form fallback that only picks whitelisted actions, pages read aloud on request | T1 | done | done | wip |
 | F37 | Word timed tours: Polly speech marks next to cached audio, estimated marks for generative voices, daily tour pre-warm | T1 | done | done | - |
 | F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account | T0 | done | wip | - |
-| F39 | Structured STEM curriculum: 50 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | done | done (ADR-051) |
+| F39 | Structured STEM curriculum: 53 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | done | done (ADR-051) |
 | F40 | Study, Practice, Master: progress in the browser, a three rung hint ladder, server graded practice, optional study classes where the teacher sees class mastery, and a tutor that never gives the answer first | T0 | done | done | done (ADR-051) |
 | F41 | Personal assistant: one voice or text entry point that picks the right feature from a fixed tool list (ADR-028) | T0 | done | - | - |
 | F42 | Ask the diagram: exact spoken answers for slope, roots, vertex, current, power, angles, sides and area, computed by the engine with no model (ADR-029) | T0 | done | - | - |

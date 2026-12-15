@@ -1,6 +1,7 @@
 import type { Element, Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
 import { deriveFunctionLandmarks, functionOf, paramScope, speakNumber, speakPoint, type Fn1 } from "./analysis";
 import { Emitter } from "./emitter";
+import { GraphWalk, canWalk, sentence } from "./graphwalk";
 import {
   DEFAULT_SONIFY,
   clamp,
@@ -13,7 +14,8 @@ import {
   type SonifyConfig,
 } from "./sonify";
 
-export type ExplorerMode = "trace" | "free";
+/** trace follows a curve, free moves anywhere, walk goes node to node along edges (F19). */
+export type ExplorerMode = "trace" | "free" | "walk";
 export type Timbre = "sine" | "triangle" | "square" | "sawtooth";
 
 export interface ToneFrame {
@@ -61,6 +63,8 @@ export type Command =
   | { type: "prevLandmark" }
   | { type: "setMode"; mode: ExplorerMode }
   | { type: "toggleMode" }
+  /** Walk mode: choose the next or previous way on, follow it, or go back. */
+  | { type: "walk"; step: "next" | "prev" | "follow" | "back" }
   | { type: "whereAmI" }
   | { type: "describe" }
   | { type: "setParam"; id: string; value: number };
@@ -158,6 +162,8 @@ export class Explorer extends Emitter<ExplorerEvents> {
   private cursor: Vec2;
   private landmarkIndex = -1;
   private disposed = false;
+  /** Node by node navigation, when the diagram has nodes (trees, graphs, flowcharts, circuits). */
+  private readonly walk: GraphWalk | null;
 
   constructor(doc: TactileDoc, options: ExplorerOptions = {}) {
     super();
@@ -167,11 +173,16 @@ export class Explorer extends Emitter<ExplorerEvents> {
     this.stepFraction = options.stepFraction ?? 1 / 80;
     this.paramValues = Object.fromEntries(doc.params.map((p) => [p.id, p.value]));
     this.rebuild();
-    this.mode = options.mode ?? (this.traceables.length > 0 ? "trace" : "free");
+    this.walk = canWalk(doc) ? new GraphWalk(doc) : null;
+    // A diagram made of nodes and edges (and no curve) starts in walk mode: structure first.
+    const walkFirst = this.walk && this.traceables.length === 0 && doc.elements.some((e) => e.type === "edge");
+    this.mode = options.mode ?? (this.traceables.length > 0 ? "trace" : walkFirst ? "walk" : "free");
     if (this.mode === "trace" && this.traceables.length === 0) this.mode = "free";
+    if (this.mode === "walk" && !this.walk) this.mode = "free";
     const { x, y } = doc.space;
     const startX = this.mode === "trace" ? this.traceables[0]!.a : (x.min + x.max) / 2;
     this.cursor = [startX, this.mode === "trace" ? this.traceables[0]!.f(startX) : (y.min + y.max) / 2];
+    if (this.mode === "walk") this.cursor = [...this.walk!.current.at];
   }
 
   // ---------------------------------------------------------------- queries
@@ -189,7 +200,13 @@ export class Explorer extends Emitter<ExplorerEvents> {
     return { ...this.paramValues };
   }
   get focusedElementId(): string | null {
+    if (this.mode === "walk") return this.walk!.current.id;
     return this.mode === "trace" ? (this.traceables[this.focus]?.id ?? null) : (this.nearestShape()?.shape.id ?? null);
+  }
+
+  /** True when the diagram can be walked node by node. */
+  get walkable(): boolean {
+    return this.walk !== null;
   }
 
   /**
@@ -236,16 +253,24 @@ export class Explorer extends Emitter<ExplorerEvents> {
     if (this.disposed) return;
     switch (cmd.type) {
       case "move":
+        if (this.mode === "walk") return this.walkCommand(cmd.dx ? (cmd.dx > 0 ? "next" : "prev") : (cmd.dy ?? 0) > 0 ? "back" : "follow");
         return this.move(cmd.dx ?? 0, cmd.dy ?? 0, cmd.scale ?? "normal");
       case "moveTo":
+        if (this.mode === "walk") return this.walkArrive(this.walk!.goTo(this.walk!.nearest([cmd.x, cmd.y ?? this.cursor[1]])));
         return this.moveTo(cmd.x, cmd.y);
+      case "walk":
+        return this.walkCommand(cmd.step);
       case "home":
+        if (this.mode === "walk") return this.walkArrive(this.walk!.home());
         return this.moveTo(this.mode === "trace" ? this.traceables[this.focus]!.a : this.doc.space.x.min, undefined);
       case "end":
+        if (this.mode === "walk") return this.say(this.walk!.outline(), "assertive");
         return this.moveTo(this.mode === "trace" ? this.traceables[this.focus]!.b : this.doc.space.x.max, undefined);
       case "nextElement":
+        if (this.mode === "walk") return this.walkCommand("back");
         return this.cycleElement(1);
       case "prevElement":
+        if (this.mode === "walk") return this.walkCommand("follow");
         return this.cycleElement(-1);
       case "nextLandmark":
         return this.jumpLandmark(1);
@@ -254,9 +279,9 @@ export class Explorer extends Emitter<ExplorerEvents> {
       case "setMode":
         return this.setMode(cmd.mode);
       case "toggleMode":
-        return this.setMode(this.mode === "trace" ? "free" : "trace");
+        return this.setMode(this.nextMode());
       case "whereAmI":
-        return this.say(this.whereAmIText(), "assertive");
+        return this.say(this.mode === "walk" ? this.walk!.whereAmI() : this.whereAmIText(), "assertive");
       case "describe":
         return this.say(this.describeText(), "assertive");
       case "setParam":
@@ -451,6 +476,12 @@ export class Explorer extends Emitter<ExplorerEvents> {
       direction === 1
         ? (candidates.find((lm) => lm.at[0] > x + eps) ?? candidates[0]!)
         : ([...candidates].reverse().find((lm) => lm.at[0] < x - eps) ?? candidates[candidates.length - 1]!);
+    if (this.mode === "walk") {
+      this.landmarkIndex = this.landmarkList.indexOf(target);
+      const node = target.on?.find((id) => this.walk!.nodes.has(id)) ?? this.walk!.nearest(target.at);
+      const res = this.walk!.goTo(node);
+      return this.walkArrive({ ...res, text: this.announceLandmarks && target.say && !this.walk!.isTree ? `${sentence(target.say)} ${res.text}` : res.text });
+    }
     this.cursor = this.mode === "trace" ? [target.at[0], this.traceables[this.focus]!.f(target.at[0])] : [target.at[0], target.at[1]];
     this.landmarkIndex = this.landmarkList.indexOf(target);
     const pan = xToPan(target.at[0], this.doc.space, this.cfg);
@@ -464,8 +495,55 @@ export class Explorer extends Emitter<ExplorerEvents> {
     this.emit("tone", this.tone());
   }
 
+  /** The mode T switches to: trace, free and walk in turn, skipping those this diagram cannot use. */
+  private nextMode(): ExplorerMode {
+    const order: ExplorerMode[] = ["trace", "free", "walk"];
+    const usable = order.filter((m) => (m === "trace" ? this.traceables.length > 0 : m === "walk" ? this.walk !== null : true));
+    return usable[(usable.indexOf(this.mode) + 1) % usable.length]!;
+  }
+
+  private walkCommand(step: "next" | "prev" | "follow" | "back"): void {
+    if (this.mode !== "walk" || !this.walk) {
+      this.cue("error", xToPan(this.cursor[0], this.doc.space, this.cfg));
+      this.say("Walking needs a diagram with nodes. Press T to change mode.", "assertive");
+      return;
+    }
+    if (step === "next" || step === "prev") {
+      const { text, link } = this.walk.select(step === "next" ? 1 : -1);
+      const to = link ? this.walk.nodes.get(link.to)!.at : this.cursor;
+      this.cue(link ? "grid" : "boundary", xToPan(to[0], this.doc.space, this.cfg));
+      this.say(text, "assertive");
+      return;
+    }
+    this.walkArrive(step === "follow" ? this.walk.follow() : this.walk.back());
+  }
+
+  private walkArrive(res: { text: string; moved: boolean }): void {
+    if (!res.moved) {
+      this.cue("boundary", xToPan(this.cursor[0], this.doc.space, this.cfg));
+      this.say(res.text, "assertive");
+      return;
+    }
+    const at = this.walk!.current.at;
+    this.cursor = [at[0], at[1]];
+    this.cue("element", xToPan(at[0], this.doc.space, this.cfg));
+    this.say(res.text, "assertive");
+    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
+    this.emit("tone", this.tone());
+  }
+
   private setMode(mode: ExplorerMode): void {
     if (mode === this.mode) return;
+    if (mode === "walk") {
+      if (!this.walk) {
+        this.cue("error", 0);
+        this.say("Walk mode needs a diagram with nodes. This one has none.", "assertive");
+        return;
+      }
+      this.mode = "walk";
+      const res = this.walk.goTo(this.walk.nearest(this.cursor));
+      return this.walkArrive({ ...res, text: `Walk mode: left and right choose a way on, down follows it, up goes back. ${res.text}` });
+    }
     if (mode === "trace" && this.traceables.length === 0) {
       this.cue("error", 0);
       this.say("Trace mode needs a curve. This diagram has none.", "assertive");
@@ -525,6 +603,10 @@ export class Explorer extends Emitter<ExplorerEvents> {
     const { meta, narration, space } = this.doc;
     const parts = [meta.title + "."];
     if (narration?.summary) parts.push(narration.summary);
+    if (this.mode === "walk") {
+      parts.push(this.walk!.outline());
+      return parts.join(" ");
+    }
     parts.push(`x runs from ${speakNumber(space.x.min)} to ${speakNumber(space.x.max)}, y from ${speakNumber(space.y.min)} to ${speakNumber(space.y.max)}.`);
     const counts = new Map<string, number>();
     for (const el of this.doc.elements) if (el.type !== "label") counts.set(el.type, (counts.get(el.type) ?? 0) + 1);

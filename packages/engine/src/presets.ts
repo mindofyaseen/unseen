@@ -1,9 +1,10 @@
-import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type TactileDocInput } from "@unseen/tactile-schema";
+import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type TactileDocInput, type Vec2 } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
 import { deriveFunctionLandmarks } from "./analysis";
 import { circuitLandmarks, solveCircuit } from "./circuit";
 import { docFromEquations } from "./equation";
 import { docFromBarChart, docFromTree, polygonLandmarks } from "./shapes";
+import { docFromFlowchart } from "./flowchart";
 
 /**
  * Verified example library: real diagrams for seven STEM categories (F18, F19).
@@ -19,7 +20,7 @@ export const PRESET_CATEGORIES: { id: PresetCategory; title: string }[] = [
   { id: "geometry", title: "Geometry" },
   { id: "statistics", title: "Statistics and charts" },
   { id: "motion", title: "Physics motion and waves" },
-  { id: "cs", title: "Computer science trees and graphs" },
+  { id: "cs", title: "Computer science trees, graphs and flowcharts" },
   { id: "calculus", title: "Calculus and tangents" },
 ];
 
@@ -167,6 +168,66 @@ const bst = () =>
     },
   });
 
+/** A flowchart with a decision and a loop (F19): count down from n to 0, saying each number. */
+const countdown = () =>
+  docFromFlowchart({
+    id: "preset-flowchart-countdown",
+    title: "Flowchart: count down",
+    steps: [
+      { id: "start", kind: "start" },
+      { id: "read", kind: "io", text: "read n" },
+      { id: "check", kind: "decision", text: "is n greater than 0?" },
+      { id: "say", kind: "io", text: "say n" },
+      { id: "less", kind: "process", text: "n = n - 1" },
+      { id: "done", kind: "io", text: "say lift off" },
+      { id: "end", kind: "end" },
+    ],
+    links: [
+      { from: "start", to: "read" },
+      { from: "read", to: "check" },
+      { from: "check", to: "say", label: "yes" },
+      { from: "check", to: "done", label: "no" },
+      { from: "say", to: "less" },
+      { from: "less", to: "check", label: "loop back" },
+      { from: "done", to: "end" },
+    ],
+  });
+
+/** A weighted road map (F19): an undirected graph for shortest paths and traversal. */
+const roads = (): TactileDoc => {
+  const towns: [string, string, Vec2][] = [
+    ["a", "Town A", [0, 2]],
+    ["b", "Town B", [2, 4]],
+    ["c", "Town C", [2, 0]],
+    ["d", "Town D", [5, 3]],
+    ["e", "Town E", [6, 0]],
+  ];
+  const roadList: [string, string, number][] = [
+    ["a", "b", 4],
+    ["a", "c", 2],
+    ["b", "c", 1],
+    ["b", "d", 5],
+    ["c", "d", 8],
+    ["c", "e", 10],
+    ["d", "e", 2],
+  ];
+  return assertTactileDoc({
+    schema: TACTILE_SCHEMA_ID,
+    id: "preset-road-graph",
+    meta: { title: "Graph: roads between five towns", subject: "cs.graphs", locale: "en", source: { kind: "template" }, confidence: "high", verification: { status: "teacher_verified" } },
+    space: { dimensions: 2, x: { min: -1, max: 7, label: "east" }, y: { min: -1, max: 5, label: "north" } },
+    elements: [
+      ...towns.map(([id, label, at]) => ({ id, type: "node" as const, at, label })),
+      ...roadList.map(([from, to, km]) => ({ id: `${from}${to}`, type: "edge" as const, from, to, value: `${km} km` })),
+    ],
+    landmarks: towns.map(([id, label, at]) => ({ id: `${id}-lm`, kind: "node" as const, at, on: [id], say: label })),
+    narration: {
+      summary: "Five towns joined by seven two way roads, each with its length. The shortest way from A to E is A, C, B, D, E: 10 kilometres.",
+      tour: [],
+    },
+  });
+};
+
 let cache: Preset[] | null = null;
 
 /** All presets, built once. */
@@ -183,6 +244,8 @@ export function presets(): Preset[] {
     { category: "motion", doc: withFunctionLandmarks(projectile) },
     { category: "motion", doc: withFunctionLandmarks(wave) },
     { category: "cs", doc: bst() },
+    { category: "cs", doc: countdown() },
+    { category: "cs", doc: roads() },
     { category: "calculus", doc: withFunctionLandmarks(tangent) },
   ];
   return cache;
