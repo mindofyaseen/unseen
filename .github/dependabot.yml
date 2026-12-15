@@ -6,6 +6,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Major versions change APIs; they are upgraded by hand with the browser tests run locally.
+    # Security fixes still arrive as their own pull requests whatever the version.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       aws-sdk:
         patterns: ["@aws-sdk/*"]
