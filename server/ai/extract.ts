@@ -27,10 +27,11 @@ Rules:
    e. Before submitting, trace every closed loop and check that each edge's two ends touch exactly the wires they touch in the picture.
 6. Geometry: polygons, segments, points and labels in a coordinate frame that preserves proportions. Put measured lengths and angles in labels.
 7. Bar charts and data charts: use "polygon" bars or "curve" lines plus labels with the values.
-8. meta.subject is a dotted path such as math.functions, math.geometry, math.statistics or physics.circuits.
-9. narration.summary is one or two plain sentences a blind student hears first. narration.tour is 3 to 8 short steps from left to right.
-10. Set meta.confidence honestly: "low" if the photo is blurry, cropped or ambiguous.
-11. Ids start with a letter and use only letters, digits, _ or -.`;
+8. Trees, graphs and flowcharts (no axes): each box or circle is a "node" at its position with "label" holding its text exactly as printed (a flowchart box as "Decision: is n even?", "Step: n = n + 1", "Start", "End"). Each line or arrow between two nodes is one "edge"; set "directed": true for arrows, from tail to head, and put branch words such as "yes" or "no", or a weight, in "value". Students walk these node by node, so every connection must be there and none invented.
+9. meta.subject is a dotted path such as math.functions, math.geometry, math.statistics, physics.circuits, cs.trees, cs.graphs or cs.flowcharts.
+10. narration.summary is one or two plain sentences a blind student hears first. narration.tour is 3 to 8 short steps from left to right.
+11. Set meta.confidence honestly: "low" if the photo is blurry, cropped or ambiguous.
+12. Ids start with a letter and use only letters, digits, _ or -.`;
 
 /** Keywords some Bedrock models' constrained decoders reject; dropping them only loosens the hint. */
 const UNSUPPORTED_KEYS = new Set(["$schema", "propertyNames"]);

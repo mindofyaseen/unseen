@@ -112,6 +112,9 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
   const boxes: [number, number, number, number][] = [];
   const scope: Record<string, number> = Object.fromEntries(doc.params.map((p) => [p.id, options.params?.[p.id] ?? p.value]));
   const isCircuit = doc.elements.some((e) => e.type === "edge" && e.component);
+  // Trees, graphs and flowcharts (F19) are made only of nodes, edges and labels: their positions
+  // carry no values, so they get no axes, just like circuits.
+  const isStructure = isCircuit || (doc.elements.some((e) => e.type === "edge") && doc.elements.every((e) => e.type === "node" || e.type === "edge" || e.type === "label"));
   const { x: ax, y: ay } = doc.space;
 
   // Orientation mark: a raised triangle in the top right corner, the usual tactile convention.
@@ -124,17 +127,17 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
   placeBraille(items, boxes, titleBraille, [MARGIN, MARGIN], printText ? doc.meta.title : undefined);
 
   // Plot area.
-  const left = MARGIN + (isCircuit ? 6 : 30);
-  const right = W - MARGIN - (isCircuit ? 6 : 16);
+  const left = MARGIN + (isStructure ? 6 : 30);
+  const right = W - MARGIN - (isStructure ? 6 : 16);
   const top = MARGIN + 18;
-  const bottom = H - MARGIN - (isCircuit ? 6 : 20);
+  const bottom = H - MARGIN - (isStructure ? 6 : 20);
   const sx = (x: number) => left + ((x - ax.min) / (ax.max - ax.min)) * (right - left);
   const sy = (y: number) => bottom - ((y - ay.min) / (ay.max - ay.min)) * (bottom - top);
   const inX = (x: number) => x >= ax.min && x <= ax.max;
   const inY = (y: number) => y >= ay.min && y <= ay.max;
   const num = (v: number) => (math === "nemeth" ? nemethNumber(v) : uebNumber(v));
 
-  if (!isCircuit) {
+  if (!isStructure) {
     const yAxisX = inX(0) ? sx(0) : left;
     const xAxisY = inY(0) ? sy(0) : bottom;
     items.push({ kind: "line", role: "axis", style: "solid", width: WIDTH.axis, points: [[left, xAxisY], [right, xAxisY]] });

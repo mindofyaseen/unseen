@@ -69,7 +69,7 @@ export interface VoiceOptions {
 export const VOICE_COMMAND_TYPES = ["move", "home", "end", "nextElement", "prevElement", "nextLandmark", "prevLandmark", "setMode", "toggleMode", "whereAmI", "describe"] as const;
 
 export const VOICE_HELP =
-  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, speak Urdu, speak English, use a male voice, use a female voice, lower the pitch, mono, play curves slower, or ask the tutor followed by your question.";
+  "You can say: left, right, a little left, a lot right, next point, previous point, next curve, start, end, where am I, describe, trace mode, free mode, walk mode, lock, repeat, stop, play the tour, open the challenge, open explore, start, study followed by a topic such as grade 11 hyperbola, speak slower, speak faster, speak Urdu, speak English, use a male voice, use a female voice, lower the pitch, mono, play curves slower, or ask the tutor followed by your question.";
 
 /** Lower case, no punctuation, no polite or wake words around the command. */
 export function normalizePhrase(text: string): string {
@@ -175,6 +175,7 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
     end: cmd({ type: "end" }),
     "trace mode": cmd({ type: "setMode", mode: "trace" }),
     "free mode": cmd({ type: "setMode", mode: "free" }),
+    "walk mode": cmd({ type: "setMode", mode: "walk" }),
     "switch mode": cmd({ type: "toggleMode" }),
     "change mode": cmd({ type: "toggleMode" }),
     lock: { kind: "lock" },
@@ -269,7 +270,7 @@ export function isVoiceAction(value: unknown, isTopic?: (id: string) => boolean)
         const ok = (v: unknown) => v === undefined || v === 1 || v === -1;
         return ok(c.dx) && ok(c.dy) && (c.scale === undefined || ["fine", "normal", "coarse"].includes(c.scale as string));
       }
-      if (c.type === "setMode") return c.mode === "trace" || c.mode === "free";
+      if (c.type === "setMode") return c.mode === "trace" || c.mode === "free" || c.mode === "walk";
       return true;
     }
     default:

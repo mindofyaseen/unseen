@@ -49,3 +49,18 @@ test.describe("learn (F39, F40)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Join your class first");
   });
 });
+
+test.describe("walking a flowchart (F19)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("arrow keys walk the flowchart to the decision and the answer scores full marks", async ({ page }) => {
+    await page.goto("/learn/g9-cs-flowcharts");
+    await page.getByRole("button", { name: "Practise" }).first().click();
+    await page.getByRole("button", { name: "Start" }).click();
+    await expect(page.getByRole("application")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator(".runner-result")).toContainText("Everything is right");
+  });
+});

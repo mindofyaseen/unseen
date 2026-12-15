@@ -1,4 +1,4 @@
-import { docFromBarChart, docFromTree } from "@unseen/engine";
+import { docFromBarChart, docFromFlowchart, docFromTree } from "@unseen/engine";
 import { circuit, graph, mark, shape, topic } from "../build";
 import type { Topic } from "../types";
 
@@ -761,6 +761,84 @@ export function grade910(): Topic[] {
       practice: [
         { kind: "find", prompt: "Find the node holding 7.", landmark: "n6-lm" },
         { kind: "find", prompt: "Find the smallest value.", landmark: "n3-lm" },
+      ],
+    }),
+    topic({
+      id: "g9-cs-flowcharts",
+      level: L,
+      subject: "cs",
+      title: "Flowcharts: steps and decisions",
+      aliases: ["flowchart", "flowcharts", "flow chart", "algorithm", "decision", "even or odd"],
+      objectives: ["Walk a flowchart from start to end.", "Follow the yes and no branches of a decision."],
+      study: [
+        "A flowchart shows an algorithm as boxes joined by arrows. It begins at Start and finishes at End.",
+        "A decision box asks a question, and two arrows leave it: one labelled yes and one labelled no.",
+        "This one reads a number n and asks: is the remainder of n divided by 2 equal to 0? If yes, it says even. If no, it says odd. Both ways lead to End.",
+        "Walk it with the arrow keys: down follows the selected arrow, left and right choose between yes and no, up goes back.",
+      ],
+      doc: docFromFlowchart({
+        id: "g9-cs-flowcharts",
+        title: "Even or odd",
+        steps: [
+          { id: "start", kind: "start" },
+          { id: "read", kind: "io", text: "read n" },
+          { id: "check", kind: "decision", text: "is n mod 2 equal to 0?" },
+          { id: "even", kind: "io", text: "say even" },
+          { id: "odd", kind: "io", text: "say odd" },
+          { id: "end", kind: "end" },
+        ],
+        links: [
+          { from: "start", to: "read" },
+          { from: "read", to: "check" },
+          { from: "check", to: "even", label: "yes" },
+          { from: "check", to: "odd", label: "no" },
+          { from: "even", to: "end" },
+          { from: "odd", to: "end" },
+        ],
+      }),
+      practice: [
+        { kind: "find", prompt: "Find the decision box.", landmark: "s-check-lm" },
+        { kind: "find", prompt: "Find the step reached when the answer is no.", landmark: "s-odd-lm" },
+        { kind: "connect", prompt: "Connect the say even step to End.", edges: [["s-even", "s-end"]] },
+      ],
+    }),
+    topic({
+      id: "g10-cs-flowchart-loops",
+      level: L,
+      subject: "cs",
+      title: "Loops in flowcharts",
+      aliases: ["loop", "loops", "iteration", "while loop", "repeat", "countdown"],
+      objectives: ["Find the decision that controls a loop.", "Name the steps inside the loop."],
+      study: [
+        "A loop is an arrow that goes back up to an earlier step, so some steps repeat.",
+        "This flowchart counts down. It reads n, then asks: is n greater than 0? If yes, it says n, takes 1 away and loops back to the question. If no, it says lift off and ends.",
+        "The steps inside the loop are say n and n = n - 1. The loop stops when the answer becomes no.",
+      ],
+      doc: docFromFlowchart({
+        id: "g10-cs-flowchart-loops",
+        title: "Count down",
+        steps: [
+          { id: "start", kind: "start" },
+          { id: "read", kind: "io", text: "read n" },
+          { id: "check", kind: "decision", text: "is n greater than 0?" },
+          { id: "say", kind: "io", text: "say n" },
+          { id: "less", kind: "process", text: "n = n - 1" },
+          { id: "done", kind: "io", text: "say lift off" },
+          { id: "end", kind: "end" },
+        ],
+        links: [
+          { from: "start", to: "read" },
+          { from: "read", to: "check" },
+          { from: "check", to: "say", label: "yes" },
+          { from: "check", to: "done", label: "no" },
+          { from: "say", to: "less" },
+          { from: "less", to: "check", label: "loop back" },
+          { from: "done", to: "end" },
+        ],
+      }),
+      practice: [
+        { kind: "find", prompt: "Find the decision that controls the loop.", landmark: "s-check-lm" },
+        { kind: "mark", prompt: "Mark the two steps inside the loop.", landmarks: ["s-say-lm", "s-less-lm"] },
       ],
     }),
   ];

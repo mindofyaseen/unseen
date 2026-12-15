@@ -131,3 +131,5 @@ export {
 } from "./soundprofile";
 export { SURFACE_LIMITS, SURFACE_PRESETS, Surface, buildSurface, type GridPoint, type SurfaceResult, type SurfaceShape, type SurfaceSpec, type SurfaceTone } from "./surface";
 export { SPEECH_LANGUAGES, SPEECH_LANGUAGE_KEY, preferredSpeechLanguage, speechFor, toUrdu, urduVoice, type SpeechLanguage } from "./urdu";
+export { GraphWalk, canWalk, type WalkLink, type WalkNode } from "./graphwalk";
+export { docFromFlowchart, flowStepName, flowchartProblems, type FlowLink, type FlowStep, type FlowStepKind, type FlowchartInput } from "./flowchart";
