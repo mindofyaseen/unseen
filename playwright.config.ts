@@ -11,7 +11,8 @@ export default defineConfig({
   timeout: 60_000,
   use: {
     baseURL: "http://localhost:3911",
-    channel: "msedge",
+    // Edge locally; CI sets PW_CHANNEL=chromium (the bundled browser).
+    channel: process.env.PW_CHANNEL === "chromium" ? undefined : "msedge",
     launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] },
   },
   webServer: { command: "npx next start -p 3911", url: "http://localhost:3911", reuseExistingServer: true, timeout: 60_000 },

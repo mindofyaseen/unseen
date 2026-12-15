@@ -23,7 +23,33 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # WA-10: a high or critical advisory in a production dependency fails the build.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+
+  # Browser tests (axe, keyboard journeys, offline, Braille display, voice) against a production build.
+  # No backend in CI: routes that need one answer 503 and the tests mock what they use.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test --workers 1
+        env:
+          PW_CHANNEL: chromium
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
