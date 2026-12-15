@@ -64,7 +64,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F57 | Explore and the challenge reveal show the 3D relief plate with the sound made visible: touch light at the cursor, a loudness ring, a pitch column, the searched path and the target and guess markers (ADR-044) | T0 | done | - | - |
 | F58 | Flagship site polish: 3D loads late with a still picture first, opt-in world sound, high and forced contrast modes, axe on every page (ADR-045) | T0 | done | - | - |
 | F59 | Flagship 3D craft: studio lighting and PBR tactile materials (2A, ADR-046), acoustic shaders (2B, ADR-047), post-processing on the top tier (2C, ADR-048), a scroll driven camera rail (2D, ADR-049) and an editorial HUD and layout (2E, ADR-050) | T0 | done | - | - |
-| F27 | Multilingual narration: Urdu shipped as F52; Hindi, Arabic, Spanish and French are open | T2 | wip | wip | wip |
+| F27 | Multilingual narration: Urdu (F52), Hindi, Arabic, Spanish and French speech for positions, key points, modes and voice replies (ADR-055) | T2 | done | done | done (ADR-055) |
 | F28 | Refreshable Braille displays via WebHID: the Braille line through screen readers shipped as F53; direct WebHID is open | T3 | wip | wip | wip |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom): launch shipped as F54 | T3 | done | done | done |
 | F30 | Batch textbook PDF converter: `/book`, pages read in a browser queue, accessible HTML and text download (Step Functions deferred, ADR-054) | T2 | done | done | done (ADR-054) |

@@ -8,131 +8,167 @@
  * teacher, stay in English, which is how STEM is taught in most Pakistani schools anyway.
  */
 
-export type SpeechLanguage = "en" | "ur";
-export const SPEECH_LANGUAGES: readonly { id: SpeechLanguage; label: string; bcp47: string }[] = [
-  { id: "en", label: "English", bcp47: "en-US" },
-  { id: "ur", label: "Urdu (اردو)", bcp47: "ur-PK" },
+import { ARABIC, FRENCH, HINDI, SPANISH, type LanguagePack, type SpeechLanguage } from "./langpacks";
+
+export type { LanguagePack, SpeechLanguage } from "./langpacks";
+
+export const SPEECH_LANGUAGES: readonly { id: SpeechLanguage; label: string; name: string; bcp47: string; native: string }[] = [
+  { id: "en", label: "English", name: "English", bcp47: "en-US", native: "English" },
+  { id: "ur", label: "Urdu (اردو)", name: "Urdu", bcp47: "ur-PK", native: "اردو" },
+  { id: "hi", label: "Hindi (हिन्दी)", name: "Hindi", bcp47: "hi-IN", native: "हिन्दी" },
+  { id: "ar", label: "Arabic (العربية)", name: "Arabic", bcp47: "ar-SA", native: "العربية" },
+  { id: "es", label: "Spanish (español)", name: "Spanish", bcp47: "es-ES", native: "español" },
+  { id: "fr", label: "French (français)", name: "French", bcp47: "fr-FR", native: "français" },
 ];
 /** Where the browser keeps the chosen speech language (read by `SpeechBridge`). */
 export const SPEECH_LANGUAGE_KEY = "unseen.speechLanguage";
 
-const N = String.raw`((?:minus )?-?\d+(?:\.\d+)?)`;
-const num = (s: string) => s.replace(/^minus /, "منفی ").replace(/^-(?=\d)/, "منفی ");
+export const isSpeechLanguage = (v: unknown): v is SpeechLanguage => SPEECH_LANGUAGES.some((l) => l.id === v);
 
-/** Whole sentences and templates, tried in order. `$n` groups are numbers or labels. */
-const TEMPLATES: [RegExp, (...g: string[]) => string][] = [
-  [new RegExp(`^Root at x equals ${N}$`), (a) => `جذر، x برابر ${num(a)}`],
-  [new RegExp(`^Vertex at ${N}, ${N}$`), (a, b) => `راس، ${num(a)}، ${num(b)} پر`],
-  [new RegExp(`^Peak at ${N}, ${N}$`), (a, b) => `چوٹی، ${num(a)}، ${num(b)} پر`],
-  [new RegExp(`^Lowest point at ${N}, ${N}$`), (a, b) => `سب سے نچلا نقطہ، ${num(a)}، ${num(b)} پر`],
-  [new RegExp(`^Crosses the y axis at ${N}$`), (a) => `y محور کو ${num(a)} پر کاٹتا ہے`],
-  [new RegExp(`^(.+) meets (.+) at ${N}, ${N}$`), (p, q, a, b) => `${p} اور ${q} ${num(a)}، ${num(b)} پر ملتے ہیں`],
-  [new RegExp(`^On (.+) at x ${N}, y ${N}$`), (l, a, b) => `${l} پر، x ${num(a)}، y ${num(b)}`],
-  [new RegExp(`^On (.+) at x ${N}, where it is undefined$`), (l, a) => `${l} پر، x ${num(a)}، یہاں یہ متعین نہیں`],
-  [new RegExp(`^At x ${N}, y ${N}$`), (a, b) => `x ${num(a)}، y ${num(b)}`],
-  [new RegExp(`^At x ${N}, y ${N}, (on|near|far from) (.+)$`), (a, b, c, l) => `x ${num(a)}، y ${num(b)}، ${l} ${{ on: "پر", near: "کے قریب", "far from": "سے دور" }[c as "on"]}`],
-  [/^Now tracing (.+)$/, (l) => `اب ${l} پر چل رہے ہیں`],
-  [/^There is only one curve here\.$/, () => "یہاں صرف ایک منحنی ہے۔"],
-  [/^No landmarks here\.$/, () => "یہاں کوئی اہم نقطہ نہیں۔"],
-  [/^Trace mode: left and right follow the curve\.$/, () => "ٹریس موڈ: بائیں اور دائیں منحنی کے ساتھ چلتے ہیں۔"],
-  [/^Free mode: arrows move in every direction\.$/, () => "آزاد موڈ: تیر ہر سمت میں چلتے ہیں۔"],
-  [/^Trace mode needs a curve\. This diagram has none\.$/, () => "ٹریس موڈ کے لیے منحنی چاہیے۔ اس خاکے میں کوئی نہیں۔"],
-  [/^Speaking slower\.$/, () => "آہستہ بول رہا ہوں۔"],
-  [/^Speaking faster\.$/, () => "تیز بول رہا ہوں۔"],
-  [/^Back to normal speed\.$/, () => "عام رفتار۔"],
-  [/^Speaking Urdu\.$/, () => "اب میں اردو بولوں گا۔"],
-  [/^That is already the setting\.$/, () => "یہ پہلے سے یہی ہے۔"],
-];
-
-/** Sentence pieces inside longer text (the describe text and lesson steps). */
-const PHRASES: [RegExp, string][] = [
-  [new RegExp(`x runs from ${N} to ${N}, y from ${N} to ${N}\\.`, "g"), "x $1 سے $2 تک، y $3 سے $4 تک۔"],
-  [/(\d+) landmarks\. Press L to visit them\./g, "$1 اہم نقطے۔ ان پر جانے کے لیے L دبائیں۔"],
-  [/\bdivided by\b/g, "تقسیم"],
-  [/\bto the power of\b/g, "کی طاقت"],
-  [/\bsquare root of\b/g, "کا جذر المربع"],
-  [/\bis greater than\b/g, "سے بڑا ہے"],
-  [/\bis less than\b/g, "سے چھوٹا ہے"],
-  [/\by axis\b/g, "y محور"],
-  [/\bx axis\b/g, "x محور"],
-];
-
-const WORDS: Record<string, string> = {
-  equals: "برابر",
-  plus: "جمع",
+export const URDU: LanguagePack = {
+  s: {
+    root: (a) => `جذر، x برابر ${a}`,
+    vertex: (a, b) => `راس، ${a}، ${b} پر`,
+    peak: (a, b) => `چوٹی، ${a}، ${b} پر`,
+    lowest: (a, b) => `سب سے نچلا نقطہ، ${a}، ${b} پر`,
+    crossesY: (a) => `y محور کو ${a} پر کاٹتا ہے`,
+    meets: (p, q, a, b) => `${p} اور ${q} ${a}، ${b} پر ملتے ہیں`,
+    onAt: (l, a, b) => `${l} پر، x ${a}، y ${b}`,
+    onUndefined: (l, a) => `${l} پر، x ${a}، یہاں یہ متعین نہیں`,
+    at: (a, b) => `x ${a}، y ${b}`,
+    atRel: (a, b, rel, l) => `x ${a}، y ${b}، ${l} ${{ on: "پر", near: "کے قریب", "far from": "سے دور" }[rel]}`,
+    nowTracing: (l) => `اب ${l} پر چل رہے ہیں`,
+    oneCurve: "یہاں صرف ایک منحنی ہے۔",
+    noLandmarks: "یہاں کوئی اہم نقطہ نہیں۔",
+    trace: "ٹریس موڈ: بائیں اور دائیں منحنی کے ساتھ چلتے ہیں۔",
+    free: "آزاد موڈ: تیر ہر سمت میں چلتے ہیں۔",
+    walk: "واک موڈ: بائیں اور دائیں راستہ چنتے ہیں، نیچے اس پر چلتا ہے، اوپر واپس جاتا ہے۔",
+    traceNeedsCurve: "ٹریس موڈ کے لیے منحنی چاہیے۔ اس خاکے میں کوئی نہیں۔",
+    slower: "آہستہ بول رہا ہوں۔",
+    faster: "تیز بول رہا ہوں۔",
+    normal: "عام رفتار۔",
+    speaking: "اب میں اردو بولوں گا۔",
+    already: "یہ پہلے سے یہی ہے۔",
+    range: (a, b, c, d) => `x ${a} سے ${b} تک، y ${c} سے ${d} تک۔`,
+    landmarks: (n) => `${n} اہم نقطے۔ ان پر جانے کے لیے L دبائیں۔`,
+  },
   minus: "منفی",
-  negative: "منفی",
-  times: "ضرب",
-  squared: "مربع",
-  cubed: "مکعب",
-  root: "جذر",
-  roots: "جذر",
-  vertex: "راس",
-  peak: "چوٹی",
-  curve: "منحنی",
-  curves: "منحنیاں",
-  point: "نقطہ",
-  points: "نقطے",
-  line: "لکیر",
-  lines: "لکیریں",
-  circle: "دائرہ",
-  parabola: "شلجم نما",
-  triangle: "مثلث",
-  angle: "زاویہ",
-  degrees: "درجے",
-  slope: "ڈھلوان",
-  equation: "مساوات",
-  diagram: "خاکہ",
-  and: "اور",
-  or: "یا",
-  zero: "صفر",
+  phrases: [
+    ["divided by", "تقسیم"],
+    ["to the power of", "کی طاقت"],
+    ["square root of", "کا جذر المربع"],
+    ["is greater than", "سے بڑا ہے"],
+    ["is less than", "سے چھوٹا ہے"],
+    ["y axis", "y محور"],
+    ["x axis", "x محور"],
+  ],
+  words: {
+    equals: "برابر", plus: "جمع", minus: "منفی", negative: "منفی", times: "ضرب", squared: "مربع", cubed: "مکعب", root: "جذر", roots: "جذر",
+    vertex: "راس", peak: "چوٹی", curve: "منحنی", curves: "منحنیاں", point: "نقطہ", points: "نقطے", line: "لکیر", lines: "لکیریں", circle: "دائرہ",
+    parabola: "شلجم نما", triangle: "مثلث", angle: "زاویہ", degrees: "درجے", slope: "ڈھلوان", equation: "مساوات", diagram: "خاکہ", and: "اور", or: "یا", zero: "صفر",
+  },
+  script: /[\u0600-\u06FF]/,
+  stop: "۔",
+  comma: "،",
 };
 
-const ENGLISH_GRAMMAR = /\b(a|an|the|that|this|with|its|is|are|was|has|have|of|it|in|to|for|from|which|when)\b/i;
+export const LANGUAGE_PACKS: Record<Exclude<SpeechLanguage, "en">, LanguagePack> = { ur: URDU, hi: HINDI, ar: ARABIC, es: SPANISH, fr: FRENCH };
 
-/** Rewrite the engine's English speech into Urdu. Text that is already Urdu is returned unchanged. */
-export function toUrdu(text: string): string {
+const N = String.raw`((?:minus )?-?\d+(?:\.\d+)?)`;
+const WALK = "Walk mode: left and right choose a way on, down follows it, up goes back.";
+
+/** The engine's sentences, tried in order against the whole text. */
+function sentences(p: LanguagePack): [RegExp, (...g: string[]) => string][] {
+  const num = (x: string) => x.replace(/^minus /, `${p.minus} `).replace(/^-(?=\d)/, `${p.minus} `);
+  return [
+    [new RegExp(`^Root at x equals ${N}$`), (a) => p.s.root(num(a))],
+    [new RegExp(`^Vertex at ${N}, ${N}$`), (a, b) => p.s.vertex(num(a), num(b))],
+    [new RegExp(`^Peak at ${N}, ${N}$`), (a, b) => p.s.peak(num(a), num(b))],
+    [new RegExp(`^Lowest point at ${N}, ${N}$`), (a, b) => p.s.lowest(num(a), num(b))],
+    [new RegExp(`^Crosses the y axis at ${N}$`), (a) => p.s.crossesY(num(a))],
+    [new RegExp(`^(.+) meets (.+) at ${N}, ${N}$`), (x, y, a, b) => p.s.meets(x, y, num(a), num(b))],
+    [new RegExp(`^On (.+) at x ${N}, y ${N}$`), (l, a, b) => p.s.onAt(l, num(a), num(b))],
+    [new RegExp(`^On (.+) at x ${N}, where it is undefined$`), (l, a) => p.s.onUndefined(l, num(a))],
+    [new RegExp(`^At x ${N}, y ${N}$`), (a, b) => p.s.at(num(a), num(b))],
+    [new RegExp(`^At x ${N}, y ${N}, (on|near|far from) (.+)$`), (a, b, c, l) => p.s.atRel(num(a), num(b), c as "on", l)],
+    [/^Now tracing (.+)$/, (l) => p.s.nowTracing(l)],
+    [/^There is only one curve here\.$/, () => p.s.oneCurve],
+    [/^No landmarks here\.$/, () => p.s.noLandmarks],
+    [/^Trace mode: left and right follow the curve\.$/, () => p.s.trace],
+    [/^Free mode: arrows move in every direction\.$/, () => p.s.free],
+    [/^Trace mode needs a curve\. This diagram has none\.$/, () => p.s.traceNeedsCurve],
+    [/^Speaking slower\.$/, () => p.s.slower],
+    [/^Speaking faster\.$/, () => p.s.faster],
+    [/^Back to normal speed\.$/, () => p.s.normal],
+    [/^Speaking (Urdu|Hindi|Arabic|Spanish|French)\.$/, () => p.s.speaking],
+    [/^That is already the setting\.$/, () => p.s.already],
+  ];
+}
+
+const ENGLISH_GRAMMAR = /\b(a|an|the|that|this|with|its|is|are|was|has|have|of|it|in|to|for|from|which|when)\b/i;
+const cache = new Map<LanguagePack, [RegExp, (...g: string[]) => string][]>();
+
+/** Rewrite the engine's English speech into a language. English, and text already in that script, come back unchanged. */
+export function translateSpeech(text: string, language: SpeechLanguage): string {
+  if (language === "en") return text;
+  const p = LANGUAGE_PACKS[language];
   const t = text.trim();
-  if (!t || /[؀-ۿ]/.test(t)) return text;
-  for (const [re, f] of TEMPLATES) {
+  if (!t || p.script?.test(t)) return text;
+  if (!cache.has(p)) cache.set(p, sentences(p));
+  for (const [re, f] of cache.get(p)!) {
     const m = re.exec(t);
     if (m) return f(...m.slice(1));
   }
-  let out = t;
-  for (const [re, to] of PHRASES) out = out.replace(re, to);
+  const num = (x: string) => x.replace(/^minus /, `${p.minus} `).replace(/^-(?=\d)/, `${p.minus} `);
+  let out = t.replace(WALK, p.s.walk);
+  out = out.replace(new RegExp(`x runs from ${N} to ${N}, y from ${N} to ${N}\\.`, "g"), (_, a, b, c, d) => p.s.range(num(a), num(b), num(c), num(d)));
+  out = out.replace(/(\d+) landmarks\. Press L to visit them\./g, (_, n) => p.s.landmarks(n));
+  for (const [en, local] of p.phrases) out = out.replace(new RegExp(`\\b${en}\\b`, "g"), local);
   // Swap math words only in sentences that are pure math ("y equals x squared"). A real English
   // sentence ("A parabola that opens upward") stays whole: half translated speech is harder to follow.
   out = out
     .split(/(?<=[.?!])\s+/)
-    .map((sentence) => (ENGLISH_GRAMMAR.test(sentence) ? sentence : sentence.replace(/\b[A-Za-z]+\b/g, (w) => WORDS[w.toLowerCase()] ?? w)))
+    .map((sentence) => (ENGLISH_GRAMMAR.test(sentence) ? sentence : sentence.replace(/\b[A-Za-z]+\b/g, (w) => p.words[w.toLowerCase()] ?? w)))
     .join(" ");
-  // Urdu full stop and comma, but never inside a number such as 2.5.
-  return out.replace(/\.(?!\d)/g, "۔").replace(/,(?!\d)/g, "،");
+  // The language's full stop and comma, but never inside a number such as 2.5.
+  return out.replace(/\.(?!\d)/g, p.stop).replace(/,(?!\d)/g, p.comma);
 }
+
+/** Rewrite the engine's English speech into Urdu (ADR-039). */
+export const toUrdu = (text: string) => translateSpeech(text, "ur");
 
 /** The language chosen in this browser (English when nothing is saved or storage is blocked). */
 export function preferredSpeechLanguage(): SpeechLanguage {
   try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(SPEECH_LANGUAGE_KEY) === "ur" ? "ur" : "en";
+    const v = typeof localStorage !== "undefined" ? localStorage.getItem(SPEECH_LANGUAGE_KEY) : null;
+    return isSpeechLanguage(v) ? v : "en";
   } catch {
     return "en";
   }
 }
 
-/** An installed Urdu voice, if the browser has one (Edge and Android usually do; many desktops do not). */
-export function urduVoice(): SpeechSynthesisVoice | null {
+/** An installed voice for a language, if the browser has one. */
+export function speechVoice(language: SpeechLanguage): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === "undefined") return null;
-  return speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("ur")) ?? null;
+  return speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(language)) ?? null;
 }
 
+/** An installed Urdu voice, if the browser has one (Edge and Android usually do; many desktops do not). */
+export const urduVoice = () => speechVoice("ur");
+
 /**
- * Text, language and voice for one utterance in the chosen language. When Urdu is chosen but the
- * device has no Urdu voice, the browser voice keeps English (an English voice cannot read Urdu
- * script), while screen readers still get the Urdu text through the live regions.
+ * Text, language and voice for one utterance in the chosen language. When the device has no voice
+ * for it, the browser voice keeps English (an English voice cannot read Urdu, Hindi or Arabic
+ * script, and reads Spanish and French badly), while screen readers still get the translated text
+ * through the live regions, marked with its language.
  */
-export function speechFor(text: string, language: SpeechLanguage = preferredSpeechLanguage()): { text: string; lang: string; voice: SpeechSynthesisVoice | null; spokenText: string } {
-  if (language !== "ur") return { text, lang: "en-US", voice: null, spokenText: text };
-  const urdu = toUrdu(text);
-  const voice = urduVoice();
-  return voice ? { text: urdu, lang: voice.lang, voice, spokenText: urdu } : { text: urdu, lang: "en-US", voice: null, spokenText: text };
+export function speechFor(
+  text: string,
+  language: SpeechLanguage = preferredSpeechLanguage(),
+): { text: string; lang: string; voice: SpeechSynthesisVoice | null; spokenText: string; code: SpeechLanguage } {
+  if (language === "en") return { text, lang: "en-US", voice: null, spokenText: text, code: "en" };
+  const local = translateSpeech(text, language);
+  if (local === text) return { text, lang: "en-US", voice: null, spokenText: text, code: "en" };
+  const voice = speechVoice(language);
+  return voice ? { text: local, lang: voice.lang, voice, spokenText: local, code: language } : { text: local, lang: "en-US", voice: null, spokenText: text, code: language };
 }

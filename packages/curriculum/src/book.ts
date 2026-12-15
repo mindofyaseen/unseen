@@ -44,7 +44,7 @@ export function parsePageRange(text: string, total: number): { ok: true; pages: 
   for (const part of clean.split(/[,;]+/)) {
     const p = part.trim();
     if (!p) continue;
-    const m = /^(\d+)\s*(?:-|to|2013)\s*(\d+)$/.exec(p) ?? /^(\d+)$/.exec(p);
+    const m = /^(\d+)\s*(?:-|to|–)\s*(\d+)$/.exec(p) ?? /^(\d+)$/.exec(p);
     if (!m) return { ok: false, error: `"${part.trim()}" is not a page or a range. Write pages like 1-5, 8.` };
     const a = Number(m[1]);
     const b = Number(m[2] ?? m[1]);

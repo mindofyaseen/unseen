@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { DEFAULT_VOICE, SPEECH_LANGUAGE_KEY, resolveVoice, type SpeechLanguage, type StyleId, type VoiceChoice } from "@unseen/engine";
+import { DEFAULT_VOICE, SPEECH_LANGUAGE_KEY, isSpeechLanguage, resolveVoice, type SpeechLanguage, type StyleId, type VoiceChoice } from "@unseen/engine";
 
 /**
  * The listener's narration settings, kept in this browser only (localStorage).
@@ -12,7 +12,7 @@ export interface VoiceSettings extends VoiceChoice {
   narrator: "natural" | "system";
   /** Self-voicing (ADR-022): read each page and every voice command reply aloud, for listeners without a screen reader. Off by default. */
   selfVoicing: boolean;
-  /** The language the app speaks (ADR-039). Urdu uses the device's Urdu voice or screen reader; Polly has no Urdu voice. */
+  /** The language the app speaks (ADR-039, ADR-055), through the device voice or screen reader. Polly has no Urdu voice. */
   speechLanguage: SpeechLanguage;
 }
 
@@ -27,7 +27,7 @@ function read(): VoiceSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<VoiceSettings> | null;
     const r = resolveVoice(raw ?? {});
-    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural", selfVoicing: raw?.selfVoicing === true, speechLanguage: raw?.speechLanguage === "ur" ? "ur" : "en" };
+    cached = { language: r.voice.accent.split("-")[0]!, voice: r.voice.id, style: r.style.id, speed: raw?.speed ?? 1, narrator: raw?.narrator === "system" ? "system" : "natural", selfVoicing: raw?.selfVoicing === true, speechLanguage: isSpeechLanguage(raw?.speechLanguage) ? raw.speechLanguage : "en" };
   } catch {
     cached = DEFAULTS;
   }
