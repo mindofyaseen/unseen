@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { VOICE_HELP, VOICE_ROUTES, SPEECH_LANGUAGES, languageOfChange, speechFor, speechVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { VOICE_HELP, VOICE_HELP_URDU, VOICE_ROUTES, SPEECH_LANGUAGES, languageOfChange, speechFor, speechVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
 import { loadSoundProfile, saveSoundProfile } from "./soundProfile";
@@ -134,7 +134,7 @@ export default function VoiceControl() {
       router.push(r.href);
       return;
     }
-    if (action.kind === "help") return say(VOICE_HELP);
+    if (action.kind === "help") return say(settingsRef.current.speechLanguage === "ur" ? VOICE_HELP_URDU : VOICE_HELP);
     const language = action.kind === "setVoice" ? languageOfChange(action.change) : null;
     if (action.kind === "setVoice" && language) {
       if (settingsRef.current.speechLanguage === language) return say("That is already the setting.");
@@ -200,11 +200,14 @@ export default function VoiceControl() {
     if (!Ctor) return;
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); // do not hear ourselves
     const rec = new Ctor();
-    rec.lang = "en-US";
+    // With Urdu chosen the microphone listens for Urdu (ADR-059); Roman Urdu works in English too.
+    rec.lang = settingsRef.current.speechLanguage === "ur" ? "ur-PK" : "en-US";
     rec.interimResults = false;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 3;
     rec.onresult = (e) => {
-      const said = e.results[0]?.[0]?.transcript ?? "";
+      const alts = Array.from(e.results[0] ?? [], (a) => a.transcript).filter(Boolean);
+      // The first alternative the grammar understands wins; otherwise the best guess goes on.
+      const said = alts.find((a) => parseVoiceCommand(a) !== null) ?? alts[0] ?? "";
       if (said) void understand(said);
     };
     rec.onend = () => setListening(false);

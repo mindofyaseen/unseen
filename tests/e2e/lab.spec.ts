@@ -105,3 +105,34 @@ test("arrow keys before the lab starts say how to start (found by the persona si
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('[aria-live="assertive"]').first()).toHaveText(/Press the Start exploring button/);
 });
+
+test("Urdu voice commands: the microphone listens in Urdu and an Urdu phrase moves the lab (ADR-059)", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("unseen.voice", JSON.stringify({ speechLanguage: "ur", narrator: "system" }));
+    localStorage.setItem("unseen.speechLanguage", "ur");
+    const w = window as unknown as { __recLang?: string; webkitSpeechRecognition?: unknown; SpeechRecognition?: unknown };
+    class FakeRecognition {
+      lang = "";
+      interimResults = false;
+      maxAlternatives = 1;
+      onresult: (e: unknown) => void = () => {};
+      onend: () => void = () => {};
+      onerror: (e: unknown) => void = () => {};
+      start() {
+        w.__recLang = this.lang;
+        setTimeout(() => {
+          this.onresult({ results: [[{ transcript: "اگلا نقطہ" }]] });
+          this.onend();
+        }, 50);
+      }
+      stop() {}
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.webkitSpeechRecognition = FakeRecognition;
+  });
+  await page.goto("/reference/explore");
+  await page.getByRole("button", { name: "Start exploring" }).click();
+  await page.getByRole("button", { name: "Speak a command" }).first().click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __recLang?: string }).__recLang)).toBe("ur-PK");
+  await expect.poll(() => page.locator('[aria-live][lang="ur"]').allTextContents().then((t) => t.join(" "))).toMatch(/[\u0600-\u06FF]/);
+});
