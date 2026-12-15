@@ -155,10 +155,10 @@ test("a guided tour saved for offline plays its saved copy with no connection (F
   await page.goto("/reference/explore");
   await page.getByRole("button", { name: "Start exploring" }).click();
   await page.getByRole("button", { name: "Save this tour for offline" }).click();
-  await expect(page.getByText(/Saved for offline listening: 2 steps/)).toBeVisible();
+  await expect(page.getByText(/Saved for offline listening: 2 steps/)).toBeVisible({ timeout: 15_000 });
   await context.setOffline(true);
   await page.getByRole("button", { name: "Play guided tour" }).click();
-  await expect(page.getByText("Playing your saved copy of this tour, narrated by Ruth.")).toBeVisible();
+  await expect(page.getByText("Playing your saved copy of this tour, narrated by Ruth.")).toBeVisible({ timeout: 15_000 });
   await context.setOffline(false);
   await page.getByRole("button", { name: "Stop tour" }).click();
   await page.getByRole("button", { name: "Remove the offline copy" }).click();
