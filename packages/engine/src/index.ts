@@ -133,3 +133,4 @@ export { SURFACE_LIMITS, SURFACE_PRESETS, Surface, buildSurface, type GridPoint,
 export { SPEECH_LANGUAGES, SPEECH_LANGUAGE_KEY, preferredSpeechLanguage, speechFor, toUrdu, urduVoice, type SpeechLanguage } from "./urdu";
 export { GraphWalk, canWalk, type WalkLink, type WalkNode } from "./graphwalk";
 export { docFromFlowchart, flowStepName, flowchartProblems, type FlowLink, type FlowStep, type FlowStepKind, type FlowchartInput } from "./flowchart";
+export { contourLines, docFromContours, docFromLayers, docFromMolecule, hillFormula, moleculeFacts, moleculeProblems, peaksAndPasses, speakFormula, vsepr, type AtomShape, type ContourInput, type ElementSymbol, type LayersInput, type MoleculeInput } from "./science";

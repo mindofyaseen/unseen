@@ -43,7 +43,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F36 | Voice control and self-voicing: push to talk commands, a free form fallback that only picks whitelisted actions, pages read aloud on request | T1 | done | done | wip |
 | F37 | Word timed tours: Polly speech marks next to cached audio, estimated marks for generative voices, daily tour pre-warm | T1 | done | done | - |
 | F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account | T0 | done | wip | - |
-| F39 | Structured STEM curriculum: 53 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | done | done (ADR-051) |
+| F39 | Structured STEM curriculum: 60 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | done | done (ADR-051) |
 | F40 | Study, Practice, Master: progress in the browser, a three rung hint ladder, server graded practice, optional study classes where the teacher sees class mastery, and a tutor that never gives the answer first | T0 | done | done | done (ADR-051) |
 | F41 | Personal assistant: one voice or text entry point that picks the right feature from a fixed tool list (ADR-028) | T0 | done | - | - |
 | F42 | Ask the diagram: exact spoken answers for slope, roots, vertex, current, power, angles, sides and area, computed by the engine with no model (ADR-029) | T0 | done | - | - |
@@ -68,7 +68,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F28 | Refreshable Braille displays via WebHID: the Braille line through screen readers shipped as F53; direct WebHID is open | T3 | wip | wip | wip |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom): launch shipped as F54 | T3 | done | done | done |
 | F30 | Batch textbook PDF converter (Step Functions) | T2 | - | - | - |
-| F31 | Chemistry 3D molecules, biology layers, topography | T3 | - | - | - |
+| F31 | Chemistry molecules (formula, molar mass, 3D shape by VSEPR), biology layers, topography contour maps | T3 | done | done | done (ADR-053) |
 | F32 | Embosser and swell-form presets, 3D printer slicer presets | T2 | - | - | - |
 
 ## Inbox (unsorted ideas)

@@ -68,6 +68,17 @@ export class GraphWalk {
     this.here = this.root;
   }
 
+  /** A tree where no node has more than one child: a sequence, such as layers. */
+  get isChain(): boolean {
+    return this.isTree && [...this.nodes.keys()].every((id) => this.children(id).length <= 1);
+  }
+
+  private chainOrder(): string[] {
+    const order = [this.root];
+    for (let next = this.children(this.root)[0]; next; next = this.children(next)[0]) order.push(next);
+    return order;
+  }
+
   get current(): WalkNode {
     return this.nodes.get(this.here)!;
   }
@@ -113,6 +124,13 @@ export class GraphWalk {
   arrival(id = this.here): string {
     const node = this.nodes.get(id)!;
     const links = this.links(id);
+    if (this.isChain) {
+      // A sequence such as the layers of a leaf: position, then what Down reaches.
+      const order = this.chainOrder();
+      const k = order.indexOf(id);
+      const next = order[k + 1];
+      return `${k + 1} of ${order.length}: ${sentence(node.label)} ${next ? `Down: ${sentence(nameOf(this.nodes.get(next)!))}` : "The last one."}`;
+    }
     if (this.isTree) {
       const kids = this.children(id);
       const up = this.parent.get(id);

@@ -316,3 +316,13 @@ Also: the /world keyboard area now takes focus from an effect once it exists, in
 - New content: presets "Flowchart: count down" and "Graph: roads between five towns"; curriculum topics `g9-cs-flowcharts`, `g10-cs-flowchart-loops` and `g11-cs-graph-traversal` (53 topics).
 
 **Why:** a sighted student scans a tree or a flowchart; moving a sound cursor across empty space to find boxes is slow and tells a blind student little about the structure. Screen reader users already know tree views, so the same keys move them through the structure, and every node is exactly one key press from its neighbours.
+
+## ADR-053 Science: molecules, cross sections and contour maps
+**Decision (2026-12-15):** chemistry, biology and geography (F31) are built like the rest, from exact rules in `@unseen/engine` (`science.ts`), never from a model:
+- **Molecules** (`docFromMolecule`): atoms at their places in a structural drawing and bonds of order 1 to 3. The builder refuses an atom with the wrong number of bonds, computes the formula in Hill order, the molar mass and, for each atom, the 3D shape around it from bonding pairs and lone pairs (VSEPR: linear, trigonal planar, bent, tetrahedral, trigonal pyramidal, with the bond angle). A molecule is walked atom by atom (ADR-052): "Carbon. 2 ways on: to Oxygen 1, double bond". The 3D shape is given in words, because the flat drawing cannot carry it and a 3D print of a single molecule adds little that the words do not.
+- **Cross sections** (`docFromLayers`): stacked layers (a leaf, skin, the Earth), each a textured region with a node at its centre. The walk treats a chain as a sequence: "2 of 4: Palisade layer. Down: Spongy layer."
+- **Contour maps** (`docFromContours`): a height function in x and y, traced into closed or open contour lines by marching squares, each height with its own sound; peaks and passes are found on the grid and become landmarks; extra named places get their computed height.
+- New subjects in the curriculum: chemistry, biology and geography, with seven topics across both school levels (60 topics); a science preset category (water, the Earth's layers, two hills); a landscape surface preset.
+- **Bug fixed on the way:** the relief line simplifier dropped every closed ring (its first and last points are the same), so closed curves, polygons and region outlines were missing from STL prints and the 3D plate. It now measures from that point.
+
+**Why:** these subjects are as visual as mathematics. A molecule and a layered cross section are structures, so they reuse walk mode; a contour map is a landscape, so it reuses free exploration with one sound per height.

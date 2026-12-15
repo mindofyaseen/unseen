@@ -1,6 +1,7 @@
 import { grade1112 } from "./topics/grade1112";
 import { grade910 } from "./topics/grade910";
 import { university } from "./topics/university";
+import { science } from "./topics/science";
 import { LEVELS, SUBJECTS, type LevelId, type SubjectId, type Topic, type TopicSummary } from "./types";
 
 export * from "./types";
@@ -11,7 +12,7 @@ export * from "./exam";
 export { hintFor, answerPhrases, givesAnswerAway, practiceById, type Hint, type HintRung } from "./hints";
 
 /** Every topic, built once. Order: level, then the order written in each file. */
-export const TOPICS: readonly Topic[] = Object.freeze([...grade910(), ...grade1112(), ...university()]);
+export const TOPICS: readonly Topic[] = Object.freeze([...grade910(), ...grade1112(), ...university(), ...science()]);
 
 const BY_ID = new Map(TOPICS.map((t) => [t.id, t]));
 

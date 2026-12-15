@@ -168,12 +168,14 @@ export function simplifyLine(pts: [number, number][], tol: number): [number, num
     const [a, b] = stack.pop()!;
     const [ax, ay] = pts[a]!;
     const [bx, by] = pts[b]!;
-    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const len = Math.hypot(bx - ax, by - ay);
     let best = -1;
     let bestD = tol;
     for (let i = a + 1; i < b; i++) {
       const [px, py] = pts[i]!;
-      const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
+      // A closed ring starts and ends at the same point: measure from that point, or the whole
+      // ring would be dropped (contours, polygons and region outlines vanished from the relief).
+      const d = len < 1e-9 ? Math.hypot(px - ax, py - ay) : Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
       if (d > bestD) {
         bestD = d;
         best = i;

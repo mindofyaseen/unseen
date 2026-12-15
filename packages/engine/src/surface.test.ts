@@ -10,7 +10,7 @@ const make = (expr: string, n?: number): Surface => {
 describe("hearing a 3D surface", () => {
   it("finds the shape of every preset", () => {
     const shapes = Object.fromEntries(SURFACE_PRESETS.map((p) => [p.id, make(p.expr).shape()]));
-    expect(shapes).toEqual({ bowl: "bowl", dome: "dome", saddle: "saddle", waves: "waves", plane: "plane" });
+    expect(shapes).toEqual({ bowl: "bowl", dome: "dome", saddle: "saddle", waves: "waves", plane: "plane", hills: "waves" });
     expect(make("3").shape()).toBe("flat");
     expect(make("x^2 + y").shape()).toBe("slope");
   });
