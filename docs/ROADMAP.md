@@ -52,6 +52,7 @@ Closes the open Well-Architected findings that need no account owner.
 - WA-5 and WA-7: the health alarm emails someone (SNS topic, address given at deploy time) and the account budget moves into `infra/ops.yaml`
 - WA-8: CloudTrail and GuardDuty are written in `infra/` but deployed only after the user agrees, because they cost money
 - **Exit:** CI blocks a vulnerable dependency or a failing browser test; WA-5, 7, 10, 11 and 12 closed or waiting only on the user
+- **Status 2026-12-16:** done on `main` and green in CI. Waiting on the user: the alert email (WA-5), replacing the hand made budget (WA-7), deploying `infra/security.yaml` (WA-8, billed), MFA (WA-6). Still open: a restore drill and a load test (WA-11).
 
 ## Phase 10: Depth for the student (Dec 24 to Jan 5)
 - Urdu deeper: Urdu topic names in search and voice, the tutor and the assistant answer in Urdu when Urdu is chosen (fixed reply tables first, model only for the tutor)
