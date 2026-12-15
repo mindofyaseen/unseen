@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { matchTopic, topicById } from "@unseen/curriculum";
 import { VOICE_HELP, VOICE_ROUTES, speechFor, urduVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
@@ -18,7 +17,8 @@ import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
  * - "Speak slower" and "use a male voice" (`setVoice`) change the voice settings here, and "lower the
  *   pitch", "mono" or "play curves slower" (`setSound`) change the personal sound profile.
  * - "Study grade 11 hyperbola" opens a curriculum lesson (F39): `openTopic` goes to
- *   `/reference/explore?topic=<id>`, and only ids the curriculum knows are accepted.
+ *   the topic page `/learn/<id>` (study, the relief plate and graded practice), and only ids the
+ *   curriculum knows are accepted.
  * - The action is sent as a cancelable `unseen:voice` window event. A page that can run it calls
  *   `preventDefault()` (use `useVoiceActions`). Opening a page, help and stop are handled here.
  * - Self-voicing (opt-in, on the Voice page): each page is read aloud on arrival and every reply is
@@ -27,11 +27,20 @@ import { playUrl, saveVoiceSettings, useVoiceSettings } from "./voiceSettings";
 
 export const VOICE_EVENT = "unseen:voice";
 
-const resolveTopic = (phrase: string) => {
-  const t = matchTopic(phrase);
-  return t ? { id: t.id, title: t.title } : null;
-};
-const isTopic = (id: string) => Boolean(topicById(id));
+/**
+ * The curriculum builds all 50 exact diagrams when it loads, so it is fetched on the first command,
+ * not with every page (ADR-051).
+ */
+async function topicHelpers() {
+  const { matchTopic, topicById } = await import("@unseen/curriculum");
+  return {
+    resolveTopic: (phrase: string) => {
+      const t = matchTopic(phrase);
+      return t ? { id: t.id, title: t.title } : null;
+    },
+    isTopic: (id: string) => Boolean(topicById(id)),
+  };
+}
 
 /** Run voice actions on a page. Return true from the handler when the page ran the action. */
 export function useVoiceActions(handler: (action: VoiceAction) => boolean) {
@@ -116,7 +125,7 @@ export default function VoiceControl() {
     }
     if (action.kind === "openTopic") {
       say(said ?? confirmAction(action));
-      router.push(`/reference/explore?topic=${encodeURIComponent(action.topic)}`);
+      router.push(`/learn/${encodeURIComponent(action.topic)}`);
       return;
     }
     if (action.kind === "navigate") {
@@ -161,6 +170,7 @@ export default function VoiceControl() {
   }
 
   async function understand(phrase: string) {
+    const { resolveTopic, isTopic } = await topicHelpers();
     // "Continue where I left off" needs the memory, so it always goes to the assistant.
     const local = memoryIntent(phrase) ? null : parseVoiceCommand(phrase, { resolveTopic });
     // A question goes to the page's tutor when there is one (it answers exact questions offline);

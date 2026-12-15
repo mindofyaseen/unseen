@@ -95,3 +95,14 @@ describe("voice commands", () => {
     });
   });
 });
+
+describe("learn routes (F39, F47)", () => {
+  it("opens the curriculum and the student's own class", () => {
+    expect(parseVoiceCommand("go to learn")).toEqual({ kind: "navigate", route: "learn" });
+    expect(parseVoiceCommand("open the curriculum")).toEqual({ kind: "navigate", route: "learn" });
+    expect(parseVoiceCommand("open my class")).toEqual({ kind: "navigate", route: "myclass" });
+    expect(parseVoiceCommand("open my tests")).toEqual({ kind: "navigate", route: "myclass" });
+    expect(parseVoiceCommand("open the class")).toEqual({ kind: "navigate", route: "join" });
+  });
+});
+

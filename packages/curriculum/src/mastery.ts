@@ -51,7 +51,7 @@ export const markStudied = (progress: TopicProgress): TopicProgress => ({ ...pro
 
 export const isMastered = (r: PracticeRecord | undefined) => (r?.bestUnaided ?? 0) >= MASTERY_SCORE;
 
-export function stageOf(topic: Topic, progress: TopicProgress | undefined): Stage {
+export function stageOf(topic: Pick<Topic, "practice"> | { practice: readonly { id: string }[] }, progress: TopicProgress | undefined): Stage {
   if (!progress) return "new";
   if (topic.practice.every((p) => isMastered(progress.practice[p.id]))) return "mastered";
   if (topic.practice.some((p) => (progress.practice[p.id]?.attempts ?? 0) > 0)) return "practising";
@@ -61,7 +61,7 @@ export function stageOf(topic: Topic, progress: TopicProgress | undefined): Stag
 export type NextStep = { kind: "study" } | { kind: "practice"; practiceId: string; index: number } | { kind: "done" };
 
 /** What to do next: study first, then the first task not yet mastered, in order. */
-export function nextStep(topic: Topic, progress: TopicProgress | undefined): NextStep {
+export function nextStep(topic: { practice: readonly { id: string }[] }, progress: TopicProgress | undefined): NextStep {
   const p = progress ?? emptyProgress();
   const attempted = topic.practice.some((t) => (p.practice[t.id]?.attempts ?? 0) > 0);
   if (!p.studied && !attempted) return { kind: "study" };
@@ -71,7 +71,7 @@ export function nextStep(topic: Topic, progress: TopicProgress | undefined): Nex
 }
 
 /** One spoken line for the student: where they are and what comes next. */
-export function speakProgress(topic: Topic, progress: TopicProgress | undefined): string {
+export function speakProgress(topic: { title: string; practice: readonly { id: string }[] }, progress: TopicProgress | undefined): string {
   const step = nextStep(topic, progress);
   const done = topic.practice.filter((t) => isMastered(progress?.practice[t.id])).length;
   const of = `${done} of ${topic.practice.length} practice tasks mastered.`;
@@ -94,7 +94,9 @@ export interface KeyValueStorage {
   removeItem(key: string): void;
 }
 
-const STORE_KEY = "unseen.progress.v1";
+/** The localStorage key the progress store uses, so a page can listen for changes from other tabs. */
+export const PROGRESS_KEY = "unseen.progress.v1";
+const STORE_KEY = PROGRESS_KEY;
 
 export interface ProgressStore {
   get(topicId: string): TopicProgress;
