@@ -3,6 +3,7 @@ import "lenis/dist/lenis.css";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/jetbrains-mono";
 import "@/styles/world.css";
+import "@/styles/learn.css";
 import MotionProvider from "@/components/motion/Motion";
 import Magnetic from "@/components/motion/Magnetic";
 import StageProvider from "@/components/stage/Stage";
@@ -10,6 +11,7 @@ import VoiceControl from "../_preview/VoiceControl";
 
 const NAV = [
   { href: "/world", label: "World" },
+  { href: "/learn", label: "Learn" },
   { href: "/reference/explore", label: "Lab" },
   { href: "/reference/challenge", label: "Challenge" },
   { href: "/reference/voice", label: "Voice" },
@@ -58,6 +60,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </div>
           <nav aria-label="Footer">
             <ul>
+              <li>
+                <Link href="/learn">Learn by ear</Link>
+              </li>
               <li>
                 <Link href="/reference/explore">The lab</Link>
               </li>

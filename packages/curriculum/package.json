@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./mastery": "./src/mastery.ts",
+    "./hints": "./src/hints.ts",
+    "./types": "./src/types.ts"
   },
   "dependencies": {
     "@unseen/engine": "1.0.0",

@@ -12,6 +12,8 @@ import { SOUND_CHANGES, soundChange, type SoundChange } from "./soundprofile";
 /** Pages a voice command can open. The id is what the model may choose; the href is fixed here. */
 export const VOICE_ROUTES = [
   { id: "home", href: "/", label: "home", words: ["home", "start page", "main page", "front page"] },
+  { id: "learn", href: "/learn", label: "Learn, the curriculum", words: ["learn", "learning", "curriculum", "lessons", "topics", "courses"] },
+  { id: "myclass", href: "/learn/class", label: "my study class and tests", words: ["my class", "study class", "test", "tests", "exam", "exams"] },
   { id: "challenge", href: "/reference/challenge", label: "the Blindfold Challenge", words: ["challenge", "blindfold", "game"] },
   { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
   { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
@@ -87,8 +89,10 @@ const TOOL_WORDS = /\b(photo|picture|image|camera|scan|equation|formula|plot|lib
 const QUESTION = /^(what|where|why|how|when|which|who|is|are|does|do|can|tell me|explain)\b/;
 
 function routeFor(words: string): RouteId | null {
-  const w = words.replace(/^(the|my|a) /, "").replace(/ (page|screen|section)$/, "").trim();
-  for (const r of VOICE_ROUTES) if (r.id === w || (r.words as readonly string[]).includes(w)) return r.id;
+  const whole = words.replace(/ (page|screen|section)$/, "").trim();
+  // "my class" is a route of its own, so the full phrase is tried before "the", "my" or "a" is dropped.
+  for (const w of [whole, whole.replace(/^(the|my|a) /, "")])
+    for (const r of VOICE_ROUTES) if (r.id === w || (r.words as readonly string[]).includes(w)) return r.id;
   return null;
 }
 

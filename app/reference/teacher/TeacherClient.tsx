@@ -8,6 +8,7 @@ import { useVoice } from "../useVoice";
 import type { CreateResponse, ClassSnapshot, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
+import StudyClassesPanel from "@/components/learn/StudyClassesPanel";
 
 /**
  * Teacher reference page (F09, F13, F14): sign in, build the Open Tactile Library, set homework
@@ -96,6 +97,7 @@ export default function TeacherClient() {
               <Library setMessage={setMessage} />
               <Homework setMessage={setMessage} />
               <LiveClass setMessage={setMessage} />
+              <StudyClassesPanel setMessage={setMessage} />
             </>
           )}
         </>

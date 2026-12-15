@@ -4,6 +4,10 @@ import { AxeBuilder } from "@axe-core/playwright";
 const PAGES = [
   "/",
   "/world",
+  "/learn",
+  "/learn/g9-math-quadratic-graphs",
+  "/learn/g11-physics-projectile-motion",
+  "/learn/class",
   "/reference",
   "/reference/explore",
   "/reference/challenge",

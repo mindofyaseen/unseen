@@ -45,8 +45,7 @@ export default function StageHud({
       if (x.current) x.current.textContent = hudNumber(t.x);
       if (y.current) y.current.textContent = hudNumber(t.y);
       if (slope.current) slope.current.textContent = hudNumber(t.slope);
-      if (pitch.current)
-        pitch.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, Math.log2(t.hz / 110) / 4))})`;
+      if (pitch.current) pitch.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, Math.log2(t.hz / 110) / 4))})`;
     });
     return () => register(null);
   }, [register]);
@@ -59,15 +58,8 @@ export default function StageHud({
       <span className="hud-corner hud-bl" />
       <span className="hud-corner hud-br" />
       <div className="hud-chapter">
-        <span className="hud-label">
-          {label ??
-            (active === null
-              ? `Overview / ${count} stations`
-              : `Station ${String(active + 1).padStart(2, "0")} / ${count}`)}
-        </span>
-        <span className="hud-title">
-          {title ?? (active === null ? "A tactile STEM world" : titles[active])}
-        </span>
+        <span className="hud-label">{label ?? (active === null ? `Overview / ${count} stations` : `Station ${String(active + 1).padStart(2, "0")} / ${count}`)}</span>
+        <span className="hud-title">{title ?? (active === null ? "A tactile STEM world" : titles[active])}</span>
       </div>
       {titles.length > 0 && (
         <ol className="hud-index">
