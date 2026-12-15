@@ -1,6 +1,7 @@
 import type { Command, StepScale } from "./explorer";
 import { isBuildSpec, parseBuild, type BuildSpec } from "./build";
 import { SOUND_CHANGES, soundChange, type SoundChange } from "./soundprofile";
+import { fromUrdu } from "./urduvoice";
 
 /**
  * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
@@ -120,6 +121,12 @@ function voiceChange(t: string): VoiceChange | null {
 
 /** Map a spoken phrase to an action, or null when the grammar does not know it. */
 export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): VoiceAction | null {
+  // Urdu, in Urdu script or Roman Urdu, becomes the English phrase this grammar knows (ADR-059).
+  const english = fromUrdu(raw, normalizePhrase(raw));
+  return parseEnglish(english ?? raw, options);
+}
+
+function parseEnglish(raw: string, options: VoiceOptions): VoiceAction | null {
   const t = normalizePhrase(raw);
   if (!t) return null;
   // "Plot y equals x squared", "build a circuit with a 9 volt battery and a 100 ohm resistor".
@@ -134,7 +141,8 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
   // Asking the tutor keeps the rest of the phrase as the question.
   const ask = /^(ask( the)? tutor|tutor|ask)\b(.*)$/.exec(t);
   if (ask) {
-    const q = ask[3]!.trim().slice(0, 300);
+    // From the raw phrase, so a question in Urdu script survives normalizing.
+    const q = (/^\s*(ask( the)? tutor|tutor|ask)\b(.*)$/i.exec(raw)?.[3] ?? ask[3]!).trim().slice(0, 300);
     return q ? { kind: "askTutor", question: q } : null;
   }
 

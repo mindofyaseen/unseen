@@ -96,7 +96,7 @@ export default function VoiceClient() {
         <p className="pv-caption">
           Positions, key points, modes and voice replies are read in the chosen language; titles and labels stay as written. It uses your screen reader or this
           device&apos;s voice for that language (Edge and Android phones have most of them). Urdu also makes the narrator your own voice, because Amazon Polly has
-          no Urdu voice. You can also say speak Hindi, speak Arabic, speak Spanish, speak French, speak Urdu or speak English.
+          no Urdu voice. You can also say speak Hindi, speak Arabic, speak Spanish, speak French, speak Urdu or speak English. With Urdu chosen, voice commands work in Urdu too, for example <span lang="ur">اگلا نقطہ</span> or agla nukta.
         </p>
         <button type="button" onClick={tryLanguage}>
           Try the language

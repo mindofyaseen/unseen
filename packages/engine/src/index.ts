@@ -135,3 +135,4 @@ export { LANGUAGE_PACKS, SPEECH_LANGUAGES, SPEECH_LANGUAGE_KEY, isSpeechLanguage
 export { GraphWalk, canWalk, type WalkLink, type WalkNode } from "./graphwalk";
 export { docFromFlowchart, flowStepName, flowchartProblems, type FlowLink, type FlowStep, type FlowStepKind, type FlowchartInput } from "./flowchart";
 export { contourLines, docFromContours, docFromLayers, docFromMolecule, hillFormula, moleculeFacts, moleculeProblems, peaksAndPasses, speakFormula, vsepr, type AtomShape, type ContourInput, type ElementSymbol, type LayersInput, type MoleculeInput } from "./science";
+export { VOICE_HELP_URDU, fromUrdu, hasUrduScript, normalizeUrdu } from "./urduvoice";
