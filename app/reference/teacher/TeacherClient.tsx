@@ -9,6 +9,7 @@ import type { CreateResponse, ClassSnapshot, SignalKind, TeacherEvent } from "@/
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import DiagramCanvas from "../../_preview/DiagramCanvas";
 import StudyClassesPanel from "@/components/learn/StudyClassesPanel";
+import YourData from "@/components/privacy/YourData";
 
 /**
  * Teacher reference page (F09, F13, F14): sign in, build the Open Tactile Library, set homework
@@ -98,6 +99,14 @@ export default function TeacherClient() {
               <Homework setMessage={setMessage} />
               <LiveClass setMessage={setMessage} />
               <StudyClassesPanel setMessage={setMessage} />
+              <YourData
+                setMessage={setMessage}
+                onDeleted={() => {
+                  void backend().auth.signOut().catch(() => {});
+                  setUser(null);
+                  setIsTeacher(undefined);
+                }}
+              />
             </>
           )}
         </>
