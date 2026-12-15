@@ -146,7 +146,8 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: !Sub "${AppName}-${EnvName}-alerts"
-      KmsMasterKeyId: alias/aws/sns
+      # Not encrypted with the AWS managed key on purpose: alarms, budgets and EventBridge cannot
+      # publish to a topic that uses it. Alerts carry no personal data (an alarm name and a state).
 
   AlertTopicPolicy:
     Type: AWS::SNS::TopicPolicy
@@ -158,6 +159,13 @@ Resources:
           - Sid: AlarmsPublish
             Effect: Allow
             Principal: { Service: cloudwatch.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+          - Sid: EventsPublish
+            Effect: Allow
+            Principal: { Service: events.amazonaws.com }
             Action: sns:Publish
             Resource: !Ref AlertTopic
             Condition:
