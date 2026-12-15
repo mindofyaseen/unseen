@@ -42,7 +42,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F35 | Touch and phone exploration: drag a finger to hear the diagram, large screen reader buttons, touch runs recorded | T0 | done | - | wip |
 | F36 | Voice control and self-voicing: push to talk commands, a free form fallback that only picks whitelisted actions, pages read aloud on request | T1 | done | done | wip |
 | F37 | Word timed tours: Polly speech marks next to cached audio, estimated marks for generative voices, daily tour pre-warm | T1 | done | done | - |
-| F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account | T0 | done | wip | - |
+| F38 | Privacy and retention: `/privacy` page, daily cleanup, data export, deletion of a student's work, a class or a teacher account; "Your data" on the teacher page downloads the export and deletes the account after the typed words "delete my account" | T0 | done | wip | done |
 | F39 | Structured STEM curriculum: 60 hand built topics from grade 9 to first year university, exact diagrams, study scripts, graded practice, "study grade 11 hyperbola" by voice | T0 | done | done | done (ADR-051) |
 | F40 | Study, Practice, Master: progress in the browser, a three rung hint ladder, server graded practice, optional study classes where the teacher sees class mastery, and a tutor that never gives the answer first | T0 | done | done | done (ADR-051) |
 | F41 | Personal assistant: one voice or text entry point that picks the right feature from a fixed tool list (ADR-028) | T0 | done | - | - |
