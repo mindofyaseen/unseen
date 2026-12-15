@@ -10,7 +10,9 @@
     ".": "./src/index.ts",
     "./mastery": "./src/mastery.ts",
     "./hints": "./src/hints.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./book": "./src/book.ts",
+    "./page": "./src/page.ts"
   },
   "dependencies": {
     "@unseen/engine": "1.0.0",

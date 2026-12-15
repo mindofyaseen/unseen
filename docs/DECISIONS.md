@@ -326,3 +326,12 @@ Also: the /world keyboard area now takes focus from an effect once it exists, in
 - **Bug fixed on the way:** the relief line simplifier dropped every closed ring (its first and last points are the same), so closed curves, polygons and region outlines were missing from STL prints and the 3D plate. It now measures from that point.
 
 **Why:** these subjects are as visual as mathematics. A molecule and a layered cross section are structures, so they reuse walk mode; a contour map is a landscape, so it reuses free exploration with one sound per height.
+
+## ADR-054 Textbook to audio book: a browser queue instead of Step Functions
+**Decision (2026-12-15):** the batch textbook converter (F30) runs in the browser at `/book`, not as a Step Functions workflow:
+- The student or teacher chooses a PDF and the pages (at most 30 a run, for example "1-5, 8"). pdf.js draws each page in the browser; the picture is uploaded like a photo and read by the same page reader as Page to lesson (`/api/ai/page`, ADR-037), two pages at a time. Each page is one AI job, so the per connection daily limit and the global AI budget apply unchanged.
+- A busy model is retried once per page; the daily limit or budget stops the run cleanly, and the pages not read can be run again later. Progress is spoken through a polite live region ("Page 3: Motion. 3 of 10 pages read.").
+- The book downloads as one accessible HTML file (a contents list and one section per page with real headings; every word is escaped) or as plain text for a Braille notetaker. Nothing about the book is stored on the server, and the PDF itself never leaves the device.
+- Pure logic is in `@unseen/curriculum/book` (`parsePageRange`, `runQueue`, `bookToHtml`, `bookToText`, `bookProgress`) and unit tested.
+
+**Why not Step Functions now:** a server workflow needs a new execution role (an IAM change), storage for unfinished books and a way to hand the result back, and it would hold the PDF on the server. The browser queue reuses the guarded and budgeted route, keeps the privacy promise and works today. A Step Functions version stays the right choice if teachers later need unattended conversion of whole books; the queue's page contract is the same, so it can move server side without changing the page reader.

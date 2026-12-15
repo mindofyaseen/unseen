@@ -67,7 +67,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F27 | Multilingual narration: Urdu shipped as F52; Hindi, Arabic, Spanish and French are open | T2 | wip | wip | wip |
 | F28 | Refreshable Braille displays via WebHID: the Braille line through screen readers shipped as F53; direct WebHID is open | T3 | wip | wip | wip |
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom): launch shipped as F54 | T3 | done | done | done |
-| F30 | Batch textbook PDF converter (Step Functions) | T2 | - | - | - |
+| F30 | Batch textbook PDF converter: `/book`, pages read in a browser queue, accessible HTML and text download (Step Functions deferred, ADR-054) | T2 | done | done | done (ADR-054) |
 | F31 | Chemistry molecules (formula, molar mass, 3D shape by VSEPR), biology layers, topography contour maps | T3 | done | done | done (ADR-053) |
 | F32 | Embosser and swell-form presets, 3D printer slicer presets | T2 | - | - | - |
 

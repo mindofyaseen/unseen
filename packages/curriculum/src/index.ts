@@ -138,3 +138,4 @@ export function matchTopic(query: string): Topic | null {
   return matchTopics(query, 1)[0]?.topic ?? null;
 }
 export { PAGE_LIMITS, PageBlock, PageReading, buildPageLesson, diagramHint, type LessonStep, type PageLesson } from "./page";
+export { BOOK_LIMITS, bookProgress, bookToHtml, bookToText, parsePageRange, runQueue, type Book, type BookPage } from "./book";

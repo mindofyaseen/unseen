@@ -64,6 +64,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
                 <Link href="/learn">Learn by ear</Link>
               </li>
               <li>
+                <Link href="/book">Textbook to audio book</Link>
+              </li>
+              <li>
                 <Link href="/reference/explore">The lab</Link>
               </li>
               <li>

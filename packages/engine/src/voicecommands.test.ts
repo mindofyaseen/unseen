@@ -113,3 +113,10 @@ describe("walk mode (F19)", () => {
   });
 });
 
+describe("book route (F30)", () => {
+  it("opens the textbook to audio book page", () => {
+    expect(parseVoiceCommand("open the book")).toEqual({ kind: "navigate", route: "book" });
+    expect(parseVoiceCommand("open pdf")).toEqual({ kind: "navigate", route: "book" });
+  });
+});
+
