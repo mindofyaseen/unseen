@@ -36,7 +36,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F23 | Keep-warm ping every 12 hours + uptime alarm (preview live) | T0 | done | done | n/a |
 | F24 | Budget circuit breaker + rate limits | T0 | done | done | n/a |
 | F25 | Public Tactile JSON standard + read API: shipped as F48 | T1 | done | done | done |
-| F26 | Offline PWA (cache chapters and audio): the engine side shipped as F51; caching narration audio is still open | T2 | wip | wip | wip |
+| F26 | Offline PWA: the engine side shipped as F51; guided tours saved for offline listening with their narration audio (ADR-060) | T2 | done | done | done (ADR-060) |
 | F33 | Voice catalog: natural Polly voices by language, gender, accent and style | T1 | done | done | wip |
 | F34 | Blindfold Reveal: your path and the real curve, heard and drawn after each challenge | T0 | done | - | wip |
 | F35 | Touch and phone exploration: drag a finger to hear the diagram, large screen reader buttons, touch runs recorded | T0 | done | - | wip |

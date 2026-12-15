@@ -376,3 +376,10 @@ Also: the /world keyboard area now takes focus from an effect once it exists, in
 - A phrase the grammar does not know still goes to the assistant, as before.
 
 **Why:** a student who thinks in Urdu should not have to switch language to move along a graph. Fixed tables keep it exact and reviewable. **Not yet:** a native speaker review of the phrase tables, Urdu topic names for lessons in Urdu script and Urdu tutor answers.
+
+## ADR-060 Tours saved for offline listening
+**Decision (2026-12-15):** a guided tour narrated by Amazon Polly can be saved for offline listening (F26) with "Save this tour for offline" under the tour. The browser fetches each step's audio once (S3 already allows GET from the app's origins) and keeps it, with the steps and their places, in its own Cache Storage (`unseen-audio-v1`, keys under `/offline-audio/`), which the offline worker of ADR-038 never clears. A tour is keyed by its source, voice, style and speed, so the same diagram in another voice is another copy. With no connection, or when the narrator cannot be reached, the tour plays the saved copy, and the sound cursor still follows each step. "Remove the offline copy" deletes it; a save over 20 megabytes or with a failed download is undone.
+- The logic is `components/offline/tourCache.ts`, unit tested with a fake cache; an e2e test saves a tour, goes offline, plays it and removes it.
+- Nothing is sent anywhere: the audio was already the student's to hear, and it stays on the device.
+
+**Why:** a student on paid or patchy mobile data should be able to listen to a lesson again without paying for it twice, and the natural voice is the one part of a tour the offline worker could not keep. **Not yet:** saving every tour of a curriculum level at once, and tutor answers.
