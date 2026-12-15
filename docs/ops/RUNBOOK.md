@@ -8,7 +8,8 @@ How to keep Unseen running and what to do when it is not (WA-12). Commands are f
 |---|---|
 | App and backend | Amplify Gen 3 app `unseen`, environments `preview` and `production` |
 | Health | `GET /api/health` (database, AI, media); pinged every 12 hours by `infra/ops.yaml` |
-| Alarm | CloudWatch alarm `unseen-<env>-unhealthy` (the ping failed) |
+| Alarm | CloudWatch alarm `unseen-<env>-unhealthy` (the ping failed), sent to SNS topic `unseen-<env>-alerts` |
+| Alert email | `aws cloudformation deploy --stack-name unseen-ops-<env> --template-file infra/ops.yaml --capabilities CAPABILITY_NAMED_IAM --parameter-overrides AlertEmail=<address>` (others keep their values), then confirm the email AWS sends |
 | Logs | `aws amplifygen3 logs get --since 1h -e <env>`; errors: `--filter "ERROR"` |
 | AI spend | `UNSEEN_AI_DAILY_BUDGET_USD` (default 5 USD a day), counted in `public.usage_counters` |
 | Media | S3 bucket from `infra/environment.yaml` (`UNSEEN_MEDIA_BUCKET`) |
