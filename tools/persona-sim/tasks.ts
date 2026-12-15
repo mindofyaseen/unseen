@@ -1,0 +1,44 @@
+import type { SimTask } from "./agent";
+
+/**
+ * The tasks the simulator runs (F20). Each one is something a blind student does in their first
+ * minutes, phrased as the student would say it, with a check the runner can verify. Personas are
+ * fictional and describe only how the student uses the computer.
+ */
+
+export const PERSONAS = {
+  nvda: "Ayesha, 15, has been blind since birth and uses NVDA with the keyboard only. She knows screen readers well but has never used Unseen.",
+  newcomer: "Bilal, 12, lost his sight last year. He uses a screen reader slowly, reads every announcement and does not know keyboard shortcuts yet.",
+  teacher: "Ms Khan, a teacher of the visually impaired who is blind herself and checks tools before giving them to students.",
+} as const;
+
+export const TASKS: SimTask[] = [
+  {
+    id: "explore-vertex",
+    persona: PERSONAS.nvda,
+    start: "/reference/explore",
+    goal: "Start exploring the diagram and find the vertex (the turning point) of the parabola. Then say its coordinates.",
+    check: { answer: String.raw`2\s*,\s*(-|minus\s*)1` },
+  },
+  {
+    id: "learn-flowchart",
+    persona: PERSONAS.newcomer,
+    start: "/learn",
+    goal: "Open the lesson about flowcharts for grade 9 computer science.",
+    check: { path: "/learn/g9-cs-flowcharts" },
+  },
+  {
+    id: "book-limit",
+    persona: PERSONAS.teacher,
+    start: "/book",
+    goal: "Find out how many pages of a textbook PDF can be read in one run. Answer with the number.",
+    check: { answer: String.raw`\b30\b` },
+  },
+  {
+    id: "speak-french",
+    persona: PERSONAS.nvda,
+    start: "/reference/voice",
+    goal: "Make the app speak French.",
+    check: { tree: 'radio "French (français)" [checked]' },
+  },
+];

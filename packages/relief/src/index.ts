@@ -266,3 +266,4 @@ export function readBinaryStl(bytes: ArrayBuffer): { count: number; normals: V3[
 }
 
 export { BRAILLE };
+export { PRINTER_PRESETS, presetHeights, slicerConfig, snapHeights, type PrinterPreset } from "./printers";

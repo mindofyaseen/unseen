@@ -30,7 +30,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F17 | Impact dashboard (diagrams converted, challenges, library size, charts you can hear) | T1 | done | done | wip |
 | F18 | Subjects beyond math: circuits, geometry, statistics charts | T0 | done | done | wip |
 | F19 | Subjects: CS trees, graphs, flowcharts; walk mode node by node, flowchart builder | T1 | done | done | done (ADR-052) |
-| F20 | Blind Persona Simulator (regression test) | T1 | - | - | - |
+| F20 | Blind Persona Simulator: a model plays a blind student through the accessibility tree and live regions only, on demand, with a step by step report (ADR-058) | T1 | done | done | done (ADR-058) |
 | F21 | Golden diagram evaluation set: 15 drawn circuits, shapes, graphs and an injection, scored before and after deterministic repair (`npm run eval`) | T0 | done | n/a | - |
 | F22 | Headless reference client (challenge, explore, photo) | T0 | done | - | n/a |
 | F23 | Keep-warm ping every 12 hours + uptime alarm (preview live) | T0 | done | done | n/a |
@@ -69,7 +69,7 @@ The single list of every feature and idea. New ideas go to "Inbox" first, then g
 | F29 | LTI 1.3 (Canvas, Moodle, Google Classroom): launch shipped as F54 | T3 | done | done | done |
 | F30 | Batch textbook PDF converter: `/book`, pages read in a browser queue, accessible HTML and text download (Step Functions deferred, ADR-054) | T2 | done | done | done (ADR-054) |
 | F31 | Chemistry molecules (formula, molar mass, 3D shape by VSEPR), biology layers, topography contour maps | T3 | done | done | done (ADR-053) |
-| F32 | Embosser and swell-form presets, 3D printer slicer presets | T2 | - | - | - |
+| F32 | Embosser and swell-form presets (BRF key for text embossers), 3D printer presets with layer snapped heights and slicer settings (ADR-057) | T2 | done | done | done (ADR-057) |
 
 ## Inbox (unsorted ideas)
 

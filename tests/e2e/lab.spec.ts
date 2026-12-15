@@ -80,3 +80,28 @@ test("a Braille display connected over WebHID shows the curve and moves with its
   await page.getByRole("button", { name: "Disconnect Test Display 20" }).click();
   await expect(page.getByText("The display is disconnected.")).toBeVisible();
 });
+
+test("touch copy presets give a BRF key, a slicer file and layer snapped STL (F32)", async ({ page }) => {
+  await page.goto("/reference/explore");
+  await page.getByRole("button", { name: "Start exploring" }).click();
+  await page.getByLabel("My device").selectOption("text-11x11");
+  await expect(page.getByLabel("Add grey print for sighted helpers")).not.toBeChecked();
+  const [brf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download key for a text embosser (BRF)" }).click()]);
+  expect(brf.suggestedFilename()).toMatch(/-key\.brf$/);
+  const text = await (await brf.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("latin1"));
+  expect(text).toContain("\r\n");
+  expect(text).toMatch(/^[\x20-\x7e\r\n\f]+$/);
+  await page.getByLabel("My 3D printer").selectOption("fdm-draft");
+  const [ini] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download slicer settings" }).click()]);
+  expect(ini.suggestedFilename()).toBe("unseen-fdm-draft.ini");
+  const [stl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download 3D print (STL)" }).click()]);
+  expect(stl.suggestedFilename()).toMatch(/-relief\.stl$/);
+  await expect(page.getByText(/heights in whole 0\.2 mm layers/)).toBeVisible();
+});
+
+test("arrow keys before the lab starts say how to start (found by the persona simulator, F20)", async ({ page }) => {
+  await page.goto("/reference/explore");
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[aria-live="assertive"]').first()).toHaveText(/Press the Start exploring button/);
+});
