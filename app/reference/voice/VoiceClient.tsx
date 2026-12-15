@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AudioRenderer, LANGUAGES, SPEEDS, speechFor, urduVoice, describeSoundProfile, sonifyFor, stylesFor, sweepSeconds, type Gender, type SoundProfile } from "@unseen/engine";
+import { AudioRenderer, LANGUAGES, SPEECH_LANGUAGES, SPEEDS, speechFor, speechVoice, describeSoundProfile, sonifyFor, stylesFor, sweepSeconds, type Gender, type SoundProfile } from "@unseen/engine";
 import { useSoundProfile } from "../../_preview/soundProfile";
 import { playUrl, useVoiceSettings } from "../../_preview/voiceSettings";
 
@@ -21,8 +21,9 @@ export default function VoiceClient() {
 
   function tryLanguage() {
     const out = speechFor("Vertex at 2, minus 1", settings.speechLanguage);
-    const missing = settings.speechLanguage === "ur" && !urduVoice();
-    setStatus(missing ? `${out.text} (This device has no Urdu voice, so the browser voice reads English. Screen readers get the Urdu text.)` : out.text);
+    const name = SPEECH_LANGUAGES.find((l) => l.id === settings.speechLanguage)!.name;
+    const missing = settings.speechLanguage !== "en" && !speechVoice(settings.speechLanguage);
+    setStatus(missing ? `${out.text} (This device has no ${name} voice, so the browser voice reads English. Screen readers get the ${name} text.)` : out.text);
     if (typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(out.spokenText);
@@ -72,22 +73,30 @@ export default function VoiceClient() {
 
       <fieldset>
         <legend>Spoken language</legend>
-        <label>
-          <input type="radio" name="speechLanguage" checked={settings.speechLanguage === "en"} onChange={() => set({ speechLanguage: "en" })} /> English
-        </label>
-        <br />
-        <label>
-          <input
-            type="radio"
-            name="speechLanguage"
-            checked={settings.speechLanguage === "ur"}
-            onChange={() => set({ speechLanguage: "ur", narrator: "system" })}
-          />{" "}
-          Urdu (<span lang="ur">اردو</span>)
-        </label>
+        {SPEECH_LANGUAGES.map((l, i) => (
+          <span key={l.id}>
+            {i > 0 && <br />}
+            <label>
+              <input
+                type="radio"
+                name="speechLanguage"
+                checked={settings.speechLanguage === l.id}
+                onChange={() => set(l.id === "ur" ? { speechLanguage: "ur", narrator: "system" } : { speechLanguage: l.id })}
+              />{" "}
+              {l.name}
+              {l.id !== "en" && (
+                <>
+                  {" "}
+                  (<span lang={l.bcp47}>{l.native}</span>)
+                </>
+              )}
+            </label>
+          </span>
+        ))}
         <p className="pv-caption">
-          Urdu reads positions, key points and modes in Urdu; titles and labels stay as written. It uses your screen reader or this device&apos;s Urdu voice
-          (Edge and Android phones have one), so the narrator becomes your own voice. You can also say speak Urdu or speak English.
+          Positions, key points, modes and voice replies are read in the chosen language; titles and labels stay as written. It uses your screen reader or this
+          device&apos;s voice for that language (Edge and Android phones have most of them). Urdu also makes the narrator your own voice, because Amazon Polly has
+          no Urdu voice. You can also say speak Hindi, speak Arabic, speak Spanish, speak French, speak Urdu or speak English.
         </p>
         <button type="button" onClick={tryLanguage}>
           Try the language

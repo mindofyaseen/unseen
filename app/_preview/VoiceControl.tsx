@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { VOICE_HELP, VOICE_ROUTES, speechFor, urduVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
+import { VOICE_HELP, VOICE_ROUTES, SPEECH_LANGUAGES, languageOfChange, speechFor, speechVoice, applySoundChange, applyVoiceChange, buildDoc, describeSoundProfile, confirmAction, isVoiceAction, memoryIntent, parseVoiceCommand, type VoiceAction } from "@unseen/engine";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "../reference/localDoc";
 import { loadMemory } from "./assistantMemory";
 import { loadSoundProfile, saveSoundProfile } from "./soundProfile";
@@ -135,12 +135,14 @@ export default function VoiceControl() {
       return;
     }
     if (action.kind === "help") return say(VOICE_HELP);
-    if (action.kind === "setVoice" && (action.change === "urdu" || action.change === "english")) {
-      const language = action.change === "urdu" ? "ur" : "en";
+    const language = action.kind === "setVoice" ? languageOfChange(action.change) : null;
+    if (action.kind === "setVoice" && language) {
       if (settingsRef.current.speechLanguage === language) return say("That is already the setting.");
       // Polly has no Urdu voice, so Urdu always speaks through the device voice or screen reader.
-      saveVoiceSettings(language === "ur" ? { speechLanguage: "ur", narrator: "system" } : { speechLanguage: "en" });
-      if (language === "ur" && !urduVoice()) return say("Speaking Urdu. This device has no Urdu voice, so screen readers get Urdu and the browser voice stays English. Edge and Android phones have Urdu voices.");
+      saveVoiceSettings(language === "ur" ? { speechLanguage: "ur", narrator: "system" } : { speechLanguage: language });
+      const name = SPEECH_LANGUAGES.find((l) => l.id === language)!.name;
+      if (language !== "en" && !speechVoice(language))
+        return say(`Speaking ${name}. This device has no ${name} voice, so screen readers get ${name} and the browser voice stays English. Edge and Android phones have most of these voices.`);
       return say(confirmAction(action));
     }
     if (action.kind === "setVoice") {

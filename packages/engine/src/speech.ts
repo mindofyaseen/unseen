@@ -18,7 +18,7 @@ export interface SpeechBridgeOptions {
   politeRegion?: HTMLElement | null;
   /** Live region for direct answers (aria-live="assertive"). */
   assertiveRegion?: HTMLElement | null;
-  /** Force a BCP 47 language. Unset: the language chosen in this browser (English or Urdu, ADR-039). */
+  /** Force a BCP 47 language. Unset: the language chosen in this browser (ADR-039, ADR-055). */
   lang?: string;
   rate?: number;
 }
@@ -77,7 +77,7 @@ export class SpeechBridge {
   private localize(text: string) {
     if (this.options.lang) return { text, regionLang: this.options.lang, spokenText: text, lang: this.options.lang, voice: null };
     const s = speechFor(text);
-    return { ...s, regionLang: s.text === text ? "en" : "ur" };
+    return { ...s, regionLang: s.code };
   }
 
   private utterance(out: { spokenText: string; lang: string; voice: SpeechSynthesisVoice | null }): SpeechSynthesisUtterance {

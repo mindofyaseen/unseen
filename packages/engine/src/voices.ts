@@ -161,6 +161,14 @@ export function ssmlFor(text: string, r: ResolvedVoice): string {
   return `<speak>${body}</speak>`;
 }
 
+const LANGUAGE_CHANGES = { english: "en", urdu: "ur", hindi: "hi", arabic: "ar", spanish: "es", french: "fr" } as const;
+
+/** The speech language a voice change asks for ("speak Hindi"), or null for a speed or gender change. */
+export function languageOfChange(change: VoiceChange): "en" | "ur" | "hi" | "ar" | "es" | "fr" | null {
+  return (LANGUAGE_CHANGES as Record<string, "en" | "ur" | "hi" | "ar" | "es" | "fr">)[change] ?? null;
+}
+const isLanguageChange = (change: VoiceChange) => languageOfChange(change) !== null;
+
 /**
  * Apply a spoken voice change ("speak slower", "use a male voice") to the listener's choice.
  * Speed moves one step through SPEEDS. A new gender keeps the language and, when it can, the accent;
@@ -168,7 +176,7 @@ export function ssmlFor(text: string, r: ResolvedVoice): string {
  */
 export function applyVoiceChange(choice: VoiceChoice, change: VoiceChange): VoiceChoice {
   // The speech language is kept apart from the Polly voice (ADR-039); the app applies it.
-  if (change === "urdu" || change === "english") return choice;
+  if (isLanguageChange(change)) return choice;
   const r = resolveVoice(choice);
   if (change === "slower" || change === "faster" || change === "normalSpeed") {
     const i = SPEEDS.indexOf(SPEEDS.find((s) => s === resolvedSpeed(choice.speed)) ?? 1);
