@@ -136,3 +136,31 @@ test("Urdu voice commands: the microphone listens in Urdu and an Urdu phrase mov
   await expect.poll(() => page.evaluate(() => (window as unknown as { __recLang?: string }).__recLang)).toBe("ur-PK");
   await expect.poll(() => page.locator('[aria-live][lang="ur"]').allTextContents().then((t) => t.join(" "))).toMatch(/[\u0600-\u06FF]/);
 });
+
+test("a guided tour saved for offline plays its saved copy with no connection (F26)", async ({ page, context }) => {
+  await page.route("**/api/tours", (route) =>
+    route.fulfill({
+      json: {
+        voice: "Ruth",
+        style: "calm",
+        steps: [
+          { text: "This is a parabola.", audioUrl: "/mock-audio/1.mp3" },
+          { text: "Its lowest point.", at: [2, -1], audioUrl: "/mock-audio/2.mp3" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/mock-audio/*.mp3", (route) => route.fulfill({ body: Buffer.alloc(2048), contentType: "audio/mpeg" }));
+  await page.addInitScript(() => localStorage.setItem("unseen.voice", JSON.stringify({ narrator: "natural" })));
+  await page.goto("/reference/explore");
+  await page.getByRole("button", { name: "Start exploring" }).click();
+  await page.getByRole("button", { name: "Save this tour for offline" }).click();
+  await expect(page.getByText(/Saved for offline listening: 2 steps/)).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Play guided tour" }).click();
+  await expect(page.getByText("Playing your saved copy of this tour, narrated by Ruth.")).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Stop tour" }).click();
+  await page.getByRole("button", { name: "Remove the offline copy" }).click();
+  await expect(page.getByText("The saved copy of this tour is removed.")).toBeVisible();
+});

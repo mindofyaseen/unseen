@@ -12,7 +12,7 @@ export default function OfflineSupport() {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
-    const off = () => setMessage("You are offline. Diagrams, equations, lessons and the challenge still work. Photos, the tutor and live classes need the internet.");
+    const off = () => setMessage("You are offline. Diagrams, equations, lessons, the challenge and tours you saved for offline still work. Photos, the tutor and live classes need the internet.");
     const on = () => setMessage("You are back online.");
     if (!navigator.onLine) off();
     window.addEventListener("offline", off);
