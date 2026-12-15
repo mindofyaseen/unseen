@@ -213,7 +213,7 @@ export class Explorer extends Emitter<ExplorerEvents> {
    * The curve being traced (or the first curve), sampled evenly across the diagram's x range, with
    * the sample nearest the cursor. Used to draw the curve on a refreshable Braille display (ADR-040).
    */
-  sampleCurve(count = 80): { label: string; ys: number[]; cursor: number; yMin: number; yMax: number } | null {
+  sampleCurve(count = 80): { label: string; ys: number[]; cursor: number; yMin: number; yMax: number; xMin: number; xMax: number } | null {
     const t = this.traceables[this.mode === "trace" ? this.focus : 0];
     if (!t || count < 2) return null;
     const { x, y } = this.doc.space;
@@ -222,7 +222,7 @@ export class Explorer extends Emitter<ExplorerEvents> {
       return xi < t.a || xi > t.b ? Number.NaN : t.f(xi);
     });
     const cursor = Math.round(((this.cursor[0] - x.min) / (x.max - x.min || 1)) * (count - 1));
-    return { label: t.label, ys, cursor: Math.max(0, Math.min(count - 1, cursor)), yMin: y.min, yMax: y.max };
+    return { label: t.label, ys, cursor: Math.max(0, Math.min(count - 1, cursor)), yMin: y.min, yMax: y.max, xMin: x.min, xMax: x.max };
   }
 
   /** The sound that should be playing right now. */
