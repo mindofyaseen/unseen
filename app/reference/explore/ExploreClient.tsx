@@ -57,6 +57,27 @@ export default function ExploreClient() {
 
   const doc = DOCS[docId]!;
 
+  // Arrow keys do nothing until the lab starts (audio needs a press first). Say so, instead of
+  // silence: the Blind Persona Simulator found students pressing arrows on a page that never answered.
+  useEffect(() => {
+    if (active) return;
+    let last = 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (!/^Arrow/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, select, textarea, [contenteditable=true]") || t.isContentEditable)) return;
+      if (Date.now() - last < 4000 || !assertiveRef.current) return;
+      last = Date.now();
+      const region = assertiveRef.current;
+      region.textContent = "";
+      window.setTimeout(() => {
+        region.textContent = "The lab is not started yet. Press the Start exploring button, then the arrow keys move along the diagram.";
+      }, 30);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active]);
+
   async function begin() {
     const audio = (audioRef.current ??= new AudioRenderer());
     audio.setStyle(musical ? "musical" : "precise");

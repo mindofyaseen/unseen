@@ -25,3 +25,4 @@ export {
 export { brailleDots, pageToSvg, pagesToPdf, type SvgOptions } from "./render";
 export { brailleGraph, type BrailleGraphOptions } from "./graph";
 export { BRAILLE_PAGE, BRAILLE_USAGE, brailleLayout, cellBytes, displayAction, isBrailleCollection, outputReport, readInput, routerToX, type BrailleLayout, type DisplayAction, type HidCollection, type HidItem, type HidReport } from "./hid";
+export { DEVICE_PRESETS, brfPageSize, keyToBrf, presetBrfSize, toAsciiBraille, type DeviceKind, type DevicePreset } from "./devices";

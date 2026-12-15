@@ -199,7 +199,8 @@ export default function BookClient() {
         </h1>
         <p className="lede">
           Choose a textbook PDF and the pages you need. Each page is read in order: headings, paragraphs, equations in words and every diagram described, ready to explore by sound.
-          The PDF stays on your device; only the page pictures are read, and nothing is kept.
+          Up to {BOOK_LIMITS.pagesPerRun} pages a run, two at a time, about 20 seconds a page. The PDF stays on your device; only the page pictures are read, and nothing
+          is kept.
         </p>
       </section>
 

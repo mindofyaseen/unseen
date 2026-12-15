@@ -1,0 +1,60 @@
+import type { Page } from "@playwright/test";
+import type { Observation, SimAction, SimPage } from "./agent";
+
+/**
+ * The Playwright side of the simulator (F20): the page as a screen reader exposes it. The model
+ * sees Playwright's ARIA snapshot (roles, names, states) and the live region text, never pixels,
+ * and acts with keys, named controls and labelled fields only.
+ */
+
+/** Collect every live region and status announcement into window.__heard (installed before any page script). */
+export const HEARD_SCRIPT = `(() => {
+  const heard = (window.__heard = []);
+  const live = (el) => el instanceof Element && (el.closest('[aria-live]:not([aria-live="off"]),[role="status"],[role="alert"],[role="log"]'));
+  new MutationObserver((records) => {
+    const seen = new Set();
+    for (const r of records) {
+      const region = live(r.target instanceof Element ? r.target : r.target.parentElement);
+      if (!region || seen.has(region)) continue;
+      seen.add(region);
+      const text = (region.textContent || "").replace(/\\s+/g, " ").trim();
+      if (text) heard.push(text);
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+})();`;
+
+export function playwrightSimPage(page: Page): SimPage {
+  let lastFocus = "";
+  return {
+    async observe(): Promise<Observation> {
+      await page.waitForLoadState("domcontentloaded");
+      // Give announcements a moment to land, as a listener would.
+      await page.waitForTimeout(700);
+      const heard = await page.evaluate(() => {
+        const w = window as unknown as { __heard?: string[] };
+        const out = w.__heard ? w.__heard.splice(0) : [];
+        return out;
+      });
+      // A screen reader reads the control that gets focus, so a focus change is heard too.
+      const focus = await page
+        .locator(":focus")
+        .first()
+        .ariaSnapshot({ timeout: 1000 })
+        .then((t) => t.replace(/^- /, "").split(String.fromCharCode(10))[0]!.trim())
+        .catch(() => "");
+      if (focus && focus !== lastFocus) heard.push(`Focus: ${focus}`);
+      lastFocus = focus;
+      const tree = await page.locator("body").ariaSnapshot({ timeout: 5000 }).catch(() => "(the page could not be read)");
+      return { url: page.url(), title: await page.title(), tree, heard };
+    },
+    async act(action: Exclude<SimAction, { kind: "done" | "giveUp" }>): Promise<void> {
+      if (action.kind === "press") await page.keyboard.press(action.key);
+      else if (action.kind === "activate") {
+        const target = page.getByRole(action.role, { name: action.name }).first();
+        if (action.role === "checkbox" || action.role === "radio") await target.check({ timeout: 3000 });
+        else await target.click({ timeout: 3000 });
+      } else if (action.kind === "fill") await page.getByLabel(action.label).first().fill(action.text, { timeout: 3000 });
+      else await page.getByLabel(action.label).first().selectOption({ label: action.option }, { timeout: 3000 });
+    },
+  };
+}

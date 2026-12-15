@@ -22,7 +22,8 @@
     "e2e": "playwright test",
     "eval": "vitest run --config tools/eval/vitest.config.mts",
     "eval:assistant": "vitest run --config tools/eval/vitest.config.mts tools/eval/assistant",
-    "eval:render": "python tools/eval/render.py"
+    "eval:render": "python tools/eval/render.py",
+    "sim": "vitest run --config tools/persona-sim/vitest.config.mts"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
