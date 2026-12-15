@@ -5,6 +5,7 @@ import { circuitLandmarks, solveCircuit } from "./circuit";
 import { docFromEquations } from "./equation";
 import { docFromBarChart, docFromTree, polygonLandmarks } from "./shapes";
 import { docFromFlowchart } from "./flowchart";
+import { docFromContours, docFromLayers, docFromMolecule } from "./science";
 
 /**
  * Verified example library: real diagrams for seven STEM categories (F18, F19).
@@ -12,7 +13,7 @@ import { docFromFlowchart } from "./flowchart";
  * exactly right and double as regression tests.
  */
 
-export type PresetCategory = "functions" | "circuits" | "geometry" | "statistics" | "motion" | "cs" | "calculus";
+export type PresetCategory = "functions" | "circuits" | "geometry" | "statistics" | "motion" | "cs" | "calculus" | "science";
 
 export const PRESET_CATEGORIES: { id: PresetCategory; title: string }[] = [
   { id: "functions", title: "Math functions" },
@@ -22,6 +23,7 @@ export const PRESET_CATEGORIES: { id: PresetCategory; title: string }[] = [
   { id: "motion", title: "Physics motion and waves" },
   { id: "cs", title: "Computer science trees, graphs and flowcharts" },
   { id: "calculus", title: "Calculus and tangents" },
+  { id: "science", title: "Chemistry, biology and maps" },
 ];
 
 export interface Preset {
@@ -228,6 +230,39 @@ const roads = (): TactileDoc => {
   });
 };
 
+/** Water: a bent molecule (F31). */
+const water = () =>
+  docFromMolecule({
+    id: "preset-water",
+    title: "Water molecule",
+    atoms: [
+      { id: "o", element: "O", at: [2, 1.5] },
+      { id: "h1", element: "H", at: [0.5, 0] },
+      { id: "h2", element: "H", at: [3.5, 0] },
+    ],
+    bonds: [
+      { a: "o", b: "h1" },
+      { a: "o", b: "h2" },
+    ],
+  });
+
+/** The Earth's layers (F31). Thickness follows the real depths roughly, crust made visible. */
+const earth = () =>
+  docFromLayers({
+    id: "preset-earth-layers",
+    title: "Layers of the Earth",
+    subject: "geography.earth",
+    layers: [
+      { name: "Crust", note: "solid rock, 5 to 70 kilometres thick", thickness: 0.6 },
+      { name: "Mantle", note: "hot rock that flows slowly, to 2900 kilometres down", thickness: 3 },
+      { name: "Outer core", note: "liquid iron and nickel", thickness: 2 },
+      { name: "Inner core", note: "solid iron and nickel, about 5400 degrees", thickness: 1.4 },
+    ],
+  });
+
+/** A hill as a contour map (F31). */
+const hill = () => docFromContours({ id: "preset-contour-hill", title: "Contour map: two hills", expr: "400*exp(-((x+1.5)^2+y^2)/1.2) + 300*exp(-((x-1.5)^2+y^2)/1.2)", x: [-4, 4], y: [-2.5, 2.5], levels: [100, 200, 300] });
+
 let cache: Preset[] | null = null;
 
 /** All presets, built once. */
@@ -247,6 +282,9 @@ export function presets(): Preset[] {
     { category: "cs", doc: countdown() },
     { category: "cs", doc: roads() },
     { category: "calculus", doc: withFunctionLandmarks(tangent) },
+    { category: "science", doc: water() },
+    { category: "science", doc: earth() },
+    { category: "science", doc: hill() },
   ];
   return cache;
 }

@@ -46,6 +46,7 @@ export const SURFACE_PRESETS: readonly { id: string; label: string; expr: string
   { id: "saddle", label: "a saddle", expr: "x^2 - y^2" },
   { id: "waves", label: "waves", expr: "sin(2*x) * cos(2*y)" },
   { id: "plane", label: "a tilted plane", expr: "x + y/2" },
+  { id: "hills", label: "two hills and a pass, like a landscape", expr: "2*exp(-((x+0.9)^2+y^2)) + 1.5*exp(-((x-0.9)^2+y^2))" },
 ];
 
 const SHAPE_WORDS: Record<SurfaceShape, string> = {

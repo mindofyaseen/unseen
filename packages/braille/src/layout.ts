@@ -112,9 +112,9 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
   const boxes: [number, number, number, number][] = [];
   const scope: Record<string, number> = Object.fromEntries(doc.params.map((p) => [p.id, options.params?.[p.id] ?? p.value]));
   const isCircuit = doc.elements.some((e) => e.type === "edge" && e.component);
-  // Trees, graphs and flowcharts (F19) are made only of nodes, edges and labels: their positions
+  // Trees, graphs, flowcharts (F19), molecules and layers (F31) are only nodes, edges, labels and regions: their positions
   // carry no values, so they get no axes, just like circuits.
-  const isStructure = isCircuit || (doc.elements.some((e) => e.type === "edge") && doc.elements.every((e) => e.type === "node" || e.type === "edge" || e.type === "label"));
+  const isStructure = isCircuit || (doc.elements.some((e) => e.type === "edge") && doc.elements.every((e) => e.type === "node" || e.type === "edge" || e.type === "label" || e.type === "region"));
   const { x: ax, y: ay } = doc.space;
 
   // Orientation mark: a raised triangle in the top right corner, the usual tactile convention.

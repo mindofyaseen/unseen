@@ -6,7 +6,7 @@ import type { TactileDoc, Task } from "@unseen/tactile-schema";
  */
 
 export type LevelId = "grade-9-10" | "grade-11-12" | "university";
-export type SubjectId = "math" | "physics" | "statistics" | "cs";
+export type SubjectId = "math" | "physics" | "statistics" | "cs" | "chemistry" | "biology" | "geography";
 
 export interface Level {
   id: LevelId;
@@ -34,6 +34,9 @@ export const SUBJECTS: Subject[] = [
   { id: "physics", title: "Physics", words: ["physics"] },
   { id: "statistics", title: "Statistics", words: ["statistics", "stats", "probability", "data"] },
   { id: "cs", title: "Computer science", words: ["computer science", "computing", "cs", "computers", "programming"] },
+  { id: "chemistry", title: "Chemistry", words: ["chemistry", "chem", "molecules"] },
+  { id: "biology", title: "Biology", words: ["biology", "bio", "life science"] },
+  { id: "geography", title: "Geography", words: ["geography", "geo", "maps", "topography"] },
 ];
 
 /** One practice task: a homework task the engine grades, with a stable id for mastery records. */

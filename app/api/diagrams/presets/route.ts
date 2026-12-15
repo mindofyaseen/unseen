@@ -1,6 +1,6 @@
 import { PRESET_CATEGORIES, presets } from "@unseen/engine";
 
-/** The verified example library (seven STEM categories). Static and computed at build time. */
+/** The verified example library (eight STEM categories). Static and computed at build time. */
 export const dynamic = "force-static";
 
 export function GET() {

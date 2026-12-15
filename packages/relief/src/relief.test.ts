@@ -105,3 +105,13 @@ describe("line helpers", () => {
     expect(parts[1]![0]![0]).toBeCloseTo(9);
   });
 });
+
+describe("closed rings (F31)", () => {
+  it("keeps a closed ring when it simplifies a line", () => {
+    const ring: [number, number][] = Array.from({ length: 41 }, (_, i) => [10 * Math.cos((2 * Math.PI * i) / 40), 10 * Math.sin((2 * Math.PI * i) / 40)]);
+    const out = simplifyLine(ring, 0.05);
+    expect(out.length).toBeGreaterThan(20);
+    expect(Math.hypot(out[0]![0] - out.at(-1)![0], out[0]![1] - out.at(-1)![1])).toBeLessThan(1e-9);
+  });
+});
+
