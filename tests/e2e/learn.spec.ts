@@ -64,3 +64,20 @@ test.describe("walking a flowchart (F19)", () => {
     await expect(page.locator(".runner-result")).toContainText("Everything is right");
   });
 });
+
+test.describe("textbook to audio book (F30)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("opens a PDF in the browser and plans the pages", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto("/book");
+    await page.getByLabel("Textbook PDF").setInputFiles("tests/e2e/fixtures/textbook.pdf");
+    await expect(page.getByText("This PDF has 2 pages.")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Read 2 pages" })).toBeEnabled();
+    await page.getByLabel("Pages", { exact: true }).fill("2-9");
+    await expect(page.getByText("This PDF has pages 1 to 2.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Read the pages" })).toBeDisabled();
+    expect(errors).toEqual([]);
+  });
+});

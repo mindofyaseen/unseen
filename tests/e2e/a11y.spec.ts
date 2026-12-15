@@ -9,6 +9,7 @@ const PAGES = [
   "/learn/g11-physics-projectile-motion",
   "/learn/g10-chem-ethanol",
   "/learn/class",
+  "/book",
   "/reference",
   "/reference/explore",
   "/reference/challenge",

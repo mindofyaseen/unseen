@@ -14,6 +14,7 @@ export const VOICE_ROUTES = [
   { id: "home", href: "/", label: "home", words: ["home", "start page", "main page", "front page"] },
   { id: "learn", href: "/learn", label: "Learn, the curriculum", words: ["learn", "learning", "curriculum", "lessons", "topics", "courses"] },
   { id: "myclass", href: "/learn/class", label: "my study class and tests", words: ["my class", "study class", "test", "tests", "exam", "exams"] },
+  { id: "book", href: "/book", label: "Textbook to audio book", words: ["book", "audio book", "pdf", "whole book", "textbook pdf", "books"] },
   { id: "challenge", href: "/reference/challenge", label: "the Blindfold Challenge", words: ["challenge", "blindfold", "game"] },
   { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
   { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
