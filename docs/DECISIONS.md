@@ -394,3 +394,8 @@ Also: the /world keyboard area now takes focus from an effect once it exists, in
 - `tools/eval/tutor-language.eval.ts` runs seven questions in Urdu, Hindi and Arabic with the real model and guardrail. On 2026-12-16 all seven were answered and grounded, one of them in Roman Urdu.
 
 **Why:** a student who thinks in Urdu should be able to ask and hear the tutor in Urdu, and a child must never hear a model answer that no safety check could read. **Cost:** a non-English answer makes two guardrail calls instead of one. **Not yet:** Standard tier on production (needs the user), the assistant's own replies in Urdu.
+
+## ADR-062 The assistant and voice control reply in Urdu
+**Decision (2026-12-16):** with Urdu chosen, the assistant's and the voice control's own replies are spoken in Urdu: "did not understand", "no lesson remembered yet", "open a diagram first", "picking up where you left off", opening every page and lesson, every sound and voice change, the microphone message and the assistant's help. They live in `packages/engine/src/urdureplies.ts` as whole sentences, and `translateSpeech` uses them when every sentence of a reply is a known one, so the browser and the server paths both get them with no model. A page is always "X کھول رہے ہیں" ("opening X"), so no page name needs a grammatical gender. Lesson titles stay as written. The assistant's English lines moved to `ASSISTANT_LINES` in the engine, and a unit test checks that the Urdu table still covers every page, sound change and voice change the code can say.
+
+**Why:** after ADR-059 a student could speak commands in Urdu but still heard the replies in English. **Not yet:** the same replies in Hindi, Arabic, Spanish and French, and a native speaker review of the tables.

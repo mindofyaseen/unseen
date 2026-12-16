@@ -1,6 +1,6 @@
 import "server-only";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { ASSISTANT_HELP, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import { ASSISTANT_HELP, ASSISTANT_LINES, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
@@ -55,9 +55,9 @@ const resolveTopic = (phrase: string) => {
   return t ? { id: t.id, title: t.title } : null;
 };
 
-export const NOT_UNDERSTOOD = "Sorry, I did not understand that. You can say help to hear what I can do.";
-export const NO_MEMORY = "I do not remember a lesson yet in this browser. Say teach me and a topic, for example teach me hyperbolas.";
-export const NO_DIAGRAM = "I can answer that once a diagram is open. Say teach me and a topic, or open the library to find a diagram.";
+export const NOT_UNDERSTOOD = ASSISTANT_LINES.notUnderstood;
+export const NO_MEMORY = ASSISTANT_LINES.noMemory;
+export const NO_DIAGRAM = ASSISTANT_LINES.noDiagram;
 
 export interface AssistantDeps {
   chooseIntent: typeof chooseIntent;
@@ -77,7 +77,7 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
     if (!last) return { say: NO_MEMORY, action: null, tool: "study", focus: null, via, outcome: "no_memory", costMicros };
     if (remembered === "resume") {
       const action: VoiceAction = { kind: "openTopic", topic: last.id, title: last.title };
-      return { say: `Picking up where you left off. ${confirmAction(action)}`, action, tool: "study", focus: null, via, outcome: "done", costMicros };
+      return { say: `${ASSISTANT_LINES.pickingUp} ${confirmAction(action)}`, action, tool: "study", focus: null, via, outcome: "done", costMicros };
     }
     const say = `You recently studied ${spokenList(topics.slice(0, 3).map((t) => t.title))}. Say continue to open ${last.title} again.`;
     return { say, action: null, tool: "study", focus: null, via, outcome: "answered", costMicros };

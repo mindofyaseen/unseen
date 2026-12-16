@@ -164,3 +164,32 @@ test("a guided tour saved for offline plays its saved copy with no connection (F
   await page.getByRole("button", { name: "Remove the offline copy" }).click();
   await expect(page.getByText("The saved copy of this tour is removed.")).toBeVisible();
 });
+
+test("voice control replies in Urdu: a voice change is confirmed in Urdu script (ADR-062)", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("unseen.voice", JSON.stringify({ speechLanguage: "ur", narrator: "system" }));
+    localStorage.setItem("unseen.speechLanguage", "ur");
+    const w = window as unknown as { webkitSpeechRecognition?: unknown; SpeechRecognition?: unknown };
+    class FakeRecognition {
+      lang = "";
+      interimResults = false;
+      maxAlternatives = 1;
+      onresult: (e: unknown) => void = () => {};
+      onend: () => void = () => {};
+      onerror: (e: unknown) => void = () => {};
+      start() {
+        setTimeout(() => {
+          this.onresult({ results: [[{ transcript: "مردانہ آواز" }]] });
+          this.onend();
+        }, 50);
+      }
+      stop() {}
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.webkitSpeechRecognition = FakeRecognition;
+  });
+  await page.goto("/reference/explore");
+  await page.getByRole("button", { name: "Start exploring" }).click();
+  await page.getByRole("button", { name: "Speak a command" }).first().click();
+  await expect.poll(() => page.locator('[aria-live][lang="ur"]').allTextContents().then((t) => t.join(" "))).toContain("مردانہ آواز لگا رہے ہیں۔");
+});

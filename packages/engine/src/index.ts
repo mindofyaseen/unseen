@@ -111,7 +111,7 @@ export { VOICE_CHANGES, VOICE_COMMAND_TYPES, VOICE_HELP, VOICE_ROUTES, VOICE_TOP
 export { EMPTY_MEMORY, MEMORY_TOPICS, cleanMemory, memoryIntent, rememberTopic, spokenList, type AssistantMemory, type MemoryIntent } from "./memory";
 export { estimateWordMarks, parsePollyMarks, wordAt, type SpeechMark } from "./speechmarks";
 export { answerExactly, normalizeQuestion, type AskOptions, type ExactAnswer } from "./askdiagram";
-export { ASSISTANT_HELP, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";
+export { ASSISTANT_HELP, ASSISTANT_LINES, ASSISTANT_TOOLS, toolForAction, type AssistantTool, type AssistantToolId } from "./assistant";
 export { MIN_FIT_POINTS, fitCurve, type CurveFamily, type CurveFit, type CurveFitOptions } from "./curvefit";
 export { BUILD_LIMITS, buildDoc, isBuildSpec, parseBuild, spokenToExpr, type BuildResult, type BuildSpec } from "./build";
 export {
@@ -136,3 +136,4 @@ export { GraphWalk, canWalk, type WalkLink, type WalkNode } from "./graphwalk";
 export { docFromFlowchart, flowStepName, flowchartProblems, type FlowLink, type FlowStep, type FlowStepKind, type FlowchartInput } from "./flowchart";
 export { contourLines, docFromContours, docFromLayers, docFromMolecule, hillFormula, moleculeFacts, moleculeProblems, peaksAndPasses, speakFormula, vsepr, type AtomShape, type ContourInput, type ElementSymbol, type LayersInput, type MoleculeInput } from "./science";
 export { VOICE_HELP_URDU, fromUrdu, hasUrduScript, normalizeUrdu } from "./urduvoice";
+export { ASSISTANT_HELP_URDU, URDU_PAGE_NAMES, URDU_REPLIES, urduReply } from "./urdureplies";
