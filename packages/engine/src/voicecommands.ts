@@ -1,7 +1,7 @@
 import type { Command, StepScale } from "./explorer";
 import { isBuildSpec, parseBuild, type BuildSpec } from "./build";
 import { SOUND_CHANGES, soundChange, type SoundChange } from "./soundprofile";
-import { fromUrdu } from "./urduvoice";
+import { fromUrdu, urduTeachTopic } from "./urduvoice";
 
 /**
  * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
@@ -122,6 +122,12 @@ function voiceChange(t: string): VoiceChange | null {
 /** Map a spoken phrase to an action, or null when the grammar does not know it. */
 export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): VoiceAction | null {
   // Urdu, in Urdu script or Roman Urdu, becomes the English phrase this grammar knows (ADR-059).
+  // "قطع زائد پڑھاؤ": the topic stays in Urdu for the curriculum's Urdu search (ADR-063).
+  const urduTopic = urduTeachTopic(raw);
+  if (urduTopic) {
+    const found = options.resolveTopic?.(urduTopic);
+    if (found) return { kind: "openTopic", topic: found.id, title: found.title };
+  }
   const english = fromUrdu(raw, normalizePhrase(raw));
   return parseEnglish(english ?? raw, options);
 }
