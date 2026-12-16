@@ -383,3 +383,14 @@ Also: the /world keyboard area now takes focus from an effect once it exists, in
 - Nothing is sent anywhere: the audio was already the student's to hear, and it stays on the device.
 
 **Why:** a student on paid or patchy mobile data should be able to listen to a lesson again without paying for it twice, and the natural voice is the one part of a tour the offline worker could not keep. **Not yet:** saving every tour of a curriculum level at once, and tutor answers.
+
+## ADR-061 The tutor answers in the student's language
+**Decision (2026-12-16):** when a student has chosen Urdu, Hindi, Arabic, Spanish or French as the spoken language, the AI Tutor answers in it, but only when the guardrail can check that language. The Bedrock guardrail's Classic tier checks English, French and Spanish only; its Standard tier also checks Urdu, Hindi and Arabic (content filters, prompt attacks, grounding) and runs through the US cross-region guardrail profile `us.guardrail.v1:0`. So:
+- `infra/environment.yaml` has a `GuardrailTier` parameter (default `CLASSIC`). `STANDARD` sets the content filter tier and the cross-region profile, and lets the environment role call `bedrock:ApplyGuardrail` on that profile and on the same guardrail in other US regions. `preview` runs `STANDARD` (guardrail version 3, `UNSEEN_GUARDRAIL_TIER=STANDARD`); `production` stays `CLASSIC` until the user agrees.
+- `tutorLanguage` picks the answer language from the tier. Any language the tier cannot check gets an English answer, so nothing unchecked is ever spoken.
+- The facts are English, and grounding across languages refused true answers in a live test. So a non-English answer comes with its English twin and the question in English (one forced tool call). The twin is grounded against the facts, relevance compares the two English texts, and the answer's own words go through the content filters on their own. No twin means no answer.
+- In practice mode the English twin is what the "does not give the task away" check reads.
+- The blocked and "not sure" lines are fixed Urdu sentences, and so are the tutor panel's own lines. An Urdu, Hindi or Arabic answer the model wrote in Latin letters (Roman Urdu) is marked English, so an English voice reads it. Natural (Polly) voices are English voices, so a non-English answer is spoken by the device's own voice.
+- `tools/eval/tutor-language.eval.ts` runs seven questions in Urdu, Hindi and Arabic with the real model and guardrail. On 2026-12-16 all seven were answered and grounded, one of them in Roman Urdu.
+
+**Why:** a student who thinks in Urdu should be able to ask and hear the tutor in Urdu, and a child must never hear a model answer that no safety check could read. **Cost:** a non-English answer makes two guardrail calls instead of one. **Not yet:** Standard tier on production (needs the user), the assistant's own replies in Urdu.

@@ -30,6 +30,15 @@ type Props = {
 
 const SUGGESTIONS = ["What am I listening to?", "Give me a hint about the key points.", "Where am I right now?"];
 
+/** The panel's own lines in Urdu (ADR-061); other languages hear them in English. */
+const URDU_LINES: Record<string, string> = {
+  thinking: "ٹیوٹر سوچ رہا ہے۔",
+  rate_limited: "اس نیٹ ورک سے ابھی بہت سے سوال آئے ہیں۔ چند منٹ انتظار کریں۔",
+  daily_ai_budget_reached: "ٹیوٹر آج کا بجٹ استعمال کر چکا ہے۔ کل واپس آئے گا۔",
+  not_found: "ٹیوٹر یہ خاکہ نہیں کھول سکتا۔",
+  unavailable: "ٹیوٹر ابھی دستیاب نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+};
+
 const ERRORS: Record<string, string> = {
   rate_limited: "Too many questions from this network right now. Please wait a few minutes.",
   daily_ai_budget_reached: "The tutor has used today's budget. It will be back tomorrow.",
@@ -49,6 +58,8 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
   const inputRef = useRef<HTMLInputElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [settings] = useVoiceSettings();
+  const urdu = settings.speechLanguage === "ur";
+  const line = (key: string, english: string) => (urdu && URDU_LINES[key]) || english;
 
   // A new diagram starts a new conversation.
   useEffect(() => {
@@ -83,8 +94,8 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
       return;
     }
     setBusy(true);
-    setStatus("The tutor is thinking.");
-    void speak("The tutor is thinking.");
+    setStatus(line("thinking", "The tutor is thinking."));
+    void speak(line("thinking", "The tutor is thinking."));
     const history = turns.slice(-6);
     setTurns((t) => [...t, { role: "student", text: q }]);
     setQuestion("");
@@ -97,13 +108,15 @@ export default function TutorPanel({ doc, source, params, cursor, speak, onFocus
         history,
         params,
         cursor: cursor ?? null,
+        language: settings.speechLanguage,
         voice: settings.narrator === "natural" ? { voice: settings.voice, style: settings.style, speed: settings.speed } : undefined,
       }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { answer?: string; focus?: { at: [number, number] } | null; error?: string; audioUrl?: string | null } | null;
     setBusy(false);
     if (!res?.ok || !body?.answer) {
-      const message = ERRORS[body?.error ?? ""] ?? "The tutor is not available right now. Please try again in a moment.";
+      const code = body?.error && ERRORS[body.error] ? body.error : "unavailable";
+      const message = line(code, ERRORS[code] ?? "The tutor is not available right now. Please try again in a moment.");
       setStatus(message);
       void speak(message);
       return;

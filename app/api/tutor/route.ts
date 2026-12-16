@@ -7,7 +7,7 @@ import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
 import { json } from "@/server/http";
 import { DocSource, loadTrustedDoc } from "@/server/sources";
 import { speakUrl } from "@/server/speech";
-import type { StyleId } from "@unseen/engine";
+import { SPEECH_LANGUAGES, type SpeechLanguage, type StyleId } from "@unseen/engine";
 import { answerPhrases, hintFor, practiceById, topicById, type HintRung } from "@unseen/curriculum";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +28,8 @@ const Body = z.object({
   cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
   /** A curriculum practice task in progress (F40); needs a topic source. The rung sets how much the tutor may say. */
   practice: z.object({ id: z.string().max(80), rung: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).optional(),
+  /** The student's spoken language (ADR-061); the tutor answers in it when its guardrail can check it. */
+  language: z.enum(SPEECH_LANGUAGES.map((l) => l.id) as [SpeechLanguage, ...SpeechLanguage[]]).optional(),
   /** Speak the answer with this natural voice (ADR-021); omitted: the client speaks it. */
   voice: z
     .object({ voice: z.string().max(32), style: z.string().max(32).optional(), speed: z.number().min(0.5).max(2).optional() })
@@ -62,11 +64,13 @@ export async function POST(request: Request) {
       cursor: body.cursor ?? null,
       deadline: Date.now() + 22_000,
       practice,
+      language: body.language,
     });
     await spend(answer.costMicros);
     // The spoken text is the guardrail checked answer, never the client's words.
-    const audio = body.voice ? await speakUrl(answer.answer, { voice: body.voice.voice, style: body.voice.style as StyleId | undefined, speed: body.voice.speed }, 6_000) : null;
-    return json({ answer: answer.answer, focus: answer.focus, outcome: answer.outcome, audioUrl: audio?.url ?? null });
+    // The natural voices are English voices: an answer in another language is spoken by the device.
+    const audio = body.voice && answer.language === "en" ? await speakUrl(answer.answer, { voice: body.voice.voice, style: body.voice.style as StyleId | undefined, speed: body.voice.speed }, 6_000) : null;
+    return json({ answer: answer.answer, focus: answer.focus, outcome: answer.outcome, language: answer.language, audioUrl: audio?.url ?? null });
   } catch (error) {
     console.error(JSON.stringify({ msg: "tutor failed", source: body.source.kind, error: `${(error as Error).name}: ${(error as Error).message}`.slice(0, 200) }));
     return json({ error: "tutor_unavailable" }, 503);

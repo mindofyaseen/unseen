@@ -9,6 +9,13 @@ Parameters:
     Type: String
     Default: unseen
     AllowedPattern: "^[a-z0-9][a-z0-9-]{0,39}$"
+  GuardrailTier:
+    Type: String
+    Default: CLASSIC
+    AllowedValues: [CLASSIC, STANDARD]
+    Description: >
+      CLASSIC checks English, French and Spanish only. STANDARD also checks Urdu, Hindi and Arabic
+      (content filters, prompt attacks, grounding) and runs through the US cross-region guardrail profile (ADR-061).
   EnvName:
     Type: String
     AllowedValues: [preview, production]
@@ -24,6 +31,7 @@ Parameters:
     Default: 1827619200 # 2027-12-01T00:00:00Z
 
 Conditions:
+  GuardrailStandard: !Equals [!Ref GuardrailTier, STANDARD]
   IsProduction: !Equals [!Ref EnvName, production]
 
 Resources:
@@ -224,7 +232,13 @@ Resources:
               - Sid: BedrockApplyGuardrails
                 Effect: Allow
                 Action: bedrock:ApplyGuardrail
-                Resource: !GetAtt Guardrail.GuardrailArn
+                Resource: !If
+                  - GuardrailStandard
+                  # Standard tier: the guardrail may run in any US region through the system profile.
+                  - - !GetAtt Guardrail.GuardrailArn
+                    - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:guardrail/${Guardrail.GuardrailId}"
+                    - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:guardrail-profile/us.guardrail.v1:0"
+                  - !GetAtt Guardrail.GuardrailArn
               - Sid: MediaObjects
                 Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
@@ -259,6 +273,10 @@ Resources:
     Properties:
       Name: !Sub "${AppName}-${EnvName}-tutor"
       Description: Unseen AI Tutor and spoken text guardrail.
+      CrossRegionConfig: !If
+        - GuardrailStandard
+        - GuardrailProfileArn: !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail-profile/us.guardrail.v1:0"
+        - !Ref AWS::NoValue
       BlockedInputMessaging: "I can only help with the diagram you are exploring. Try asking about its shape, its key points or what a sound means."
       BlockedOutputsMessaging: "I am not sure about that one. Try asking about the diagram's key points, or press L to jump between them."
       ContentPolicyConfig:
@@ -269,6 +287,8 @@ Resources:
           - { Type: INSULTS, InputStrength: HIGH, OutputStrength: HIGH }
           - { Type: MISCONDUCT, InputStrength: HIGH, OutputStrength: HIGH }
           - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+        ContentFiltersTierConfig:
+          TierName: !Ref GuardrailTier
       SensitiveInformationPolicyConfig:
         PiiEntitiesConfig:
           - { Type: EMAIL, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputAction: ANONYMIZE, InputEnabled: true, OutputEnabled: true }
@@ -288,7 +308,7 @@ Resources:
     Type: AWS::Bedrock::GuardrailVersion
     Properties:
       GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
-      Description: "v2 2026-12-08: content HIGH, prompt attack, PII on input and output, profanity, grounding 0.5"
+      Description: !Sub "v3 2026-12-16: ${GuardrailTier} tier, content HIGH, prompt attack, PII on input and output, profanity, grounding 0.5"
 
 Outputs:
   RoleArn:
