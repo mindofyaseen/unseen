@@ -1,3 +1,4 @@
+import { urduToSearch } from "./urdusearch";
 import { grade1112 } from "./topics/grade1112";
 import { grade910 } from "./topics/grade910";
 import { university } from "./topics/university";
@@ -106,7 +107,7 @@ export interface TopicMatch {
  * the phrase names then break ties. Returns the best matches first, at most `limit`.
  */
 export function matchTopics(query: string, limit = 5): TopicMatch[] {
-  const q = norm(query).slice(0, 300);
+  const q = norm(urduToSearch(query)).slice(0, 300);
   if (!q) return [];
   const level = levelFromPhrase(q);
   const subject = subjectFromPhrase(q);
@@ -137,5 +138,6 @@ export function matchTopics(query: string, limit = 5): TopicMatch[] {
 export function matchTopic(query: string): Topic | null {
   return matchTopics(query, 1)[0]?.topic ?? null;
 }
+export { urduToSearch } from "./urdusearch";
 export { PAGE_LIMITS, PageBlock, PageReading, buildPageLesson, diagramHint, type LessonStep, type PageLesson } from "./page";
 export { BOOK_LIMITS, bookProgress, bookToHtml, bookToText, parsePageRange, runQueue, type Book, type BookPage } from "./book";

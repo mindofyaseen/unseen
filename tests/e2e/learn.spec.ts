@@ -12,6 +12,13 @@ test.describe("learn (F39, F40)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("hyperbola", { timeout: 15_000 });
   });
 
+  test("search finds a topic by its Urdu name (ADR-063)", async ({ page }) => {
+    await page.goto("/learn");
+    await page.getByLabel("Find a topic").fill("گیارہویں جماعت قطع زائد");
+    await expect(page.locator("#search-count")).toContainText("found", { timeout: 20_000 });
+    await expect(page.getByRole("link", { name: /The hyperbola/ }).first()).toBeVisible();
+  });
+
   test("a practice task is worked and graded by keyboard, and progress is kept", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));

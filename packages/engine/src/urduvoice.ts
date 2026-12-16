@@ -150,5 +150,16 @@ export function fromUrdu(raw: string, normalized: string): string | null {
   return null;
 }
 
+/**
+ * The topic of an Urdu script lesson request ("قطع زائد پڑھاؤ", "مجھے دو درجی گراف سکھائیں"), kept in
+ * Urdu for the curriculum's own Urdu search (ADR-063), or null.
+ */
+export function urduTeachTopic(raw: string): string | null {
+  if (!hasUrduScript(raw)) return null;
+  const t = normalizeUrdu(raw).replace(/^(مجھے|ہمیں) /, "");
+  const m = /^(.+?) (پڑھاؤ|پڑھائیں|پڑھا دو|سکھاؤ|سکھائیں|سکھا دو|کا سبق|کا سبق کھولو|کا سبق دو|پڑھنا ہے|سیکھنا ہے)$/.exec(t);
+  return m ? m[1]!.trim() : null;
+}
+
 export const VOICE_HELP_URDU =
   "آپ کہہ سکتے ہیں: بائیں، دائیں، تھوڑا بائیں، بہت دائیں، اوپر، نیچے، اگلا نقطہ، پچھلا نقطہ، اگلی لکیر، شروع پر جاؤ، آخر پر جاؤ، میں کہاں ہوں، بیان کرو، ٹریس موڈ، آزاد موڈ، واک موڈ، لاک کرو، دوبارہ بولو، رکو، شروع کرو، ٹور چلاؤ، آہستہ بولو، تیز بولو، انگریزی میں بولو، چیلنج کھولو، لائبریری کھولو، یا ٹیوٹر سے پوچھو اور پھر اپنا سوال۔ رومن اردو بھی چلتی ہے، جیسے agla nukta یا main kahan hoon۔";
