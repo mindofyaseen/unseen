@@ -88,3 +88,32 @@ test.describe("textbook to audio book (F30)", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("a level saved for offline (F26, ADR-064)", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("saves every lesson of a level, then opens them with no connection", async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.goto("/learn");
+    // The offline worker installs on the first visit and takes over the page.
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), { timeout: 30_000 }).toBe(true);
+    await page.reload();
+    // Each level's button appears once its own saved count is read, so pick the level by name.
+    const save = page.getByRole("button", { name: /^Save Grade 9 and 10 .+ for offline \(29 lessons, about/ });
+    await expect(save).toBeVisible({ timeout: 15_000 });
+    await save.click();
+    await expect(page.getByText(/Grade 9 and 10 .+ is saved for offline: 29 lessons/)).toBeVisible({ timeout: 90_000 });
+
+    await context.setOffline(true);
+    await page.goto("/learn/g9-math-quadratic-graphs");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/quadratic/i);
+    await page.goto("/learn");
+    await page.getByRole("link", { name: /Straight line graphs/ }).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/straight line/i, { timeout: 15_000 });
+    await context.setOffline(false);
+
+    await page.goto("/learn");
+    await page.getByRole("button", { name: /^Remove the offline copy of Grade 9 and 10/ }).click();
+    await expect(page.getByText(/The offline copy of .+ is removed\./)).toBeVisible();
+  });
+});
