@@ -1,5 +1,6 @@
 "use client";
 
+import SaveLevel from "@/components/offline/SaveLevel";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { nextStep, stageOf, type Stage } from "@unseen/curriculum/mastery";
@@ -166,6 +167,7 @@ export default function LearnClient({ levels }: { levels: LearnLevel[] }) {
               </span>
               {level.title}
             </h2>
+            <SaveLevel levelTitle={level.title} topicIds={level.subjects.flatMap((sub) => sub.topics.map((t) => t.id))} />
             {level.subjects.map((subject) => (
               <div key={subject.id} className="learn-subject">
                 <h3>
