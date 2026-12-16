@@ -1,3 +1,4 @@
+import { SPEECH_LANGUAGES, type SpeechLanguage } from "@unseen/engine";
 import { z } from "zod";
 import { runAssistant, type AssistantDeps } from "@/server/ai/assistant";
 import { budgetAvailable, spend } from "@/server/ai/jobs";
@@ -31,6 +32,8 @@ const Body = z.object({
   cursor: z.tuple([z.number().finite(), z.number().finite()]).nullable().optional(),
   /** The student's recent lessons, kept in their browser (ADR-030). Never stored. */
   memory: z.object({ topics: z.array(z.string().max(64)).max(5) }).optional(),
+  /** The student's spoken language; the tutor answers in it when the guardrail can check it (ADR-061). */
+  language: z.enum(SPEECH_LANGUAGES.map((l) => l.id) as [SpeechLanguage, ...SpeechLanguage[]]).optional(),
   /** Speak the reply with this natural voice (ADR-021); omitted: the client speaks it. */
   voice: z
     .object({ voice: z.string().max(32), style: z.string().max(32).optional(), speed: z.number().min(0.5).max(2).optional() })
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
     if (body.source && !loaded) return json({ error: "not_found" }, 404);
     const deps: AssistantDeps = (await budgetAvailable()) ? { chooseIntent, askTutor } : noModel;
     const reply = await runAssistant(
-      { text: body.text, doc: loaded, history: body.history, params: body.params, cursor: body.cursor ?? null, memory: body.memory, deadline: Date.now() + 22_000 },
+      { text: body.text, doc: loaded, history: body.history, params: body.params, cursor: body.cursor ?? null, memory: body.memory, language: body.language, deadline: Date.now() + 22_000 },
       deps,
     );
     await spend(reply.costMicros);
