@@ -60,6 +60,7 @@ Closes the open Well-Architected findings that need no account owner.
 - Browser tests for signed-in teacher pages with a test account on `preview` (homework, study classes, tests, "Your data")
 - More persona simulator tasks (homework, a test with extra time, offline) and a score kept per run
 - **Exit:** a student can study a full level offline and in Urdu, and every page has a browser test
+- **Status 2026-12-16:** done: Urdu tutor answers on a Standard tier guardrail on preview (ADR-061), Urdu assistant and voice replies (ADR-062), Urdu topic names in search and voice (ADR-063), offline save of a whole level with the size said first (ADR-064; tours of a level are still saved one by one). Open: signed-in teacher browser tests, more persona simulator tasks.
 
 ## Phase 11: Ship (Jan 6 to Jan 15)
 - Production deploy and live checks on the production URL (needs the user's yes)
