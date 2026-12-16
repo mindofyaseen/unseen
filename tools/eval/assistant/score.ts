@@ -33,7 +33,7 @@ export interface CaseResult {
 }
 
 /** A tutor that never runs: the test set scores the tool choice, not the tutor's words. */
-const noTutor: AssistantDeps["askTutor"] = async () => ({ answer: "(tutor)", focus: null, outcome: "answered", modelId: null, costMicros: 0 });
+const noTutor: AssistantDeps["askTutor"] = async () => ({ answer: "(tutor)", focus: null, outcome: "answered", modelId: null, costMicros: 0, language: "en" });
 
 export async function scoreCase(run: typeof Run, c: SentenceCase, chooseIntent: AssistantDeps["chooseIntent"] | null): Promise<CaseResult> {
   let needed = false;

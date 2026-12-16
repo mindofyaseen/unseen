@@ -40,7 +40,7 @@ const Body = z.object({
 /** When the day's AI budget is used up, simple commands still work through the grammar. */
 const noModel: AssistantDeps = {
   chooseIntent: async () => ({ action: null, outcome: "none", costMicros: 0 }),
-  askTutor: async () => ({ answer: "I cannot answer questions right now, please try again later. Commands like next point still work.", focus: null, outcome: "not_grounded", modelId: null, costMicros: 0 }),
+  askTutor: async () => ({ answer: "I cannot answer questions right now, please try again later. Commands like next point still work.", focus: null, outcome: "not_grounded", modelId: null, costMicros: 0, language: "en" }),
 };
 
 export async function POST(request: Request) {
