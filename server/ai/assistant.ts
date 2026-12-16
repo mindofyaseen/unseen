@@ -1,6 +1,6 @@
 import "server-only";
 import { matchTopic, topicById } from "@unseen/curriculum";
-import { ASSISTANT_HELP, ASSISTANT_LINES, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type VoiceAction } from "@unseen/engine";
+import { ASSISTANT_HELP, ASSISTANT_LINES, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type SpeechLanguage, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
@@ -32,6 +32,8 @@ export interface AssistantInput {
   cursor?: [number, number] | null;
   /** The student's recent lessons, from their own browser. Ids are checked against the curriculum. */
   memory?: unknown;
+  /** The student's spoken language, passed to the tutor (ADR-061). */
+  language?: SpeechLanguage;
   deadline: number;
 }
 
@@ -113,6 +115,7 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
       params: input.params,
       cursor: input.cursor ?? null,
       deadline: input.deadline,
+      language: input.language,
     });
     costMicros += answer.costMicros;
     const outcome = answer.outcome === "answered" ? "answered" : answer.outcome === "blocked_input" ? "blocked_input" : "not_grounded";

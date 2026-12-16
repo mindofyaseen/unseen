@@ -182,7 +182,7 @@ export default function VoiceControl() {
     const res = await fetch("/api/assistant", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: phrase.slice(0, 300), memory: loadMemory() }),
+      body: JSON.stringify({ text: phrase.slice(0, 300), memory: loadMemory(), language: settingsRef.current.speechLanguage }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { say?: unknown; action?: unknown } | null;
     const said = typeof body?.say === "string" && body.say ? body.say : undefined;
