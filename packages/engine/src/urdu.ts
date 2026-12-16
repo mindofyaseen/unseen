@@ -9,6 +9,7 @@
  */
 
 import { ARABIC, FRENCH, HINDI, SPANISH, type LanguagePack, type SpeechLanguage } from "./langpacks";
+import { ASSISTANT_HELP_URDU, urduReply } from "./urdureplies";
 
 export type { LanguagePack, SpeechLanguage } from "./langpacks";
 
@@ -70,6 +71,7 @@ export const URDU: LanguagePack = {
   script: /[\u0600-\u06FF]/,
   stop: "۔",
   comma: "،",
+  replies: urduReply,
 };
 
 export const LANGUAGE_PACKS: Record<Exclude<SpeechLanguage, "en">, LanguagePack> = { ur: URDU, hi: HINDI, ar: ARABIC, es: SPANISH, fr: FRENCH };
@@ -105,6 +107,10 @@ function sentences(p: LanguagePack): [RegExp, (...g: string[]) => string][] {
   ];
 }
 
+/** Kept here, not imported, so urdu.ts does not depend on the assistant module; a test checks it matches. */
+export const ASSISTANT_HELP_EN =
+  "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, plot y equals x squared, draw a triangle with sides 3, 4 and 5, next point, where am I, what homework do I have, speak slower, lower the pitch, continue where I left off, or join a class.";
+
 const ENGLISH_GRAMMAR = /\b(a|an|the|that|this|with|its|is|are|was|has|have|of|it|in|to|for|from|which|when)\b/i;
 const cache = new Map<LanguagePack, [RegExp, (...g: string[]) => string][]>();
 
@@ -114,6 +120,12 @@ export function translateSpeech(text: string, language: SpeechLanguage): string 
   const p = LANGUAGE_PACKS[language];
   const t = text.trim();
   if (!t || p.script?.test(t)) return text;
+  // The assistant's and voice control's own replies: used when every sentence is a known one.
+  if (p.replies) {
+    if (p === URDU && t === ASSISTANT_HELP_EN) return ASSISTANT_HELP_URDU;
+    const parts = t.split(/(?<=[.?!])\s+/).map((x) => p.replies!(x));
+    if (parts.every((x) => x !== null)) return parts.join(" ");
+  }
   if (!cache.has(p)) cache.set(p, sentences(p));
   for (const [re, f] of cache.get(p)!) {
     const m = re.exec(t);

@@ -85,3 +85,11 @@ export function toolForAction(action: VoiceAction): AssistantToolId {
 /** Said when the student asks what the assistant can do. Plain, short, and spoken. */
 export const ASSISTANT_HELP =
   "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, plot y equals x squared, draw a triangle with sides 3, 4 and 5, next point, where am I, what homework do I have, speak slower, lower the pitch, continue where I left off, or join a class.";
+
+/** The assistant's own fixed replies (ADR-028). Their Urdu forms are in `urdureplies.ts`. */
+export const ASSISTANT_LINES = {
+  notUnderstood: "Sorry, I did not understand that. You can say help to hear what I can do.",
+  noMemory: "I do not remember a lesson yet in this browser. Say teach me and a topic, for example teach me hyperbolas.",
+  noDiagram: "I can answer that once a diagram is open. Say teach me and a topic, or open the library to find a diagram.",
+  pickingUp: "Picking up where you left off.",
+} as const;

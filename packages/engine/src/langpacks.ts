@@ -10,6 +10,8 @@
 export type SpeechLanguage = "en" | "ur" | "hi" | "ar" | "es" | "fr";
 
 export interface LanguagePack {
+  /** The assistant's and voice control's fixed replies, one sentence at a time (ADR-062); null when unknown. */
+  replies?: (sentence: string) => string | null;
   /** The engine's fixed sentences in this language. `a` to `d` are numbers already prefixed with the minus word. */
   s: {
     root: (a: string) => string;
