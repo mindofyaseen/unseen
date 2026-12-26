@@ -2,6 +2,7 @@ import "server-only";
 import { matchTopic, topicById } from "@unseen/curriculum";
 import { ASSISTANT_HELP, ASSISTANT_LINES, answerExactly, buildDoc, cleanMemory, confirmAction, memoryIntent, parseVoiceCommand, spokenList, toolForAction, type AssistantToolId, type SpeechLanguage, type VoiceAction } from "@unseen/engine";
 import type { TactileDoc } from "@unseen/tactile-schema";
+import { budgetAvailable } from "./budget";
 import { askTutor, type TutorTurn } from "./tutor";
 import { chooseIntent } from "./voiceintent";
 
@@ -34,6 +35,7 @@ export interface AssistantInput {
   memory?: unknown;
   /** The student's spoken language, passed to the tutor (ADR-061). */
   language?: SpeechLanguage;
+  /** Epoch ms by which the reply must be ready. */
   deadline: number;
 }
 
@@ -48,7 +50,9 @@ export interface AssistantReply {
   focus: { id: string; at: [number, number] } | null;
   /** grammar or engine: no model was used. model: the model chose. */
   via: "grammar" | "engine" | "model" | "none";
-  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "no_memory" | "not_built" | "not_understood";
+  outcome: "done" | "answered" | "not_grounded" | "blocked_input" | "no_diagram" | "no_memory" | "not_built" | "not_understood" | "no_budget";
+  /** The language of `say`. The assistant's own lines are English; the browser translates them (ADR-062). */
+  language: SpeechLanguage;
   costMicros: number;
 }
 
@@ -60,15 +64,27 @@ const resolveTopic = (phrase: string) => {
 export const NOT_UNDERSTOOD = ASSISTANT_LINES.notUnderstood;
 export const NO_MEMORY = ASSISTANT_LINES.noMemory;
 export const NO_DIAGRAM = ASSISTANT_LINES.noDiagram;
+export const NO_BUDGET = ASSISTANT_LINES.noBudget;
 
 export interface AssistantDeps {
   chooseIntent: typeof chooseIntent;
   askTutor: typeof askTutor;
+  /** Whether today's AI budget still allows a model call. Asked only when one is needed. */
+  budget?: () => Promise<boolean>;
 }
 
-const realDeps: AssistantDeps = { chooseIntent, askTutor };
+const realDeps: AssistantDeps = { chooseIntent, askTutor, budget: () => budgetAvailable() };
+
+/** Time for choosing an action, so that enough is left for the tutor. Both together take 1 to 3 seconds on real logs. */
+const CHOOSE_MS = 8_000;
 
 export async function runAssistant(input: AssistantInput, deps: AssistantDeps = realDeps): Promise<AssistantReply> {
+  const reply = await decide(input, deps);
+  return { language: "en", ...reply };
+}
+
+/** The reply, without a language when it is one of the assistant's own English lines. */
+async function decide(input: AssistantInput, deps: AssistantDeps): Promise<Omit<AssistantReply, "language"> & { language?: SpeechLanguage }> {
   const text = input.text.replace(/\s+/g, " ").trim().slice(0, 300);
   let costMicros = 0;
   let via: AssistantReply["via"] = "grammar";
@@ -94,8 +110,11 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
     const hit = exact(action?.kind === "askTutor" ? action.question : text);
     if (hit) return { say: hit.say, action: null, tool: "ask_diagram", focus: hit.focus, via: "engine", outcome: "answered", costMicros };
   }
+  const noBudget = { say: NO_BUDGET, action: null, tool: null, focus: null, via: "none", outcome: "no_budget", costMicros } as const;
+  const allowed = async () => !deps.budget || deps.budget();
   if (!action) {
-    const intent = await deps.chooseIntent(text, input.deadline);
+    if (!(await allowed())) return noBudget;
+    const intent = await deps.chooseIntent(text, Math.min(input.deadline, Date.now() + CHOOSE_MS));
     costMicros += intent.costMicros;
     if (intent.outcome === "blocked_input") return { say: NOT_UNDERSTOOD, action: null, tool: null, focus: null, via: "model", outcome: "blocked_input", costMicros };
     action = intent.action;
@@ -107,6 +126,7 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
     if (!input.doc) return { say: NO_DIAGRAM, action: null, tool: "ask_diagram", focus: null, via, outcome: "no_diagram", costMicros };
     const computed = via === "model" ? exact(action.question) : null;
     if (computed) return { say: computed.say, action: null, tool: "ask_diagram", focus: computed.focus, via, outcome: "answered", costMicros };
+    if (via === "grammar" && !(await allowed())) return noBudget;
     const answer = await deps.askTutor({
       doc: input.doc.doc,
       title: input.doc.title,
@@ -119,7 +139,7 @@ export async function runAssistant(input: AssistantInput, deps: AssistantDeps = 
     });
     costMicros += answer.costMicros;
     const outcome = answer.outcome === "answered" ? "answered" : answer.outcome === "blocked_input" ? "blocked_input" : "not_grounded";
-    return { say: answer.answer, action: null, tool: "ask_diagram", focus: answer.focus, via, outcome, costMicros };
+    return { say: answer.answer, action: null, tool: "ask_diagram", focus: answer.focus, via, outcome, costMicros, language: answer.language };
   }
 
   // Draw by ear: the engine builds the diagram here only to say what it is (or why it cannot

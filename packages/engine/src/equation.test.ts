@@ -25,6 +25,20 @@ describe("docFromEquations", () => {
     if (r.ok) expect(r.doc.space.y.max - r.doc.space.y.min).toBeLessThan(200);
   });
 
+  it.each([["sin(50*x)"], ["max(0, x)"], ["0"], ["floor(x)"], ["sign(x)"], ["1e-12*x"], ["tan(x)"], ["1e9*x^3"]])("builds a document for %s", (equation) => {
+    const r = docFromEquations({ equations: [equation] });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.doc.landmarks.length).toBeLessThan(20);
+  });
+
+  it("builds a document when the same equation is typed twice and when the title is very long", () => {
+    const same = docFromEquations({ equations: ["x^2", "x^2"] });
+    expect(same.ok).toBe(true);
+    const long = docFromEquations({ equations: Array(4).fill(`x + ${"1 + ".repeat(20)}1`) });
+    expect(long.ok && long.doc.meta.title.length).toBeLessThanOrEqual(200);
+    expect(docFromEquations({ equations: ["x"], title: "word ".repeat(60) }).ok).toBe(true);
+  });
+
   it.each([
     [{ equations: [] }, /at least one/],
     [{ equations: ["x^^2"] }, /Cannot read/],

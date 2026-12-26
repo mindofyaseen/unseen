@@ -38,6 +38,9 @@ describe("speakable", () => {
     expect(speakable("y = sin(x) and x^3")).toBe("y equals sine of x and x cubed");
     expect(speakable("Vertex at (2, -1)")).toBe("Vertex at (2, minus 1)");
     expect(speakable("2^n * x")).toBe("2 to the power n times x");
+    expect(speakable("x^(n+1)")).toBe("x to the power n+1");
+    expect(speakable("60 km/h and/or 5 m/s")).toBe("60 km per h and/or 5 m per s");
+    expect(speakable("1/x and (x + 1)/2")).toBe("1 over x and (x plus 1) over 2");
     expect(speakable("x^2/4 - y^2/9 = 1")).toBe("x squared over 4 minus y squared over 9 equals 1");
   });
   it("leaves plain sentences alone", () => {

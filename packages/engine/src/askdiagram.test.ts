@@ -3,6 +3,7 @@ import { assertTactileDoc } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
 import { answerExactly, normalizeQuestion } from "./askdiagram";
 import { presetById } from "./presets";
+import { curveDoc } from "./testdocs";
 
 const parabola = assertTactileDoc(fixtures.parabola);
 const parallel = assertTactileDoc(fixtures.parallelResistors);
@@ -15,6 +16,8 @@ describe("normalizeQuestion", () => {
   it("turns spoken numbers into digits", () => {
     expect(normalizeQuestion("What is the slope at x = minus two point five?")).toBe("what is the slope at x equals -2.5");
     expect(normalizeQuestion("when X is negative 3")).toBe("when x is -3");
+    expect(normalizeQuestion("at x equals thirteen")).toBe("at x equals 13");
+    expect(normalizeQuestion("at x equals minus point five")).toBe("at x equals -0.5");
   });
 });
 
@@ -42,7 +45,32 @@ describe("answerExactly: functions", () => {
   });
 
   it("finds where two curves meet", () => {
-    expect(say(sineCosine, "where do they meet")).toMatch(/^They meet at /);
+    expect(say(sineCosine, "where do they meet")).toBe("They meet at 0.79, 0.71 and 3.93, minus 0.71.");
+  });
+
+  it("knows only the meeting points in view, like the L key", () => {
+    // They meet at 1, 1 and, far above the plot, at 100, 10000.
+    const doc = curveDoc(["x^2", "101*x - 100"], { x: [-10, 200], y: [-10, 10] });
+    expect(say(doc, "where do they meet")).toBe("They meet at 1, 1.");
+  });
+
+  it("answers for three curves with their names", () => {
+    const doc = curveDoc(["x", "2 - x", "3"], { y: [-5, 5], x: [-5, 5] });
+    expect(say(doc, "where do they meet")).toBe("f1 meets f2 at 1, 1. f1 meets f3 at 3, 3. f2 meets f3 at minus 1, 3.");
+  });
+
+  it("names the first and the last of very many places", () => {
+    expect(say(curveDoc("sin(50*x)", { y: [-2, 2] }), "where are the roots")).toBe("It crosses the x axis 319 times, at x equals minus 9.99 first and at 9.99 last.");
+    expect(say(curveDoc("sin(3*x)", { y: [-2, 2] }), "where are the turning points")).toBe("There are 20, at minus 9.95, 1 first and at 9.95, minus 1 last.");
+  });
+
+  it("says when a curve lies on the axis", () => {
+    expect(say(curveDoc("max(0, x)"), "where are the roots")).toBe("Lies on the x axis from x equals minus 10 to 0. Leaves the x axis at x equals 0.");
+  });
+
+  it("uses the figures the axis needs", () => {
+    const doc = curveDoc("0.002 * x", { x: [0, 5], y: [0, 0.01] });
+    expect(say(doc, "what is y when x is 2")).toBe("At x equals 2, y is 0.004.");
   });
 });
 

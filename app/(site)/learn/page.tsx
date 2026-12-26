@@ -1,23 +1,41 @@
-import type { Metadata } from "next";
-import { TOPICS, curriculumTree, topicById } from "@unseen/curriculum";
-import LearnClient, { type LearnLevel } from "./LearnClient";
+import { Suspense } from "react";
+import { curriculumTree, TOPICS } from "@unseen/curriculum";
+import { PAGES, pageMetadata } from "@/components/page/pages";
+import { LearnClient, type LearnLevel } from "./LearnClient";
 
-export const metadata: Metadata = {
-  title: "Learn STEM by ear: Unseen",
-  description: `${TOPICS.length} hand built STEM topics from grade 9 to first year university. Study by ear, practise with graded tasks and track mastery, all by keyboard and sound.`,
-};
+export const metadata = pageMetadata(PAGES.learn);
 
-/** The tree is built here, at build time, so the browser never builds the 50 diagrams (ADR-051). */
-export default function LearnPage() {
-  const tree = curriculumTree();
-  const levels: LearnLevel[] = tree.levels.map((l) => ({
+/** The catalogue is built here, on the server: the browser gets titles, summaries and task ids only. */
+export default function Page() {
+  const practice = new Map(
+    TOPICS.map((t) => [t.id, t.practice.map((p) => ({ id: p.id }))]),
+  );
+  const levels: LearnLevel[] = curriculumTree().levels.map((l) => ({
     id: l.id,
     title: l.title,
-    subjects: l.subjects.map((s) => ({
-      id: s.id,
-      title: s.title,
-      topics: s.topics.map((t) => ({ id: t.id, title: t.title, summary: t.summary, practice: topicById(t.id)!.practice.map((p) => ({ id: p.id })) })),
-    })),
+    subjects: l.subjects
+      .filter((s) => s.topics.length > 0)
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        topics: s.topics.map((t) => ({
+          id: t.id,
+          title: t.title,
+          summary: t.summary,
+          practice: practice.get(t.id) ?? [],
+        })),
+      })),
   }));
-  return <LearnClient levels={levels} />;
+  return (
+    <Suspense
+      fallback={
+        <main id="main" style={{ padding: "32px var(--page-margin)" }}>
+          <h1>{PAGES.learn.title}</h1>
+          <p>{PAGES.learn.purpose}</p>
+        </main>
+      }
+    >
+      <LearnClient levels={levels} />
+    </Suspense>
+  );
 }

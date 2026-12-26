@@ -1,42 +1,214 @@
-/* Minimal accessible baseline. The visual design system lives with the frontend team. */
+/* Unseen design tokens (design plan: colour, type, space, controls). */
 :root {
-  color-scheme: dark light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
+  /* The browser's own controls follow the page's world, not the device's setting. */
+  color-scheme: light;
+  --paper: #fcf8ef;
+  --paper-edge: #f3eee3;
+  --ink: #141932;
+  --ink-2: #505572;
+  --outline: #797e97;
+  --cobalt: #283cb6;
+  --cobalt-deep: #1e318d;
+  --orange: #ff713f;
+  --pale: #edeafe;
+  --oxide: #ab3218;
+  --ready: #196043;
+  --error: #ac233e;
+  --night: #07080c;
+
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-muted: var(--ink-2);
+  --link: var(--cobalt);
+  /* Warm text and the marks for ready and error, each readable on its own ground, and what dims the page
+     behind a dialog. */
+  --warm: var(--oxide);
+  --ready-mark: var(--ready);
+  --error-mark: var(--error);
+  --scrim: rgb(20 25 50 / 0.35);
+  /* The point, one thing everywhere: a printed mark on paper (orange disc, ink rim, paper gap) and a
+     small lamp in the dark. HTML draws it with the first two, SVG with the others. */
+  --point: var(--orange);
+  --point-edge: 0 0 0 2px var(--ink), 0 0 0 4px var(--paper);
+  --point-rim: var(--ink);
+  --point-gap: var(--paper);
+  --point-gap-line: transparent;
+  --point-cast: drop-shadow(1.5px 2.5px 1.5px rgb(20 25 50 / 0.22));
+  --ring-inner: var(--paper);
+  --ring-outer: var(--cobalt);
+  --rule: color-mix(in srgb, var(--fg) 22%, transparent);
+
+  /* 20 px margins on phones, 16 px at 359 px and below, 80 px at 1440 (PLAN 7c). */
+  --page-margin: clamp(20px, 5.6vw, 80px);
+  --content: 1280px;
+  --header: 76px;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans:
+    var(--font-plex, "IBM Plex Sans"), var(--font-arabic, "Noto Sans Arabic"),
+    var(--font-devanagari, "Noto Sans Devanagari"), system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
 }
-body {
-  margin: 0;
-  background: #0b0d12;
-  color: #f2f4f8;
-}
-main {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
-}
-a {
-  color: #8ab4ff;
-}
-:focus-visible {
-  outline: 3px solid #ffd166;
-  outline-offset: 2px;
-}
-.skip-link {
-  position: absolute;
-  left: -9999px;
-}
-.skip-link:focus {
-  left: 1rem;
-  top: 1rem;
-  background: #000;
-  padding: 0.5rem 1rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
+
+@media (max-width: 359px) {
+  :root {
+    --page-margin: 16px;
   }
 }
+
+/* Dark, on every page, until the learner chooses light (PLAN 5b, "One light"). The page's first script
+   sets `data-world` in the head, before anything paints (components/stage/firstPaint.ts); without scripts
+   a page is dark too. Only on a screen: what comes out of a printer is ink on white. */
+@media screen {
+  :root:not([data-world="paper"]) {
+    color-scheme: dark;
+    --bg: var(--night);
+    --fg: #f1ede4;
+    --fg-muted: #a9aec4;
+    --link: #b4c0ff;
+    --warm: var(--orange);
+    --ready-mark: #6fd0a3;
+    --error-mark: #ff8fa3;
+    --scrim: rgb(0 0 0 / 0.6);
+    --point: radial-gradient(
+      circle,
+      #ffdba8 0,
+      #ff9a66 30%,
+      var(--orange) 62%,
+      #dc4418 100%
+    );
+    --point-edge:
+      0 0 0 2px var(--bg), 0 0 0 3px rgb(255 212 178 / 0.5),
+      0 0 10px 3px rgb(255 104 48 / 0.28);
+    --point-rim: var(--bg);
+    --point-gap: var(--bg);
+    --point-gap-line: rgb(255 212 178 / 0.5);
+    --point-cast: drop-shadow(0 0 5px rgb(255 104 48 / 0.55));
+    --ring-inner: var(--night);
+    --ring-outer: #b4c0ff;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* One hundredth of the screen's height: with the phone browser's own bars shown (--svh), with them away
+   (--lvh) and as it is at the moment (--dvh). Browsers from before 2023 know only vh, and a length they do
+   not know would leave the film without any. Every style takes these three and never the units themselves. */
+:root {
+  --svh: 1vh;
+  --dvh: 1vh;
+  --lvh: 1vh;
+}
+@supports (height: 1svh) {
+  :root {
+    --svh: 1svh;
+    --dvh: 1dvh;
+    --lvh: 1lvh;
+  }
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* The page's scrollbar wears the theme: a thin line in the text colour on a clear track. */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg) 30%, transparent) transparent;
+}
+/* Home needs no browser scrollbar: the film's chapter rail shows where you are and jumps between
+   chapters; wheel, keys, touch and the rail still scroll. Set in CSS, so the page never shifts. */
+html:has(#film) {
+  scrollbar-width: none;
+}
+html:has(#film)::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 18px/28px var(--font-sans);
+  transition:
+    background-color 600ms ease,
+    color 300ms ease;
+}
+
+/* No motion: the device asks for less, or Motion is off in Settings (`data-motion`, set with
+   `components/ui/motion.ts`). One rule for every stylesheet: each change still happens, at once, and
+   ends exactly where it would have ended. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* The persistent canvas. Visible only while it draws: the Home film or a page's Diagram Lab. */
+.stage-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: calc(100 * var(--lvh));
+  display: block;
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+:root[data-canvas] .stage-canvas {
+  visibility: visible;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-thickness 140ms ease;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring-outer);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--ring-inner);
+  border-radius: 4px;
+}
+
+/* Arabic script and Devanagari need more room between lines than Latin. */
+:lang(ur),
+:lang(ar) {
+  line-height: 32px;
+}
+:lang(hi) {
+  line-height: 30px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -44,33 +216,1145 @@ a {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
 }
-fieldset {
-  border: 1px solid #3a4150;
-  border-radius: 8px;
-  margin: 1rem 0;
+
+.skip-link {
+  position: absolute;
+  left: var(--page-margin);
+  top: -60px;
+  z-index: 20;
+  padding: 12px 20px;
+  background: var(--cobalt);
+  color: var(--paper);
+  border-radius: 12px;
+  font-weight: 700;
 }
-button {
-  font: inherit;
-  padding: 0.6rem 1.1rem;
-  border-radius: 8px;
-  border: 1px solid #8ab4ff;
-  background: #142036;
-  color: inherit;
-  cursor: pointer;
+.skip-link:focus {
+  top: 12px;
 }
 
-/* Offline notice (ADR-038): fixed at the bottom so it never covers the page heading. */
-.offline-banner {
+.mono {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 24px;
+}
+.muted {
+  color: var(--fg-muted);
+}
+.small {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* Forced colours (Windows high contrast): every token becomes a system colour, so each stylesheet
+   that draws with the tokens follows at once. SVG keeps those colours as given (no automatic
+   adjustment), so the plot's line, rings, marks and the point stay visible and in their roles. */
+@media (forced-colors: active) {
+  :root,
+  :root:not([data-world="paper"]) {
+    --paper: Canvas;
+    --paper-edge: Canvas;
+    --night: Canvas;
+    --ink: CanvasText;
+    --ink-2: CanvasText;
+    --outline: CanvasText;
+    --cobalt: LinkText;
+    --cobalt-deep: LinkText;
+    --orange: Highlight;
+    --pale: CanvasText;
+    --oxide: CanvasText;
+    --ready: CanvasText;
+    --error: CanvasText;
+    --warm: CanvasText;
+    --ready-mark: CanvasText;
+    --error-mark: CanvasText;
+    --point: Highlight;
+    --point-edge: 0 0 0 2px CanvasText, 0 0 0 4px Canvas;
+    --point-rim: CanvasText;
+    --point-gap: Canvas;
+    --point-gap-line: transparent;
+    --point-cast: none;
+    --bg: Canvas;
+    --fg: CanvasText;
+    --fg-muted: CanvasText;
+    --link: LinkText;
+    --ring-inner: Canvas;
+    --ring-outer: Highlight;
+    --rule: CanvasText;
+  }
+  svg {
+    forced-color-adjust: none;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .btn {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* The site-wide offline notice: one row under the header, saying what changed and where to look. */
+.offline-notice {
+  padding: 10px var(--page-margin);
+  border-bottom: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--warm) 10%, var(--bg));
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* The way back from Voice settings, Offline and Privacy: a short tab that eases out of the margin. */
+.return-tab {
+  max-width: calc(var(--content) + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding: 16px var(--page-margin) 0;
+  animation: tab-out 150ms ease-out;
+}
+.return-tab a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  font-weight: 700;
+}
+@keyframes tab-out {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+/* The menu bar: the name, the five things to do and what helps on every page. It goes away as you read
+   down and is back over the page the moment you scroll up (`data-bar`, BarOnScroll); keyboard focus in it
+   and an open sheet keep it there. What sticks to the top of the screen stands under it then: each says so
+   itself, because a variable here would make the browser work out the whole page again. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.2vw, 32px);
+  min-height: var(--header);
+  padding: 0 var(--page-margin);
+  border-bottom: 1px solid var(--rule);
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 600ms ease;
+}
+:root[data-bar="away"]
+  .site-header:not(:has(:focus-visible, [aria-expanded="true"])) {
+  transform: translateY(calc(-100% - 2px));
+}
+/* Its ground, which changes in step with the page's. On a page it is always there, because a page may open
+   further down before any script can say so; the film shows through until the bar has once gone away. */
+:root:not(:has(#film)) .site-header {
+  background: var(--bg);
+}
+:root[data-bar] .site-header {
+  background: var(--bg);
+}
+/* Without :has() (Chrome before 105) the bar stays while anything in it has the focus. */
+@supports not selector(:has(a)) {
+  :root[data-bar="away"] .site-header:not(:focus-within) {
+    transform: translateY(calc(-100% - 2px));
+  }
+}
+/* A visit opens softly (PLAN 5b, "The opening"): the page comes up in a third of a second and so does the
+   bar, on Home when the wave has lit the words. From page to page only the page changes; the bar stays. */
+.site-header > * {
+  animation: come-up 440ms ease-out var(--opened, 0ms) backwards;
+}
+.site-header {
+  animation: rule-in 440ms ease-out var(--opened, 0ms) backwards;
+}
+:root:has(#film) {
+  --opened: 1060ms;
+}
+main:not(:has(#film)) {
+  animation: come-up 280ms ease-out backwards;
+}
+@keyframes rule-in {
+  from {
+    border-color: transparent;
+  }
+}
+@keyframes come-up {
+  from {
+    opacity: 0;
+  }
+}
+/* A link inside the page and the keyboard's focus stop below the bar. */
+html:not(:has(#film)) {
+  scroll-padding-top: var(--header);
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  font: 700 24px/1 var(--font-sans);
+  text-decoration: none;
+}
+.wordmark-mark {
+  width: 28px;
+  height: 24px;
+}
+.wordmark-mark path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+.wordmark-mark circle {
+  fill: var(--orange);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.site-nav {
+  display: flex;
+  gap: clamp(14px, 2vw, 30px);
+  margin-inline: auto;
+}
+.site-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+.site-nav a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+/* The current section carries the small locator. */
+.site-nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--point);
+  box-shadow: var(--point-edge);
+}
+
+/* Controls: primary 52px, 20px padding, 12px radius, 10px icon gap. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  font: 700 16px/22px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.btn-primary {
+  background: var(--cobalt);
+  color: var(--paper);
+}
+.btn-primary:hover {
+  background: var(--cobalt-deep);
+}
+.btn-primary:active {
+  background: #17267a;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--fg);
+  border-color: currentColor;
+}
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--link);
+  font: 700 16px/22px var(--font-sans);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.btn-link:hover {
+  text-decoration-thickness: 2px;
+}
+.btn[disabled],
+.btn-link[disabled] {
+  cursor: progress;
+  opacity: 0.8;
+}
+/* Icon family: 24 px squares, 2 px round strokes; Play and Stop are filled. */
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon .fill {
+  fill: currentColor;
+  stroke: none;
+}
+/* The download arrow settles 2 px toward its tray on hover. */
+.icon-download .arrow {
+  transition: transform 140ms ease;
+}
+:is(button, a):is(:hover, :active) .icon-download .arrow {
+  transform: translateY(2px);
+}
+
+/* Confirmed: the short stroke of the check, then the long one (motion guide, F0 to F8). */
+.confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+}
+.confirmed .icon {
+  width: 18px;
+  height: 18px;
+}
+.confirmed .check-short,
+.confirmed .check-long {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-stroke 50ms ease-out forwards;
+}
+.confirmed .check-long {
+  animation-duration: 83ms;
+  animation-delay: 50ms;
+}
+@keyframes draw-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Switch: On or Off changes at once while the thumb slides for 120 ms. */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: 700 16px/22px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+}
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 120ms ease-out;
+}
+.switch[aria-checked="true"] .switch-track {
+  background: var(--link);
+  border-color: var(--link);
+}
+.switch[aria-checked="true"] .switch-thumb {
+  transform: translateX(14px);
+  background: var(--bg);
+}
+.switch[aria-disabled="true"] {
+  cursor: default;
+}
+.switch-why {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.switch-state {
+  min-width: 2.2em;
+  font: 400 15px/22px var(--font-mono);
+  text-align: left;
+}
+
+/* Menu: every page, by the five things to do. Two rules become a close mark in 120 ms; the sheet opens in
+   180 ms from an 8 px offset and closes in 140 ms; the curve draws itself as it opens and draws back as it
+   closes. */
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 20px);
+  margin-left: auto;
+}
+.light-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: 700 16px/22px var(--font-sans);
+  cursor: pointer;
+}
+.light-switch:hover .light-word {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+/* The sun and the moon are known without a word where the bar is short of room. */
+@media (max-width: 1359px) {
+  .light-word {
+    display: none;
+  }
+}
+.site-nav + .header-tools {
+  margin-left: 0;
+}
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: 700 16px/22px var(--font-sans);
+  cursor: pointer;
+}
+.menu-mark {
+  position: relative;
+  width: 20px;
+  height: 14px;
+}
+.menu-mark span {
+  position: absolute;
+  left: 0;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 120ms ease;
+}
+.menu-mark span:first-child {
+  top: 2px;
+}
+.menu-mark span:last-child {
+  bottom: 2px;
+}
+.menu-button[aria-expanded="true"] .menu-mark span:first-child {
+  transform: translateY(4px) rotate(45deg);
+}
+.menu-button[aria-expanded="true"] .menu-mark span:last-child {
+  transform: translateY(-4px) rotate(-45deg);
+}
+
+.menu-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 10;
+  max-height: calc(100 * var(--svh) - var(--header));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+}
+/* Every sheet (Menu, Access, Speak): in over 180 ms, out over 140 ms (`useSheet`). */
+.sheet {
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, #000 45%, transparent);
+  animation: sheet-in 180ms ease-out;
+}
+.sheet[hidden] {
+  display: none;
+}
+/* Closing is the opening in reverse, all inside 140 ms: the point lifts off (0-60 ms), the line draws
+   back from right to left (0-100 ms), each station and its column dim as the line leaves them
+   (--unreach, 40 ms each), and the sheet stays legible for its first 40% before it rises 8 px and
+   fades. The menu is removed when this sheet animation ends, never part way through. */
+.sheet[data-phase="closing"] {
+  animation: sheet-out 140ms ease-in forwards;
+}
+.menu-sheet[data-phase="closing"] .menu-curve {
+  animation: curve-unwipe 100ms linear both;
+}
+.menu-sheet[data-phase="closing"] .menu-locator {
+  animation: locator-lift 60ms ease-in both;
+}
+.menu-sheet[data-phase="closing"] .menu-station {
+  animation: station-dim 40ms ease-in var(--unreach) both;
+}
+.menu-sheet[data-phase="closing"] .menu-groups section {
+  animation: column-out 40ms ease-in var(--unreach) both;
+}
+@keyframes curve-unwipe {
+  from {
+    clip-path: inset(-8px -8px -8px -8px);
+  }
+  to {
+    clip-path: inset(-8px 100% -8px -8px);
+  }
+}
+@keyframes locator-lift {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.6);
+  }
+}
+@keyframes station-dim {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}
+@keyframes column-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes sheet-out {
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.menu-inner {
+  max-width: calc(var(--content) + 2 * var(--page-margin));
+  margin: 0 auto;
+  padding: 24px var(--page-margin) 32px;
+}
+.menu-sheet ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.menu-sheet li a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 24px;
+  text-decoration: none;
+}
+/* A name and the line under it are one target. */
+.menu-groups li,
+.menu-groups section {
+  position: relative;
+}
+.menu-groups li a::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.menu-sheet li:hover > a,
+.menu-title a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+/* The page you are on carries the point. */
+.menu-sheet a[aria-current="page"] {
+  padding-left: 18px;
+}
+.menu-sheet a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--point);
+  box-shadow: var(--point-edge);
+}
+.menu-hint {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+/* The curve over the five columns, with a point over each and the locator on yours. */
+.menu-map {
+  position: relative;
+  height: 84px;
+  margin: 0 0 14px;
+}
+.menu-curve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.menu-curve path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* The line draws itself left to right: a wipe, linear in x, so each station lights exactly as the
+   line reaches it (--reach). */
+.menu-sheet[data-phase="open"] .menu-curve {
+  animation: curve-wipe 420ms linear both;
+}
+@keyframes curve-wipe {
+  from {
+    clip-path: inset(-8px 100% -8px -8px);
+  }
+  to {
+    clip-path: inset(-8px -8px -8px -8px);
+  }
+}
+.menu-station,
+.menu-locator {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.menu-station {
+  width: 10px;
+  height: 10px;
+  background: var(--bg);
+  border: 2px solid var(--link);
+}
+.menu-locator {
+  width: 16px;
+  height: 16px;
+  background: var(--point);
+  box-shadow: var(--point-edge);
+}
+/* Each station lights as the drawing line reaches it (--reach); its column appears with it. */
+.menu-sheet[data-phase="open"] .menu-station {
+  animation: station-light 220ms ease-out var(--reach) both;
+}
+@keyframes station-light {
+  from {
+    background: var(--link);
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}
+.menu-sheet[data-phase="open"] .menu-groups section {
+  animation: column-in 260ms ease-out var(--reach) both;
+}
+@keyframes column-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* The point lands last, after the line, and sends out one ring. */
+.menu-sheet[data-phase="open"] .menu-locator {
+  animation: locator-land 200ms ease-out 440ms both;
+}
+.menu-locator::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--orange);
+  opacity: 0;
+}
+.menu-sheet[data-phase="open"] .menu-locator::after {
+  animation: locator-ring 700ms ease-out 560ms both;
+}
+@keyframes locator-land {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.6);
+  }
+}
+@keyframes locator-ring {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+/* The five things to do, one column each. */
+.menu-groups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+}
+.menu-groups section {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.menu-groups section[data-here] {
+  border-top-color: var(--link);
+}
+.menu-title {
+  font: 400 26px/32px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.menu-title a {
+  position: relative;
+  color: var(--fg);
+  text-decoration: none;
+}
+.menu-title + .menu-hint {
+  margin-top: 4px;
+}
+.menu-groups ul {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 32px;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.menu-access {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 12px;
+}
+/* Access has its own place in the header of a wide screen; below that it is part of the Menu. */
+.access-menu {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .access-menu {
+    display: block;
+  }
+  .menu-access {
+    display: none;
+  }
+}
+.menu-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+}
+
+/* A phone's header holds the name, Speak and Menu (Design Plan, "A phone is a different composition"). */
+@media (max-width: 479px) {
+  .site-header,
+  .header-tools {
+    gap: 12px;
+  }
+  .wordmark {
+    gap: 8px;
+    font-size: 20px;
+  }
+}
+/* At 300 px the three words still fit on one line: the Menu keeps its word, not its mark. */
+@media (max-width: 359px) {
+  .site-header,
+  .header-tools {
+    gap: 8px;
+  }
+  .menu-mark {
+    display: none;
+  }
+}
+
+/* The header's five names need about 1000 px; below that the Menu carries everything, in one list on a
+   phone. The curve needs its five columns. */
+@media (max-width: 1119px) {
+  .site-nav a {
+    font-size: 15px;
+  }
+}
+@media (max-width: 1023px) {
+  .site-nav,
+  .menu-map {
+    display: none;
+  }
+  .site-nav + .header-tools {
+    margin-left: auto;
+  }
+  .menu-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 24px;
+  }
+  /* Over the film's pinned words only the Menu comes back: it stands where no word is. */
+  :root[data-film="in"][data-bar="over"]
+    .site-header:not(:has([aria-expanded="true"])) {
+    background: none;
+    border-color: transparent;
+    pointer-events: none;
+
+    & .menu {
+      pointer-events: auto;
+    }
+    & :is(.wordmark, .header-tools > :not(.menu)) {
+      visibility: hidden;
+    }
+  }
+}
+@media (max-width: 599px) {
+  .menu-groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .menu-groups ul {
+    gap: 10px;
+    margin-top: 12px;
+  }
+}
+
+/* Still figure (the no-WebGL version of the film's plot). */
+.figure {
+  margin: 0;
+  width: min(100%, 640px);
+}
+.figure-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.figure-plot {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.figure-plot .grid line {
+  stroke: color-mix(in srgb, var(--fg) 10%, transparent);
+  stroke-width: 1;
+}
+.figure-plot .axes line {
+  stroke: var(--fg-muted);
+  stroke-width: 1.5;
+}
+.figure-plot .axes text {
+  fill: var(--fg-muted);
+  font: 400 15px var(--font-mono);
+}
+.figure-plot .curve {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* The loader: the parabola draws itself while the 3D film loads behind it. */
+  stroke-dasharray: 1;
+  animation: draw-curve 1200ms ease-out both;
+}
+@keyframes draw-curve {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.figure-plot .root {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.locator-gap {
+  fill: var(--point-gap);
+  stroke: var(--point-gap-line);
+  stroke-width: 1;
+}
+.locator-rim {
+  fill: var(--point-rim);
+}
+/* On a sheet of paper the point is the printed mark, in the dark world too. */
+.still-printed {
+  --point-rim: var(--ink);
+  --point-gap: var(--paper);
+  --point-gap-line: transparent;
+}
+.locator-dot {
+  fill: var(--orange);
+}
+
+.play {
+  margin-top: 28px;
+}
+/* Play and Stop keep one width, so the button never jumps when it changes. */
+.play-btn {
+  min-width: min(232px, 100%);
+}
+/* One line with what matters now: the length, the reading while it sounds, the lowest point after it. */
+.play-note {
+  min-height: 24px;
+  margin-top: 10px;
+  color: var(--fg-muted);
+}
+
+/* Chapter stills: the film as figures, for reduced motion and devices without WebGL. */
+.chapter-still {
+  display: none;
+}
+:root[data-stage="still"] .chapter-still {
+  display: block;
+  position: absolute;
+  right: max(var(--page-margin), calc((100vw - var(--content)) / 2));
+  top: 50%;
+  width: min(40vw, 520px);
+  max-width: none;
+  transform: translateY(-50%);
+}
+:root[data-stage="still"] .still-print {
+  width: min(46vw, 640px);
+}
+@media (max-width: 767px) {
+  :root[data-stage="still"] .chapter-still {
+    position: static;
+    width: 100%;
+    max-width: 420px;
+    margin: 20px 0 16px;
+    transform: none;
+  }
+}
+.still-curve {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.still-thin {
+  stroke-width: 4;
+}
+.still-graph {
+  stroke-width: 2.5;
+}
+.still-ring {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2;
+}
+.still-leader {
+  stroke: var(--fg-muted);
+  stroke-width: 1.5;
+}
+.still-label {
+  fill: var(--fg);
+  font: 400 18px var(--font-mono);
+}
+/* The printed sheet of Make and the sheets of the class: paper with ink on it, in either world. */
+.still-paper {
+  fill: var(--paper);
+}
+/* Make's own sheet lies on a page of the same paper: its light and its shadow set it apart. */
+.still-sheet {
+  filter: drop-shadow(1px 3px 5px rgb(20 25 50 / 0.2));
+}
+.still-sheet .still-paper {
+  fill: color-mix(in srgb, var(--paper) 45%, white);
+}
+.still-edge {
+  fill: color-mix(in srgb, var(--paper) 78%, var(--ink));
+}
+.still-axes,
+.still-dots,
+.still-side,
+.still-ridge,
+.still-hand,
+.still-way,
+.still-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.still-axes {
+  stroke-width: 2.6;
+}
+.still-side {
+  stroke: var(--cobalt-deep);
+}
+.still-ridge {
+  stroke: var(--cobalt);
+}
+.still-mark {
+  fill: var(--cobalt);
+}
+.still-hand {
+  opacity: 0.13;
+  filter: blur(3px);
+}
+.still-line,
+.still-way {
+  stroke: var(--link);
+  stroke-width: 1.8;
+}
+.still-way {
+  opacity: 0.6;
+}
+/* A curve printed on a paper card is cobalt ink, in either world. */
+.still-paper + .still-curve {
+  stroke: var(--cobalt);
+}
+
+/* The playing bar: Stop stays in reach while the demo plays and the Play button is off screen. */
+.playing-bar {
   position: fixed;
-  inset: auto 0 0 0;
-  z-index: 50;
-  padding: 0.75rem 1rem;
-  background: #3a2c00;
-  color: #fff4cc;
-  border-top: 2px solid #f5c542;
-  text-align: center;
+  left: 50%;
+  bottom: 88px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  transform: translateX(-50%);
+  animation: bar-rise 180ms ease-out;
+}
+@keyframes bar-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+.playing-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--point);
+  box-shadow: var(--point-edge);
+}
+.playing-title {
+  font-weight: 700;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.playing-reading {
+  min-width: 13ch;
+  color: var(--fg-muted);
+  white-space: pre;
+}
+.playing-stop {
+  min-height: 44px;
+}
+@media (max-width: 559px) {
+  .playing-reading {
+    display: none;
+  }
+}
+
+/* A request's line (PLAN 7c): pending label at once, a 24 px rule pressed into the margin after
+   150 ms, then one of four endings. Empty while idle, so its first message is announced. */
+.request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.request:empty {
+  display: block;
+}
+.request-rule {
+  position: relative;
+  width: 24px;
+  height: 2px;
+  background: var(--fg-muted);
+  opacity: 0;
+  animation: rule-press 120ms ease-out 150ms forwards;
+}
+.request-rule::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 2px;
+  background: var(--link);
+  opacity: 0;
+  animation: rule-cross 240ms ease-in-out 270ms forwards;
+}
+@keyframes rule-press {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 1.5px 0 0 color-mix(in srgb, var(--fg) 18%, transparent);
+  }
+}
+@keyframes rule-cross {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  99% {
+    opacity: 1;
+    transform: translateX(18px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+.request-slow {
+  flex-basis: 100%;
+}
+.request-done {
+  color: var(--fg);
+}
+.request-error {
+  align-items: flex-start;
+  padding-left: 10px;
+  border-left: 2px solid var(--error);
+  color: var(--fg);
+}
+.request-error .icon {
+  color: var(--error-mark);
 }

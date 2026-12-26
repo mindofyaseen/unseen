@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PageReading } from "@unseen/curriculum";
 
 vi.mock("server-only", () => ({}));
@@ -41,22 +41,49 @@ describe("page reading guard", () => {
 });
 
 describe("readPage", () => {
-  it("validates the tool answer and always sets maxTokens", async () => {
-    delete process.env.UNSEEN_GUARDRAIL_ID;
-    const send = vi.fn(async (input: { inferenceConfig?: { maxTokens?: number } }) => {
-      expect(input.inferenceConfig?.maxTokens).toBe(4000);
-      return {
-        output: { message: { role: "assistant", content: [{ toolUse: { toolUseId: "t", name: PAGE_TOOL, input: { title: "Page", blocks: [{ kind: "text", text: "Hello." }] } } }] } },
-        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-      };
-    });
+  const open = async (text: string) => ({ intervened: false, blocked: false, text, reasons: [] });
+  /** A model that answers with these tool arguments, or fails. */
+  const model = async (answer: unknown) => {
     const converse = await import("./converse");
-    const spy = vi.spyOn(converse, "converseWithFallback").mockImplementation(async (o) => {
-      const response = (await send(o.build("m") as never)) as never;
-      return { response, modelId: "m", chainIndex: 0, inputTokens: 10, outputTokens: 5, costMicros: 1 };
+    return vi.spyOn(converse, "converseWithFallback").mockImplementation(async (o) => {
+      if (answer instanceof Error) throw answer;
+      expect(o.build("m").inferenceConfig?.maxTokens).toBe(4000);
+      const response = { output: { message: { role: "assistant", content: [{ toolUse: { toolUseId: "t", name: PAGE_TOOL, input: answer } }] } } } as never;
+      return { response, modelId: "m", chainIndex: 0, inputTokens: 10, outputTokens: 5, costMicros: 1, truncated: false };
     });
-    const ok = await readPage({ image: new Uint8Array([1]), format: "png", chain: ["m"] });
-    expect(ok.ok && ok.reading.blocks[0]!.text).toBe("Hello.");
-    spy.mockRestore();
+  };
+  const read = (guard: Parameters<typeof readPage>[0]["guard"] = open) => readPage({ image: new Uint8Array([1]), format: "png", chain: ["m"], deadline: Date.now() + 50_000, guard });
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("returns the checked reading and keeps time free for the check", async () => {
+    const spy = await model({ title: "Page", blocks: [{ kind: "text", text: "Hello." }] });
+    const r = await read();
+    expect(r).toMatchObject({ dropped: 0, model: "m" });
+    expect(r.reading.blocks[0]!.text).toBe("Hello.");
+    expect(spy.mock.calls[0]![0].deadline).toBeLessThanOrEqual(Date.now() + 45_000);
+  });
+
+  it("says page_unreadable when there is no page in the answer, the picture cannot be opened or nothing may be read out", async () => {
+    await model({ title: "Page" });
+    await expect(read()).rejects.toMatchObject({ status: 422, code: "page_unreadable" });
+    await model(Object.assign(new Error("Could not process image"), { name: "ValidationException" }));
+    await expect(read()).rejects.toMatchObject({ status: 422, code: "page_unreadable" });
+    await model({ title: "Page", blocks: [{ kind: "text", text: "Hello." }] });
+    await expect(read(async () => ({ intervened: true, blocked: true, text: "", reasons: ["x"] }))).rejects.toMatchObject({ code: "page_unreadable" });
+  });
+
+  it("tells a slow model from a busy one, and never hides a fault of our own", async () => {
+    await model(Object.assign(new Error("late"), { name: "TimeoutError" }));
+    await expect(read()).rejects.toMatchObject({ status: 504, code: "timed_out" });
+    await model(Object.assign(new Error("slow down"), { name: "ThrottlingException" }));
+    await expect(read()).rejects.toMatchObject({ status: 503, code: "model_busy_retry" });
+    await model(Object.assign(new Error("not allowed"), { name: "AccessDeniedException" }));
+    await expect(read()).rejects.toMatchObject({ name: "AccessDeniedException" });
+  });
+
+  it("reads nothing out when the guardrail is missing", async () => {
+    delete process.env.UNSEEN_GUARDRAIL_ID;
+    await model({ title: "Page", blocks: [{ kind: "text", text: "Hello." }] });
+    await expect(readPage({ image: new Uint8Array([1]), format: "png", chain: ["m"], deadline: Date.now() + 50_000 })).rejects.toMatchObject({ status: 503, code: "unavailable" });
   });
 });

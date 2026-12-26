@@ -1,8 +1,8 @@
 import type { Task, TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { roundTo, speakPoint } from "./analysis";
+import { roundTo, speakPlace } from "./analysis";
 import { Emitter } from "./emitter";
 import { Explorer, type Command, type ExplorerOptions } from "./explorer";
-import { diagonal } from "./sonify";
+import { normalizedDistance } from "./sonify";
 
 /**
  * Solve and Draw Back homework (F09).
@@ -16,7 +16,7 @@ import { diagonal } from "./sonify";
 
 export interface MoveTarget {
   at: Vec2;
-  /** Allowed distance as a fraction of the plot diagonal. Default 0.03. */
+  /** Allowed distance as a share of the plot's diagonal. Default 0.03. */
   tolerance?: number;
 }
 export interface MarkTarget {
@@ -46,8 +46,13 @@ export type HomeworkAction =
   | { t: number; type: "mark"; at: Vec2 }
   | { t: number; type: "undo" }
   | { t: number; type: "select"; node: string }
+  /** The chosen first end was let go: chosen again, or already connected to the second one. */
+  | { t: number; type: "clear" }
   | { t: number; type: "connect"; from: string; to: string }
   | { t: number; type: "submit" };
+
+/** What one answer can hold. The server refuses more, so the session stops there and says so. */
+export const HOMEWORK_LIMITS = { marks: 50, edges: 100, actions: 5000 } as const;
 
 /** An action before its timestamp is added. */
 type ActionInput = HomeworkAction extends infer A ? (A extends HomeworkAction ? Omit<A, "t"> : never) : never;
@@ -101,41 +106,52 @@ export function validateTask(doc: TactileDoc, task: Task): string | null {
 
 const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+/**
+ * Pair marks with targets so that as many as possible fit, each used once. Taking the nearest mark for
+ * one target after the other can use up the only mark that another target could have had.
+ */
+function matchMarks(targets: readonly Vec2[], marks: readonly Vec2[], isNear: (p: Vec2, q: Vec2) => boolean): Map<number, number> {
+  const markOf = new Map<number, number>(); // target to mark
+  const targetOf = new Map<number, number>(); // mark to target
+  const place = (target: number, tried: Set<number>): boolean =>
+    marks.some((m, i) => {
+      if (tried.has(i) || !isNear(targets[target]!, m)) return false;
+      tried.add(i);
+      const other = targetOf.get(i);
+      if (other !== undefined && !place(other, tried)) return false;
+      markOf.set(target, i);
+      targetOf.set(i, target);
+      return true;
+    });
+  targets.forEach((_, t) => place(t, new Set()));
+  return markOf;
+}
+
 export function gradeHomework(doc: TactileDoc, task: Task, answer: HomeworkAnswer): GradeResult {
   const t = (task.target ?? {}) as Record<string, unknown>;
-  const diag = diagonal(doc.space);
+  const say = (p: Vec2) => speakPlace(p, doc.space);
   const items: GradeItem[] = [];
   let score = 0;
 
   switch (task.kind) {
     case "move_landmark": {
       const target = t as unknown as MoveTarget;
-      const d = Math.hypot(answer.cursor[0] - target.at[0], answer.cursor[1] - target.at[1]) / diag;
+      const d = normalizedDistance(answer.cursor, target.at, doc.space);
       const tol = target.tolerance ?? 0.03;
       score = d <= tol ? 100 : Math.max(0, Math.round(100 * (1 - (d - tol) / (tol * 5))));
-      items.push({ ok: d <= tol, message: d <= tol ? `You found it at ${speakPoint(answer.cursor)}.` : `You stopped at ${speakPoint(answer.cursor)}. The answer is ${speakPoint(target.at)}.` });
+      items.push({ ok: d <= tol, message: d <= tol ? `You found it at ${say(answer.cursor)}.` : `You stopped at ${say(answer.cursor)}. The answer is ${say(target.at)}.` });
       break;
     }
     case "mark_points": {
       const target = t as unknown as MarkTarget;
-      const tol = (target.tolerance ?? 0.03) * diag;
-      const unused = [...answer.marks];
-      let hits = 0;
-      for (const p of target.points) {
-        let best = -1;
-        let bestD = Infinity;
-        unused.forEach((m, i) => {
-          const d = Math.hypot(m[0] - p[0], m[1] - p[1]);
-          if (d < bestD) [best, bestD] = [i, d];
-        });
-        const ok = best >= 0 && bestD <= tol;
-        if (ok) {
-          hits++;
-          unused.splice(best, 1);
-        }
-        items.push({ ok, message: ok ? `Found ${speakPoint(p)}.` : `Missed ${speakPoint(p)}.` });
-      }
-      for (const extra of unused) items.push({ ok: false, message: `Extra mark at ${speakPoint(extra)}.` });
+      const tol = target.tolerance ?? 0.03;
+      const found = matchMarks(target.points, answer.marks, (p, q) => normalizedDistance(p, q, doc.space) <= tol);
+      target.points.forEach((p, i) => items.push({ ok: found.has(i), message: `${found.has(i) ? "Found" : "Missed"} ${say(p)}.` }));
+      const used = new Set(found.values());
+      answer.marks.forEach((m, i) => {
+        if (!used.has(i)) items.push({ ok: false, message: `Extra mark at ${say(m)}.` });
+      });
+      const hits = found.size;
       const precision = answer.marks.length ? hits / answer.marks.length : 0;
       const recall = hits / target.points.length;
       score = precision + recall ? Math.round((200 * precision * recall) / (precision + recall)) : 0;
@@ -197,12 +213,24 @@ export interface HomeworkEvents extends Record<string, unknown> {
   message: { text: string };
 }
 
+/** Movement that arrives faster than this (a held key, a finger, a slider) is one step of the replay. */
+const ONE_STEP_MS = 250;
+
+/** True when `next` leaves no trace of `prev`: a move after a move, or the same slider again. */
+function overrides(next: HomeworkAction | undefined, prev: HomeworkAction): boolean {
+  if (next?.type !== "command" || prev.type !== "command") return false;
+  const [n, p] = [next.command, prev.command];
+  return (n.type === "moveTo" && p.type === "moveTo") || (n.type === "setParam" && p.type === "setParam" && n.id === p.id);
+}
+
 export class HomeworkSession extends Emitter<HomeworkEvents> {
   readonly explorer: Explorer;
   private readonly started: number;
-  private readonly log: HomeworkAction[] = [];
+  private log: HomeworkAction[] = [];
   private readonly markList: Vec2[] = [];
   private readonly edgeList: [string, string][] = [];
+  /** The completed answers in the order they were made, so Undo always takes back the newest one. */
+  private readonly done: ("mark" | "connect")[] = [];
   private selected: string | null = null;
   private readonly now: () => number;
 
@@ -216,93 +244,153 @@ export class HomeworkSession extends Emitter<HomeworkEvents> {
     this.started = this.now();
     // Landmarks would give the answer away in most tasks: announce them only for free tasks.
     this.explorer = new Explorer(doc, { announceLandmarks: task.kind === "free", ...options });
+    // Values the student opened the diagram with are part of the way, so a replay starts from them too.
+    for (const p of doc.params) {
+      const value = this.explorer.params[p.id]!;
+      if (value !== p.value) this.record({ type: "command", command: { type: "setParam", id: p.id, value } });
+    }
   }
 
   private record(action: ActionInput): void {
-    this.log.push({ ...action, t: this.now() - this.started } as HomeworkAction);
+    const entry = { ...action, t: this.now() - this.started } as HomeworkAction;
+    const last = this.log[this.log.length - 1];
+    if (last && overrides(entry, last) && entry.t - last.t < ONE_STEP_MS) {
+      this.log[this.log.length - 1] = { ...entry, t: last.t };
+      return;
+    }
+    if (this.log.length >= HOMEWORK_LIMITS.actions - 1) this.thinLog();
+    this.log.push(entry);
+  }
+
+  /** A very long session: leave out every second step that the next one overrides, so the log still covers all of it. */
+  private thinLog(): void {
+    let left = false;
+    this.log = this.log.filter((a, i) => {
+      left = !left && overrides(this.log[i + 1], a);
+      return !left;
+    });
   }
 
   private say(text: string): void {
     this.emit("message", { text });
   }
 
+  private labelOf(id: string): string {
+    return this.doc.elements.find((e) => e.id === id)?.label ?? id;
+  }
+
   command(command: Command): void {
     this.explorer.command(command);
-    this.record({ type: "command", command });
+    // Moves are kept as the place they led to: a replay needs no step sizes, and steps in a row can be joined.
+    const isMove = command.type === "move" && this.explorer.currentMode !== "walk";
+    const [x, y] = this.explorer.position;
+    const place: Command = Number.isFinite(y) && this.explorer.currentMode === "free" ? { type: "moveTo", x, y } : { type: "moveTo", x };
+    this.record({ type: "command", command: isMove ? place : command });
+  }
+
+  /** The keys decide which action it is; `apply` does it and the log keeps it, so a replay does exactly the same. */
+  private act(action: ActionInput, words?: string): void {
+    this.record(action);
+    this.apply(action, words);
+  }
+
+  /** Do what one action says, and tell it. The replay calls this with the actions of a log. */
+  apply(action: ActionInput, words?: string): void {
+    switch (action.type) {
+      case "command":
+        this.explorer.command(action.command);
+        return;
+      case "mark":
+        this.markList.push(action.at);
+        this.done.push("mark");
+        this.emit("marks", { marks: [...this.markList] });
+        return this.say(`Marked ${speakPlace(action.at, this.doc.space)}. ${this.markList.length} mark${this.markList.length === 1 ? "" : "s"}.`);
+      case "select":
+        this.selected = action.node;
+        this.tellEdges();
+        return this.say(`Selected ${this.labelOf(action.node)}. Move to another junction and press C again.`);
+      case "clear":
+        this.selected = null;
+        this.tellEdges();
+        return this.say(words ?? "Selection cleared.");
+      case "connect":
+        this.selected = null;
+        this.edgeList.push([action.from, action.to]);
+        this.done.push("connect");
+        this.tellEdges();
+        return this.say(`Connected ${this.labelOf(action.from)} to ${this.labelOf(action.to)}.`);
+      case "undo": {
+        if (this.selected) {
+          const label = this.labelOf(this.selected);
+          this.selected = null;
+          this.tellEdges();
+          return this.say(`Cancelled the connection from ${label}.`);
+        }
+        const last = this.done.pop();
+        if (!last) return this.say("Nothing to undo.");
+        if (last === "mark") {
+          this.markList.pop();
+          this.emit("marks", { marks: [...this.markList] });
+          return this.say("Removed the last mark.");
+        }
+        this.edgeList.pop();
+        this.tellEdges();
+        return this.say("Removed the last connection.");
+      }
+    }
+  }
+
+  private tellEdges(): void {
+    this.emit("edges", { edges: [...this.edgeList], selected: this.selected });
   }
 
   /** Mark the cursor position (key M). */
   mark(): void {
-    const at = this.explorer.position;
-    const p: Vec2 = [roundTo(at[0], 6), roundTo(at[1], 6)];
-    this.markList.push(p);
-    this.record({ type: "mark", at: p });
-    this.emit("marks", { marks: [...this.markList] });
-    this.say(`Marked ${speakPoint(p)}. ${this.markList.length} mark${this.markList.length === 1 ? "" : "s"}.`);
+    const [x, y] = this.explorer.position;
+    if (!Number.isFinite(y)) return this.say("Nothing to mark: the curve is undefined here.");
+    if (this.markList.length >= HOMEWORK_LIMITS.marks) return this.say("That is the most marks an answer can hold. Press U to undo one.");
+    this.act({ type: "mark", at: [roundTo(x, 6), roundTo(y, 6)] });
   }
 
-  /** Remove the last mark or connection (key U). */
+  /**
+   * Undo (key U): an unfinished connection first (its first end is let go), then the newest completed
+   * answer, mark or connection.
+   */
   undo(): void {
-    const last = [...this.log].reverse().find((a) => a.type === "mark" || a.type === "connect");
-    if (!last) {
-      this.say("Nothing to undo.");
-      return;
-    }
-    if (last.type === "mark") this.markList.pop();
-    else this.edgeList.pop();
-    // Drop the undone action from the effective state but keep the undo in the replay.
-    this.record({ type: "undo" });
-    this.emit("marks", { marks: [...this.markList] });
-    this.emit("edges", { edges: [...this.edgeList], selected: this.selected });
-    this.say(last.type === "mark" ? "Removed the last mark." : "Removed the last connection.");
+    if (this.selected || this.done.length) this.act({ type: "undo" });
+    else this.say("Nothing to undo.");
   }
 
-  private nearestNode(): { id: string; label: string } | null {
+  /** The node within reach of the cursor: 8 percent of the plot. */
+  private nearestNode(): string | null {
     const at = this.explorer.position;
-    let best: { id: string; label: string; d: number } | null = null;
+    let best: { id: string; d: number } | null = null;
     for (const el of this.doc.elements) {
       if (el.type !== "node") continue;
-      const d = Math.hypot(el.at[0] - at[0], el.at[1] - at[1]);
-      if (!best || d < best.d) best = { id: el.id, label: el.label ?? el.id, d };
+      const d = normalizedDistance(el.at, at, this.doc.space);
+      if (d <= 0.08 && (!best || d < best.d)) best = { id: el.id, d };
     }
-    return best && best.d <= diagonal(this.doc.space) * 0.08 ? best : null;
+    return best && best.id;
   }
 
   /** Select the nearest node; the second selection connects the two (key C). */
   connect(): void {
     const node = this.nearestNode();
-    if (!node) {
-      this.say("No junction here. Move closer to one.");
-      return;
-    }
-    if (!this.selected) {
-      this.selected = node.id;
-      this.record({ type: "select", node: node.id });
-      this.emit("edges", { edges: [...this.edgeList], selected: this.selected });
-      this.say(`Selected ${node.label}. Move to another junction and press C again.`);
-      return;
-    }
-    if (this.selected === node.id) {
-      this.selected = null;
-      this.emit("edges", { edges: [...this.edgeList], selected: null });
-      this.say("Selection cleared.");
-      return;
-    }
     const from = this.selected;
-    this.selected = null;
-    if (this.edgeList.some(([a, b]) => pairKey(a, b) === pairKey(from, node.id))) {
-      this.say("Those are already connected.");
-      return;
-    }
-    this.edgeList.push([from, node.id]);
-    this.record({ type: "connect", from, to: node.id });
-    this.emit("edges", { edges: [...this.edgeList], selected: null });
-    const fromLabel = this.doc.elements.find((e) => e.id === from)?.label ?? from;
-    this.say(`Connected ${fromLabel} to ${node.label}.`);
+    if (!node) return this.say("No junction here. Move closer to one.");
+    if (!from) return this.act({ type: "select", node });
+    if (from === node) return this.act({ type: "clear" });
+    if (this.edgeList.some(([a, b]) => pairKey(a, b) === pairKey(from, node))) return this.act({ type: "clear" }, "Those are already connected.");
+    if (this.edgeList.length >= HOMEWORK_LIMITS.edges) return this.say("That is the most connections an answer can hold. Press U twice to undo one.");
+    this.act({ type: "connect", from, to: node });
   }
 
   answer(): HomeworkAnswer {
-    return { cursor: this.explorer.position, marks: [...this.markList], params: { ...this.explorer.params }, edges: [...this.edgeList] };
+    const { y } = this.doc.space;
+    const [px, py] = this.explorer.position;
+    // Where the curve is undefined there is no height. An answer needs a number, so it is the edge the curve left through.
+    const cursor: Vec2 = [px, Number.isFinite(py) ? py : py > 0 ? y.max : y.min];
+    return { cursor, marks: [...this.markList], params: { ...this.explorer.params }, edges: [...this.edgeList] };
   }
 
   /** Finish: the answer, the replay log and the time taken. The server grades again; this is for instant feedback. */
@@ -330,53 +418,41 @@ export interface ReplayStep {
 /** Rebuild what the student did, step by step, for the teacher's replay view. */
 export function buildReplay(doc: TactileDoc, task: Task, actions: HomeworkAction[]): ReplayStep[] {
   const session = new HomeworkSession(doc, task, { now: () => 0 });
+  const nodes = new Map(doc.elements.flatMap((e) => (e.type === "node" ? [[e.id, e.at] as const] : [])));
   const steps: ReplayStep[] = [];
   let lastText = "";
   session.on("message", ({ text }) => (lastText = text));
+  let before = session.answer().cursor;
   for (const a of actions) {
     lastText = "";
-    switch (a.type) {
-      case "command":
-        session.explorer.command(a.command);
-        lastText = describeCommand(a.command);
-        break;
-      case "mark":
-        session.explorer.command({ type: "moveTo", x: a.at[0], y: a.at[1] });
-        session.mark();
-        break;
-      case "undo":
-        session.undo();
-        break;
-      case "select":
-      case "connect": {
-        const id = a.type === "select" ? a.node : a.to;
-        const node = doc.elements.find((e) => e.id === id);
-        if (node?.type === "node") session.explorer.command({ type: "moveTo", x: node.at[0], y: node.at[1] });
-        session.connect();
-        break;
-      }
-      case "submit":
-        lastText = "Submitted.";
-        break;
+    if (a.type === "submit") lastText = "Submitted.";
+    else {
+      // The place first: logs from before moves were kept as places, and thinned ones, can stop a little beside it.
+      const at = a.type === "mark" ? a.at : a.type === "select" || a.type === "connect" ? nodes.get(a.type === "select" ? a.node : a.to) : undefined;
+      if (at) session.explorer.command({ type: "moveTo", x: at[0], y: at[1] });
+      session.apply(a);
     }
-    const ans = session.answer();
-    steps.push({ t: a.t, text: lastText, cursor: ans.cursor, marks: ans.marks, edges: ans.edges });
+    const { cursor, marks, edges } = session.answer();
+    if (a.type === "command") lastText = describeCommand(a.command, before, cursor);
+    steps.push({ t: a.t, text: lastText, cursor, marks, edges });
+    before = cursor;
   }
   session.dispose();
   return steps;
 }
 
-function describeCommand(c: Command): string {
+function describeCommand(c: Command, from: Vec2, to: Vec2): string {
   switch (c.type) {
     case "move":
-      return c.dx ? (c.dx > 0 ? "Moved right" : "Moved left") : c.dy ? (c.dy > 0 ? "Moved up" : "Moved down") : "Moved";
-    case "moveTo":
-      return "Jumped to a point";
+    case "moveTo": {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      return dx ? (dx > 0 ? "Moved right" : "Moved left") : dy ? (dy > 0 ? "Moved up" : "Moved down") : "Moved";
+    }
     case "setParam":
       return `Set ${c.id} to ${c.value}`;
     case "nextLandmark":
     case "prevLandmark":
-      return "Jumped to a landmark";
+      return "Jumped to a key point";
     default:
       return c.type.replace(/([A-Z])/g, " $1").toLowerCase();
   }
@@ -401,7 +477,7 @@ export function drawBackTask(doc: TactileDoc, prompt?: string): { doc: TactileDo
   const keptIds = new Set(kept.map((e) => e.id));
   const stripped: TactileDoc = {
     ...doc,
-    id: `${doc.id}-drawback`,
+    id: `${doc.id.slice(0, 64 - "-drawback".length)}-drawback`,
     elements: kept,
     // Landmarks on removed edges would reveal the answer; node landmarks keep only the node name.
     landmarks: doc.landmarks

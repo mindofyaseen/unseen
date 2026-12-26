@@ -1,0 +1,145 @@
+/* Privacy: a short contents list, then one 65 character reading column. On a wide screen the list
+   stands beside the column and stays in view. */
+.read {
+  margin-top: 20px;
+}
+.contents ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contents a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+.contents a:hover {
+  text-decoration: underline;
+}
+.contents span {
+  position: relative;
+}
+/* The part being read: its rule grows to the width of the words and stays. */
+.contents span::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -4px;
+  border-bottom: 2px solid;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.contents a[aria-current] {
+  color: var(--fg);
+}
+.contents a[aria-current] span::after {
+  transform: none;
+  transition: transform 100ms ease-out;
+}
+.sections {
+  max-width: 65ch;
+}
+.section {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+/* A slim line in the margin beside the whole part. It never travels: it is beside the next part. */
+.section[data-reading]::before {
+  content: "";
+  position: absolute;
+  inset: 20px auto 0 -11px;
+  border-left: 2px solid var(--link);
+}
+.section h2 {
+  justify-self: start;
+  scroll-margin-top: 44px;
+}
+.section ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+.shared {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+.shared dl {
+  display: grid;
+  margin: 6px 0 0;
+}
+.shared dl > div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.shared dt {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.shared dd {
+  margin: 0;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 24px;
+}
+.table th,
+.table td {
+  width: 50%;
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.table thead th {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+@media (min-width: 1200px) {
+  .read {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 65ch);
+    column-gap: 72px;
+    margin-top: 40px;
+  }
+  .contents ol {
+    padding-top: 14px;
+  }
+  .section:first-child {
+    margin-top: 0;
+  }
+  .section[data-reading]::before {
+    left: -24px;
+  }
+}
+@media (min-width: 1200px) and (min-height: 501px) {
+  .contents ol {
+    position: sticky;
+    top: 24px;
+  }
+  :global(:root[data-bar="over"]) .contents ol {
+    top: calc(24px + var(--header));
+  }
+}
+@media (max-width: 767px) {
+  .shared dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

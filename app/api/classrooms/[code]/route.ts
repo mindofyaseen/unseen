@@ -1,83 +1,49 @@
 import { z } from "zod";
-import { isClassCode } from "@/lib/classroomProtocol";
-import { currentUserFast } from "@/server/auth";
-import { changeClassroom, classroomByCode, snapshotOf } from "@/server/classroom";
-import { hasBackend } from "@/server/db";
-import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
-import { json } from "@/server/http";
-import { deleteClassroom } from "@/server/privacy";
+import { requireUser } from "@/server/auth";
+import { changeClassroom, deleteClassroom, readClass } from "@/server/classroom";
+import { LIMITS, enforce } from "@/server/guard";
+import { DOC_BODY, json, readJson, route } from "@/server/http";
+import { Params, Title, classCode } from "@/server/shapes";
 
-export const dynamic = "force-dynamic";
+type Context = RouteContext<"/api/classrooms/[code]">;
 
 /** The current state of an open class. Students poll this when the realtime socket is down. */
-export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
-  if (!hasBackend()) return json({ error: "unavailable" }, 503);
-  const code = (await params).code;
-  if (!isClassCode(code)) return json({ error: "not_found" }, 404);
-  try {
-    const { allowed } = await hit(subjectFor(clientIp(request.headers)), LIMITS.classStudent);
-    if (!allowed) return json({ error: "rate_limited" }, 429);
-    const room = await classroomByCode(code);
-    if (!room) return json({ error: "not_found" }, 404);
-    return json({ snapshot: snapshotOf(room) });
-  } catch (error) {
-    console.error(JSON.stringify({ msg: "classroom snapshot failed", error: String(error) }));
-    return json({ error: "unavailable" }, 503);
-  }
-}
+export const GET = route("classrooms.read", async (request, { params }: Context) => {
+  const code = classCode((await params).code);
+  return json({ snapshot: await readClass(request, code) });
+});
 
 const Change = z
   .object({
-    params: z.record(z.string().max(32), z.number().finite()).optional(),
+    params: Params.optional(),
     doc: z.unknown().optional(),
-    title: z.string().trim().min(1).max(200).optional(),
+    title: Title.optional(),
     message: z.string().trim().min(1).max(200).optional(),
     end: z.literal(true).optional(),
   })
-  .refine((c) => c.params || c.doc !== undefined || c.message || c.end, { message: "empty change" });
+  .refine((c) => Object.values(c).some((v) => v !== undefined), "empty change");
 
-/** The class's teacher changes it: move parameters, swap the diagram, speak a message or end the class. */
-export async function PATCH(request: Request, { params }: { params: Promise<{ code: string }> }) {
-  if (!hasBackend()) return json({ error: "unavailable" }, 503);
-  const code = (await params).code;
-  if (!isClassCode(code)) return json({ error: "not_found" }, 404);
-  // Server-Timing shows where the time goes (auth, lookup, write, publish) in browser dev tools.
-  const t0 = performance.now();
+/**
+ * The class's teacher changes it: move parameters, swap the diagram, speak a message or end the class.
+ * Server-Timing shows where the time goes (sign-in, write, publish) in browser dev tools.
+ */
+export const PATCH = route("classrooms.change", async (request, { params }: Context) => {
+  const code = classCode((await params).code);
+  const started = performance.now();
   const laps: string[] = [];
-  const lap = (name: string) => laps.push(`${name};dur=${Math.round(performance.now() - t0)}`);
-  const [user, body] = await Promise.all([currentUserFast(request), request.json().catch(() => null)]);
+  const lap = (name: string) => laps.push(`${name};dur=${Math.round(performance.now() - started)}`);
+  const user = await requireUser(request);
   lap("auth");
-  if (!user) return json({ error: "sign_in_required" }, 401);
-  const parsed = Change.safeParse(body);
-  if (!parsed.success) return json({ error: "invalid_body" }, 400);
-  try {
-    const gate = hit(`user:${user.id}`, LIMITS.classChange).then((r) => r.allowed);
-    const result = await changeClassroom(user.id, code, parsed.data, gate, lap);
-    if (!result.ok) return json({ error: result.error }, result.status);
-    const res = json({ snapshot: result.value });
-    res.headers.set("server-timing", laps.join(", "));
-    return res;
-  } catch (error) {
-    console.error(JSON.stringify({ msg: "classroom change failed", error: String(error) }));
-    return json({ error: "unavailable" }, 503);
-  }
-}
+  const change = await readJson(request, Change, { maxBytes: DOC_BODY });
+  await enforce(`user:${user.id}`, LIMITS.classChange);
+  const snapshot = await changeClassroom(user.id, code, change, lap);
+  return json({ snapshot }, 200, { "server-timing": laps.join(", ") });
+});
 
 /** Privacy (ADR-023): the class's teacher ends it and deletes it with every student signal. */
-export async function DELETE(request: Request, { params }: { params: Promise<{ code: string }> }) {
-  if (!hasBackend()) return json({ error: "unavailable" }, 503);
-  const code = (await params).code;
-  if (!isClassCode(code)) return json({ error: "not_found" }, 404);
-  const user = await currentUserFast(request);
-  if (!user) return json({ error: "sign_in_required" }, 401);
-  try {
-    const { allowed } = await hit(`user:${user.id}`, LIMITS.privacyRequest);
-    if (!allowed) return json({ error: "rate_limited" }, 429);
-    const result = await deleteClassroom(user.id, code);
-    if (!result.ok) return json({ error: "not_found" }, 404);
-    return json({ deleted: result.deleted });
-  } catch (error) {
-    console.error(JSON.stringify({ msg: "classroom delete failed", error: String(error).slice(0, 200) }));
-    return json({ error: "unavailable" }, 503);
-  }
-}
+export const DELETE = route("classrooms.delete", async (request, { params }: Context) => {
+  const code = classCode((await params).code);
+  const user = await requireUser(request);
+  await enforce(`user:${user.id}`, LIMITS.privacyRequest);
+  return json({ deleted: await deleteClassroom(user.id, code) });
+});

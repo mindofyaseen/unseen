@@ -33,6 +33,15 @@ describe("voice commands", () => {
     expect(parseVoiceCommand("open the moon")).toBeNull();
   });
 
+  it("opens the pages for saved lessons and for privacy", () => {
+    for (const p of ["open offline", "go to the saved lessons", "offline page"]) expect(parseVoiceCommand(p), p).toEqual({ kind: "navigate", route: "offline" });
+    for (const p of ["open privacy", "take me to the privacy page"]) expect(parseVoiceCommand(p), p).toEqual({ kind: "navigate", route: "privacy" });
+  });
+
+  it("takes only its own words for commands, not words of the language it is written in", () => {
+    for (const p of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__", "constructor kholo", "open constructor"]) expect(parseVoiceCommand(p), p).toBeNull();
+  });
+
   it("sends questions to the tutor", () => {
     expect(parseVoiceCommand("Ask the tutor where is the lowest point")).toEqual({ kind: "askTutor", question: "where is the lowest point" });
     expect(parseVoiceCommand("What is the vertex of this parabola?")).toEqual({ kind: "askTutor", question: "What is the vertex of this parabola?" });

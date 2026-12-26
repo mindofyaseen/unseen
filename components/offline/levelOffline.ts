@@ -1,46 +1,130 @@
+import { printMath } from "@/components/lab/format";
+import type { RequestState } from "@/components/ui/Request";
+import { readDevice, removePages, type Device } from "./device";
+import { pageOf } from "./openable";
+import type { Removal } from "./RemoveCopy";
+import { savePages } from "./worker";
+import { counted, NO_ROOM, spokenSize } from "./words";
+
 /**
- * Saving a whole curriculum level for offline study (F26, ADR-064). The offline worker
- * (`public/sw.js`) does the saving, driven by `SaveLevel.tsx`; this file holds the parts that can be tested without it.
+ * A whole curriculum level kept for offline study (F26, ADR-064). Learn and Offline both save, measure and
+ * remove a level with what is here, so the two pages always say the same.
  */
-
-/** The offline worker's cache. Must match `VERSION` in public/sw.js. */
-export const OFFLINE_CACHE = "unseen-offline-v1";
-
-/**
- * Measured 2026-12-16: 29 lessons took 1.5 MB and 5 took 429 KB. The site's own scripts are already
- * saved when the offline worker installs, so a lesson adds its page and a few scripts of its own.
- */
-const SHARED_BYTES = 150_000;
-const LESSON_BYTES = 55_000;
-
-/** The pages a level needs: the Learn index and each of its lessons. */
-export const levelPaths = (topicIds: readonly string[]) => ["/learn", ...topicIds.map((id) => `/learn/${id}`)];
-
-/** An estimate before saving, in bytes. The shared part is only counted when nothing is saved yet. */
-export const estimateBytes = (lessons: number, anythingSaved: boolean) => (anythingSaved ? 0 : SHARED_BYTES) + lessons * LESSON_BYTES;
-
-/** "1.2 megabytes" or "450 kilobytes", for speech. */
-export function spokenBytes(bytes: number): string {
-  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} megabytes` : `${Math.max(1, Math.round(bytes / 1000))} kilobytes`;
+export interface Level {
+  title: string;
+  topics: readonly { id: string; title: string }[];
 }
 
-type CacheLike = Pick<Cache, "match">;
-
-/** How many of the paths are already saved. */
-export async function countSaved(cache: CacheLike, paths: readonly string[]): Promise<number> {
-  let n = 0;
-  for (const p of paths) if (await cache.match(p)) n++;
-  return n;
+/** What this device holds of a level, read from the stored copies. */
+export interface LevelCopy {
+  lessons: number;
+  /** How many lessons are kept, for the level or for a saved tour, and their size. */
+  saved: number;
+  bytes: number;
+  /** The day of the oldest: a visit online renews one lesson, not the level. Null when not known. */
+  savedAt: string | null;
+  /** What is still to fetch, the topic list that every level shares included. Empty when all of it opens. */
+  missing: string[];
+  /** The lessons kept for the level itself: they go when its copy is removed. A saved tour keeps its own. */
+  own: string[];
 }
 
-export type WorkerReply = { type: "progress"; saved: number; total: number } | { type: "done"; saved: number; total: number; bytes: number } | { type: "removed"; total: number };
+/** Measured on 2026-12-22: 60 lessons, 88 KB each. The files they share came with the worker. */
+const LESSON_BYTES = 90_000;
 
-/** Ask the active offline worker to save or remove pages; `onReply` hears each message. */
-export function askWorker(type: "save-pages" | "remove-pages", paths: readonly string[], onReply: (r: WorkerReply) => void): boolean {
-  const worker = typeof navigator !== "undefined" ? navigator.serviceWorker?.controller : null;
-  if (!worker) return false;
-  const channel = new MessageChannel();
-  channel.port1.onmessage = (e: MessageEvent<WorkerReply>) => onReply(e.data);
-  worker.postMessage({ type, paths: [...paths] }, [channel.port2]);
-  return true;
+/** The size of a level's lessons that are not saved yet. */
+export const estimateBytes = ({ lessons, saved }: LevelCopy) =>
+  (lessons - saved) * LESSON_BYTES;
+
+const lessonPath = (topicId: string) => `/learn/${topicId}`;
+
+export function levelCopy(
+  { topics }: Level,
+  { pages, tours }: Device,
+): LevelCopy {
+  const lessons = topics.map((t) => lessonPath(t.id));
+  const kept = lessons.filter((path) => pages.has(path));
+  const forTours = new Set(tours.map(pageOf));
+  const days = kept.map((path) => pages.get(path)!.savedAt);
+  return {
+    lessons: lessons.length,
+    saved: kept.length,
+    bytes: kept.reduce((sum, path) => sum + pages.get(path)!.bytes, 0),
+    savedAt: days.includes(null) ? null : (days.sort()[0] ?? null),
+    missing: ["/learn", ...lessons].filter((path) => !pages.has(path)),
+    own: kept.filter((path) => !forTours.has(path)),
+  };
 }
+
+const list = (names: readonly string[]) =>
+  names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/** What was really saved: said from the copies on the device, not from what was asked for. */
+export function levelEnding(
+  { topics }: Level,
+  copy: LevelCopy,
+  full: boolean,
+): RequestState {
+  if (!copy.missing.length)
+    return {
+      kind: "done",
+      label: "Saved",
+      detail: `${counted(copy.lessons, "lesson")}, ${spokenSize(copy.bytes)}. ${copy.lessons === 1 ? "It opens" : "They open"} with no connection.`,
+    };
+  const left = topics.filter((t) => copy.missing.includes(lessonPath(t.id)));
+  // Two or three names help. A long list read aloud does not.
+  const names =
+    left.length > 0 && left.length <= 3
+      ? ` Not saved yet: ${list(left.map((t) => printMath(t.title)))}.`
+      : "";
+  return {
+    kind: "error",
+    message: `${copy.saved} of ${copy.lessons} lessons saved.${names} ${
+      full ? NO_ROOM : "Check the connection, then try again."
+    }`,
+  };
+}
+
+/** Progress is said at most this often, so a screen reader can finish the sentence before. */
+const PROGRESS_MS = 3000;
+
+/** Save what a level still misses. `tell` hears how far it is, then what is really saved. */
+export async function saveLevel(
+  level: Level,
+  tell: (state: RequestState) => void,
+): Promise<void> {
+  tell({ kind: "pending", label: `Saving ${level.title} for offline` });
+  const before = levelCopy(level, await readDevice());
+  let { saved } = before;
+  let said = Date.now();
+  const { full } = await savePages(before.missing, (path) => {
+    if (path === "/learn") return;
+    saved++;
+    if (Date.now() - said < PROGRESS_MS) return;
+    said = Date.now();
+    tell({
+      kind: "pending",
+      label: `Saved ${saved} of ${before.lessons} lessons`,
+    });
+  });
+  const after = levelCopy(level, await readDevice());
+  tell(levelEnding(level, after, full));
+}
+
+/** What removing a level's copy means, and how it is done. */
+export const levelRemoval = (level: Level): Removal => ({
+  name: level.title,
+  means:
+    "Its lessons will need a connection again. Your progress and studied topics stay on this device.",
+  async remove() {
+    const { own } = levelCopy(level, await readDevice());
+    await removePages(own);
+    const { saved } = levelCopy(level, await readDevice());
+    const kept = saved
+      ? ` ${saved === 1 ? "One lesson stays" : `${saved} lessons stay`} for a saved tour.`
+      : "";
+    return `${level.title} needs a connection again. Your progress is kept.${kept}`;
+  },
+});

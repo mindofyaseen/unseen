@@ -8,21 +8,23 @@
 /** Pages by their English label in `VOICE_ROUTES`. */
 export const URDU_PAGE_NAMES: Record<string, string> = {
   home: "ہوم پیج",
-  "Learn, the curriculum": "سبق اور نصاب",
-  "my study class and tests": "میری کلاس اور ٹیسٹ",
-  "Textbook to audio book": "کتاب سے آڈیو بک",
-  "the Blindfold Challenge": "بلائنڈ فولڈ چیلنج",
-  "Explore STEM": "ایکسپلور",
-  Photo: "تصویر سے خاکہ",
-  "Page to lesson": "صفحے سے سبق",
-  Equation: "مساوات",
-  Surfaces: "سطحیں",
-  "the Library": "لائبریری",
-  Teacher: "استاد کا صفحہ",
+  "Lessons": "سبق اور نصاب",
+  "My study class": "میری کلاس اور ٹیسٹ",
+  "PDF to audio book": "کتاب سے آڈیو بک",
+  "Listening game": "آواز سے ڈھونڈیں",
+  "Hear a graph": "ایکسپلور",
+  "Photo of a graph": "تصویر سے خاکہ",
+  "Photo of a book page": "صفحے سے سبق",
+  "Make a graph": "مساوات",
+  "3D surfaces": "سطحیں",
+  "Diagram library": "لائبریری",
+  "For teachers": "استاد کا صفحہ",
   "Join a class": "کلاس میں شامل ہونے کا صفحہ",
   Homework: "ہوم ورک",
   "Voice settings": "آواز کی ترتیبات",
-  "the Impact Dashboard": "اثر کا ڈیش بورڈ",
+  "Usage numbers": "اثر کا ڈیش بورڈ",
+  "Use without internet": "آف لائن، آپ کے محفوظ سبق",
+  Privacy: "رازداری",
 };
 
 export const ASSISTANT_HELP_URDU =
@@ -36,6 +38,8 @@ export const URDU_REPLIES: Record<string, string> = {
   "Say teach me and a topic, for example teach me hyperbolas.": "کسی موضوع کا نام لے کر پڑھاؤ کہیں، مثلاً hyperbola پڑھاؤ۔",
   "I can answer that once a diagram is open.": "خاکہ کھلنے کے بعد میں اس کا جواب دے سکتا ہوں۔",
   "Say teach me and a topic, or open the library to find a diagram.": "کسی موضوع کا نام لے کر پڑھاؤ کہیں، یا خاکہ ڈھونڈنے کے لیے لائبریری کھولو کہیں۔",
+  "I cannot answer questions right now, please try again later.": "میں ابھی سوالوں کے جواب نہیں دے سکتا، کچھ دیر بعد پھر کوشش کریں۔",
+  "Commands like next point still work.": "اگلا نقطہ جیسے حکم اب بھی چلتے ہیں۔",
   "Picking up where you left off.": "وہیں سے شروع کر رہے ہیں جہاں آپ نے چھوڑا تھا۔",
   "Asking the tutor.": "ٹیوٹر سے پوچھ رہے ہیں۔",
   "Building it.": "بنا رہے ہیں۔",
@@ -60,11 +64,10 @@ export const URDU_REPLIES: Record<string, string> = {
 /** One English sentence in Urdu, or null when it is not one of the fixed replies. */
 export function urduReply(sentence: string): string | null {
   const s = sentence.trim();
-  const hit = URDU_REPLIES[s];
-  if (hit) return hit;
+  if (Object.hasOwn(URDU_REPLIES, s)) return URDU_REPLIES[s]!;
   const lesson = /^Opening the lesson: (.+)\.$/.exec(s);
   if (lesson) return `سبق کھول رہے ہیں: ${lesson[1]}۔`;
   const page = /^Opening (.+)\.$/.exec(s);
-  if (page && URDU_PAGE_NAMES[page[1]!]) return `${URDU_PAGE_NAMES[page[1]!]} کھول رہے ہیں۔`;
+  if (page && Object.hasOwn(URDU_PAGE_NAMES, page[1]!)) return `${URDU_PAGE_NAMES[page[1]!]} کھول رہے ہیں۔`;
   return null;
 }

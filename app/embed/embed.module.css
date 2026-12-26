@@ -1,0 +1,29 @@
+/* The embed player: a small frame on someone else's page. Title and actions stack; the plot shrinks
+   first; the stop action and the way out stay visible. */
+.main {
+  /* The graphic gives way first: Start and Stop stay in the frame the embed code asks for. */
+  --plot-height: calc(30 * var(--svh));
+  --lab-top: 8px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 12px clamp(12px, 3vw, 24px) 24px;
+}
+.head {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.title {
+  font: 400 26px/32px var(--font-display);
+}
+.lede {
+  max-width: 44rem;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.foot {
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 22px;
+}

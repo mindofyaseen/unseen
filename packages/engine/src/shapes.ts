@@ -18,6 +18,12 @@ export interface PolygonMeasures {
   kind: string;
 }
 
+/** Names in a row: A to Z, then AA, AB and so on. */
+export const letterName = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letterName(Math.floor(i / 26) - 1) + letterName(i % 26));
+
+/** "an isosceles right triangle", "a square". */
+export const withArticle = (words: string) => `${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`;
+
 const dist = (a: Vec2, b: Vec2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 export function measurePolygon(points: Vec2[]): PolygonMeasures {
@@ -73,8 +79,8 @@ function classify(sides: number[], angles: number[]): string {
 export function polygonLandmarks(elementId: string, points: Vec2[], names?: string[]): { landmarks: Landmark[]; measures: PolygonMeasures } {
   const measures = measurePolygon(points);
   const landmarks = points.map((p, i) => {
-    const name = names?.[i] ?? String.fromCharCode(65 + i);
-    const next = names?.[(i + 1) % points.length] ?? String.fromCharCode(65 + ((i + 1) % points.length));
+    const name = names?.[i] ?? letterName(i);
+    const next = names?.[(i + 1) % points.length] ?? letterName((i + 1) % points.length);
     return {
       id: `${elementId}-c${i + 1}`,
       kind: "corner" as const,

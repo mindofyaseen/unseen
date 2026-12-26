@@ -2,6 +2,7 @@ import "server-only";
 import { EXAM_LIMITS, examDeadline, examItems, examSummary, topicOfPractice, withinTime } from "@unseen/curriculum";
 import { gradeHomework, type HomeworkAnswer } from "@unseen/engine";
 import { query } from "./db";
+import { ApiError, found } from "./errors";
 
 /**
  * Accessible tests in study classes (product review idea H, ADR-034). The teacher builds a timed
@@ -17,17 +18,15 @@ export interface TestInput {
   extraPct: number;
 }
 
-type Fail = { ok: false; status: number; error: string };
-
-export async function createTest(ownerId: string, code: string, input: TestInput): Promise<{ ok: true; id: string } | Fail> {
-  if (!examItems(input.practiceIds)) return { ok: false, status: 400, error: "unknown_practice" };
+export async function createTest(ownerId: string, code: string, input: TestInput): Promise<string> {
+  if (!examItems(input.practiceIds)) throw new ApiError(400, "unknown_practice");
   const { rows } = await query<{ id: string }>(
     `insert into public.study_tests (class_id, title, practice_ids, minutes, extra_pct)
      select c.id, $3, $4, $5, $6 from public.study_classes c where c.code = $1 and c.owner_id = $2
      returning id`,
     [code, ownerId, input.title, input.practiceIds, input.minutes, input.extraPct],
   );
-  return rows[0] ? { ok: true, id: rows[0].id } : { ok: false, status: 404, error: "not_found" };
+  return found(rows[0]).id;
 }
 
 interface TestRow {
@@ -85,9 +84,9 @@ export async function testResults(ownerId: string, code: string, testId: string)
     query<{ student_id: string; practice_id: string; score: number }>(`select student_id, practice_id, score from public.study_test_answers where test_id = $1`, [t.id]),
   ]);
   const now = new Date();
+  const byStudent = Map.groupBy(answers.rows, (r) => r.student_id);
   const students = attempts.rows.map((a) => {
-    const scores: Record<string, number> = {};
-    for (const r of answers.rows) if (r.student_id === a.student_id) scores[r.practice_id] = r.score;
+    const scores = Object.fromEntries((byStudent.get(a.student_id) ?? []).map((r) => [r.practice_id, r.score]));
     const sum = examSummary(t.practice_ids, scores);
     const done = a.finished_at !== null || !withinTime(now, a.deadline);
     return {
@@ -154,30 +153,36 @@ export async function myTests(studentId: string) {
   return rows.map((t) => studentView(t, now));
 }
 
-async function myTest(studentId: string, testId: string): Promise<StudentTestRow | undefined> {
+async function myTest(studentId: string, testId: string): Promise<StudentTestRow> {
   const { rows } = await query<StudentTestRow>(`${STUDENT_TESTS} where t.id = $2`, [studentId, testId]);
+  return found(rows[0]);
+}
+
+/** A test the student has started, or 404 `not_started`. */
+async function startedTest(studentId: string, testId: string): Promise<StudentTestRow> {
+  const { rows } = await query<StudentTestRow>(`${STUDENT_TESTS} where t.id = $2 and a.started_at is not null`, [studentId, testId]);
+  if (!rows[0]) throw new ApiError(404, "not_started");
   return rows[0];
 }
 
 /** Start (or resume) a test: the deadline is fixed now and never moves. */
 export async function startTest(studentId: string, testId: string) {
   let t = await myTest(studentId, testId);
-  if (!t) return { ok: false, status: 404, error: "not_found" } as const;
   if (!t.started_at) {
-    if (!t.open) return { ok: false, status: 403, error: "test_closed" } as const;
+    if (!t.open) throw new ApiError(403, "test_closed");
     const now = new Date();
     await query(
       `insert into public.study_test_attempts (test_id, student_id, started_at, deadline) values ($1, $2, $3, $4)
        on conflict (test_id, student_id) do nothing`,
       [testId, studentId, now, examDeadline(now, t.minutes, t.extra_pct)],
     );
-    t = (await myTest(studentId, testId))!;
+    t = await myTest(studentId, testId);
   }
   const view = studentView(t, new Date());
   const { rows } = await query<{ practice_id: string }>(`select practice_id from public.study_test_answers where test_id = $1 and student_id = $2`, [testId, studentId]);
   const answered = new Set(rows.map((r) => r.practice_id));
   const items = (examItems(t.practice_ids) ?? []).map((i) => ({ ...i, answered: answered.has(i.practiceId) }));
-  return { ok: true, test: view, items } as const;
+  return { test: view, items };
 }
 
 /**
@@ -185,33 +190,42 @@ export async function startTest(studentId: string, testId: string) {
  * counts, as on paper). The score is not returned: the student hears it when they finish.
  */
 export async function answerTest(studentId: string, testId: string, practiceId: string, answer: HomeworkAnswer) {
-  const t = await myTest(studentId, testId);
-  if (!t || !t.started_at) return { ok: false, status: 404, error: "not_started" } as const;
-  if (t.finished_at) return { ok: false, status: 409, error: "finished" } as const;
-  if (!withinTime(new Date(), t.deadline!)) return { ok: false, status: 409, error: "time_up" } as const;
-  if (!t.practice_ids.includes(practiceId)) return { ok: false, status: 400, error: "not_in_test" } as const;
-  const topic = topicOfPractice(practiceId);
+  const t = await startedTest(studentId, testId);
+  if (t.finished_at) throw new ApiError(409, "finished");
+  if (!withinTime(new Date(), t.deadline!)) throw new ApiError(409, "time_up");
+  const topic = t.practice_ids.includes(practiceId) ? topicOfPractice(practiceId) : undefined;
   const practice = topic?.practice.find((p) => p.id === practiceId);
-  if (!topic || !practice) return { ok: false, status: 400, error: "not_in_test" } as const;
+  if (!topic || !practice) throw new ApiError(400, "not_in_test");
   const grade = gradeHomework(topic.doc, practice.task, answer);
-  await query(
-    `insert into public.study_test_answers (test_id, student_id, practice_id, score) values ($1, $2, $3, $4)
-     on conflict (test_id, student_id, practice_id) do update set score = excluded.score, answered_at = now()`,
+  // The answer that is being saved is not in the table yet for this statement, so it is added to the count.
+  const { rows } = await query<{ n: number }>(
+    `with saved as (
+       insert into public.study_test_answers (test_id, student_id, practice_id, score) values ($1, $2, $3, $4)
+       on conflict (test_id, student_id, practice_id) do update set score = excluded.score, answered_at = now()
+       returning practice_id)
+     select count(*)::int as n from (
+       select practice_id from saved
+       union select practice_id from public.study_test_answers where test_id = $1 and student_id = $2) a`,
     [testId, studentId, practiceId, grade.score],
   );
-  const { rows } = await query<{ n: number }>(`select count(*)::int as n from public.study_test_answers where test_id = $1 and student_id = $2`, [testId, studentId]);
+  const answered = rows[0]!.n;
   const of = t.practice_ids.length;
-  return { ok: true, answered: rows[0]!.n, of, say: `Answer saved. ${rows[0]!.n} of ${of} answered.` } as const;
+  return { answered, of, say: `Answer saved. ${answered} of ${of} answered.` };
 }
 
 /** Hand the test in (or read the result once time is up): the summary is spoken to the student. */
 export async function finishTest(studentId: string, testId: string) {
-  const t = await myTest(studentId, testId);
-  if (!t || !t.started_at) return { ok: false, status: 404, error: "not_started" } as const;
-  if (!t.finished_at) await query(`update public.study_test_attempts set finished_at = least(now(), deadline + make_interval(secs => $3)) where test_id = $1 and student_id = $2 and finished_at is null`, [testId, studentId, EXAM_LIMITS.graceSec]);
+  const t = await startedTest(studentId, testId);
+  if (!t.finished_at) {
+    await query(
+      `update public.study_test_attempts set finished_at = least(now(), deadline + make_interval(secs => $3))
+        where test_id = $1 and student_id = $2 and finished_at is null`,
+      [testId, studentId, EXAM_LIMITS.graceSec],
+    );
+  }
   const { rows } = await query<{ practice_id: string; score: number }>(`select practice_id, score from public.study_test_answers where test_id = $1 and student_id = $2`, [testId, studentId]);
   const scores = Object.fromEntries(rows.map((r) => [r.practice_id, r.score]));
-  return { ok: true, summary: examSummary(t.practice_ids, scores), scores } as const;
+  return { summary: examSummary(t.practice_ids, scores), scores };
 }
 
 /** For the teacher's data export (ADR-023). */

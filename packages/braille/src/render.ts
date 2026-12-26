@@ -156,11 +156,19 @@ function pdfStream(page: TactilePage): string {
   return ops.join("\n");
 }
 
-/** PDF string literal: ASCII only, with ( ) and \ escaped. */
+/** Signs the standard PDF fonts do not have, in characters they do have. */
+const PLAIN = new Map(
+  Object.entries({
+    "\u2212": "-", "\u2260": "not =", "\u2264": "<=", "\u2265": ">=", "\u2248": "~", "\u221A": "sqrt ", "\u221E": "infinity", "\u2192": "->", "\u2032": "'", "\u2033": "''", "\u2220": "angle ",
+    "\u03A9": "ohm", "\u2126": "ohm", "\u03C0": "pi", "\u03B8": "theta", "\u03B1": "alpha", "\u03B2": "beta", "\u03B3": "gamma", "\u03B4": "delta", "\u0394": "delta ", "\u03BB": "lambda", "\u03BC": "\u00B5",
+    "\u03C1": "rho", "\u03C3": "sigma", "\u03C6": "phi", "\u03C9": "omega", "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2018": "'", "\u2019": "'", "\u201C": '"', "\u201D": '"', "\u22C5": "\u00B7",
+  }),
+);
+
+/** PDF string literal in the font's WinAnsi encoding: ASCII as it is, accents and signs such as \u00D7, \u00B0 and \u00B2 as octal codes. */
 function pdfText(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\x20-\x7e]/g, "?")
-    .replace(/[\\()]/g, (c) => `\\${c}`);
+  return [...s.normalize("NFC")]
+    .flatMap((ch) => [...(PLAIN.get(ch) ?? (/[\u2080-\u2089\u2070-\u2079]/.test(ch) ? ch.normalize("NFKD") : ch))])
+    .map((ch) => (/[\\()]/.test(ch) ? `\\${ch}` : /[\x20-\x7e]/.test(ch) ? ch : /[\u00A1-\u00FF]/.test(ch) ? `\\${ch.charCodeAt(0).toString(8)}` : "?"))
+    .join("");
 }

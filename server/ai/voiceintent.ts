@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tool } from "@aws-sdk/client-bedrock-runtime";
 import { TOPICS, topicById } from "@unseen/curriculum";
-import { SOUND_CHANGES, VOICE_CHANGES, VOICE_COMMAND_TYPES, VOICE_ROUTES, isVoiceAction, type VoiceAction } from "@unseen/engine";
+import { VOICE_ROUTES, isVoiceAction, type ExplorerMode, type SoundChange, type VOICE_COMMAND_TYPES, type VoiceAction, type VoiceChange } from "@unseen/engine";
 import { parseChain } from "../aws";
 import { converseWithFallback } from "./converse";
 import { guardInput } from "./guardrail";
@@ -13,7 +13,7 @@ import { guardInput } from "./guardrail";
  * The phrase goes through the guardrail first, and is never stored or logged.
  */
 
-export const voiceChain = () => parseChain(process.env.UNSEEN_MODEL_VOICE, ["us.amazon.nova-2-lite-v1:0"]);
+export const voiceChain = () => parseChain(process.env.UNSEEN_MODEL_VOICE, ["us.amazon.nova-2-lite-v1:0", "qwen.qwen3-vl-235b-a22b"]);
 
 const TOOL = "choose_action";
 
@@ -21,14 +21,65 @@ const KINDS = ["command", "navigate", "openTopic", "setVoice", "setSound", "star
 
 const isTopic = (id: string) => Boolean(topicById(id));
 
+/*
+ * What the model may choose, with what each id means. The types come from the engine, so a mode, a
+ * command or a change that is added there does not compile until it has its line here.
+ */
+const MODES: Record<ExplorerMode, string> = {
+  trace: "follow a curve",
+  free: "move anywhere",
+  walk: "step from part to part of a circuit, a network or a flowchart",
+};
+const COMMANDS: Record<(typeof VOICE_COMMAND_TYPES)[number], string> = {
+  move: "with direction left, right, up or down and size small, normal or big",
+  home: "go to the start",
+  end: "go to the end",
+  nextElement: "next curve or shape",
+  prevElement: "previous curve or shape",
+  nextLandmark: "next key point",
+  prevLandmark: "previous key point",
+  setMode: "with a mode",
+  toggleMode: "switch to the other mode",
+  whereAmI: "say where the cursor is",
+  describe: "describe the diagram",
+};
+const VOICE: Record<VoiceChange, string> = {
+  slower: "speak slower",
+  faster: "speak faster",
+  normalSpeed: "speak at normal speed",
+  male: "a male voice",
+  female: "a female voice",
+  english: "speak English",
+  urdu: "speak Urdu",
+  hindi: "speak Hindi",
+  arabic: "speak Arabic",
+  spanish: "speak Spanish",
+  french: "speak French",
+};
+const SOUND: Record<SoundChange, string> = {
+  lowerPitch: "lower notes",
+  higherPitch: "higher notes",
+  widerRange: "more difference between high and low",
+  narrowerRange: "less difference between high and low",
+  mono: "the same sound in both ears, for a student who hears with one ear",
+  stereo: "left and right again",
+  slowerSweep: "play curves slower",
+  fasterSweep: "play curves faster",
+  resetSound: "the sound as it was at first",
+};
+const list = (words: Record<string, string>) =>
+  Object.entries(words)
+    .map(([id, meaning]) => `${id} (${meaning})`)
+    .join(", ");
+
 export const VOICE_SYSTEM = `You turn one spoken phrase from a blind or low vision student into one action in the Unseen app, a STEM lab where diagrams are explored by sound.
 
 Actions:
-- command: move or inspect the sound cursor. command_type is one of: move (with direction left, right, up or down and size small, normal or big), home (go to the start), end, nextElement (next curve), prevElement, nextLandmark (next key point), prevLandmark, setMode (mode trace or free), toggleMode, whereAmI, describe (describe the diagram).
+- command: move or inspect the sound cursor. command_type is one of: ${list(COMMANDS)}. mode is one of: ${list(MODES)}.
 - navigate: open a page. route is one of: ${VOICE_ROUTES.map((r) => `${r.id} (${r.label})`).join(", ")}.
 - openTopic: open a lesson from the curriculum, for example "I want to study grade 11 hyperbolas" or "teach me about capacitors". topic is one of these ids: ${TOPICS.map((t) => `${t.id} (${t.title})`).join("; ")}.
-- setVoice: change how the app speaks. voice_change is one of: slower, faster, normalSpeed, male (a male voice), female (a female voice).
-- setSound: change how diagrams sound. sound_change is one of: lowerPitch, higherPitch, widerRange, narrowerRange, mono (for a student who hears with one ear), stereo, slowerSweep (play curves slower), fasterSweep, resetSound.
+- setVoice: change how the app speaks or its language. voice_change is one of: ${list(VOICE)}.
+- setSound: change how diagrams sound. sound_change is one of: ${list(SOUND)}.
 - start: press the page's main start button. lock: lock a guess. repeat: repeat the last message. help: list what the student can say. stop: stop speaking or playing. playTour: play the guided audio tour.
 - askTutor: the phrase is a question about the diagram or the maths in it. Put the question in question.
 - none: the phrase asks for something else, is unclear or is not a request.
@@ -51,14 +102,14 @@ const tools: Tool[] = [
           type: "object",
           properties: {
             kind: { type: "string", enum: [...KINDS] },
-            command_type: { type: "string", enum: [...VOICE_COMMAND_TYPES] },
+            command_type: { type: "string", enum: Object.keys(COMMANDS) },
             direction: { type: "string", enum: ["left", "right", "up", "down"] },
             size: { type: "string", enum: ["small", "normal", "big"] },
-            mode: { type: "string", enum: ["trace", "free"] },
+            mode: { type: "string", enum: Object.keys(MODES) },
             route: { type: "string", enum: VOICE_ROUTES.map((r) => r.id) },
             topic: { type: "string", enum: TOPICS.map((t) => t.id) },
-            voice_change: { type: "string", enum: [...VOICE_CHANGES] },
-            sound_change: { type: "string", enum: [...SOUND_CHANGES] },
+            voice_change: { type: "string", enum: Object.keys(VOICE) },
+            sound_change: { type: "string", enum: Object.keys(SOUND) },
             question: { type: "string", description: "Only for askTutor: the student's question, at most 300 characters." },
           },
           required: ["kind"],
@@ -120,8 +171,8 @@ export interface IntentResult {
 }
 
 export async function chooseIntent(phrase: string, deadline: number): Promise<IntentResult> {
-  const text = phrase.replace(/\s+/g, " ").trim().slice(0, 200);
-  const check = await guardInput(text, "voice_input");
+  const text = phrase.replace(/\s+/g, " ").trim().slice(0, 300);
+  const check = await guardInput(text, "voice_input", { deadline });
   if (check.blocked) return { action: null, outcome: "blocked_input", costMicros: 0 };
   const call = await converseWithFallback({
     step: "voice_intent",
@@ -132,7 +183,8 @@ export async function chooseIntent(phrase: string, deadline: number): Promise<In
       modelId,
       system: [{ text: VOICE_SYSTEM }],
       messages: [{ role: "user", content: [{ text: `Phrase: ${check.text}` }] }],
-      inferenceConfig: { maxTokens: 120, temperature: 0 },
+      // Room for a question of 300 characters in any script.
+      inferenceConfig: { maxTokens: 400, temperature: 0 },
       toolConfig: { tools, toolChoice: { tool: { name: TOOL } } },
     }),
   });

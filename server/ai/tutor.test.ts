@@ -90,6 +90,28 @@ describe("askTutor", () => {
   });
 });
 
+describe("askTutor and its time", () => {
+  it("keeps time free for the last check and holds every step to one deadline", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    guardOut.mockImplementation(async (t: string) => pass(t));
+    converse.mockResolvedValue(reply("Yes."));
+    const deadline = Date.now() + 20_000;
+    await askTutor({ doc, question: "Is it?", history: [], deadline });
+    expect(guardIn.mock.calls[0]![2]).toEqual({ deadline });
+    expect(converse.mock.calls[0]![0].deadline).toBe(deadline - 3_000);
+    expect(guardOut.mock.calls[0]![2].deadline).toBe(deadline);
+  });
+
+  it("says what the diagram states when the model said nothing", async () => {
+    guardIn.mockImplementation(async (t: string) => pass(t));
+    converse.mockResolvedValue(reply(""));
+    const r = await askTutor({ doc, question: "Is it?", history: [], deadline: Date.now() + 20_000 });
+    expect(r.outcome).toBe("not_grounded");
+    expect(r.answer).toContain("here is what I know for certain");
+    expect(guardOut).not.toHaveBeenCalled();
+  });
+});
+
 describe("askTutor in practice (hint ladder)", () => {
   const vertex = doc.landmarks.find((l) => l.kind === "vertex")!;
   const practice = (rung: 1 | 2 | 3) => ({ prompt: "Find the vertex.", rung, hint: `Ladder hint ${rung}.`, answerPhrases: ["2, minus 1"] });
@@ -138,21 +160,21 @@ describe("guardrail results", () => {
     process.env.UNSEEN_GUARDRAIL_VERSION = "2";
   });
   it("treats masking as usable and a prompt attack as blocked", async () => {
-    const masked = await guardInput("x", "t", async () => ({ action: "GUARDRAIL_INTERVENED", outputs: [{ text: "{EMAIL}" }], assessments: [{ sensitiveInformationPolicy: { piiEntities: [{ type: "EMAIL", action: "ANONYMIZED" }] } }] }));
+    const masked = await guardInput("x", "t", { apply: async () => ({ action: "GUARDRAIL_INTERVENED", outputs: [{ text: "{EMAIL}" }], assessments: [{ sensitiveInformationPolicy: { piiEntities: [{ type: "EMAIL", action: "ANONYMIZED" }] } }] }) });
     expect(masked).toMatchObject({ intervened: true, blocked: false, text: "{EMAIL}" });
-    const attack = await guardInput("x", "t", async () => ({ action: "GUARDRAIL_INTERVENED", outputs: [{ text: "no" }], assessments: [{ contentPolicy: { filters: [{ type: "PROMPT_ATTACK", action: "BLOCKED" }] } }] }));
+    const attack = await guardInput("x", "t", { apply: async () => ({ action: "GUARDRAIL_INTERVENED", outputs: [{ text: "no" }], assessments: [{ contentPolicy: { filters: [{ type: "PROMPT_ATTACK", action: "BLOCKED" }] } }] }) });
     expect(attack.blocked).toBe(true);
   });
   it("sends the grounding source, query and answer with their qualifiers", async () => {
     const apply = vi.fn(async () => ({ action: "NONE", assessments: [{ contextualGroundingPolicy: { filters: [{ type: "GROUNDING", score: 0.9, action: "NONE" }] } }] }));
-    const r = await guardOutput("answer", "t", { groundingSource: "facts", query: "q" }, apply);
+    const r = await guardOutput("answer", "t", { groundingSource: "facts", query: "q", apply });
     expect(r).toMatchObject({ blocked: false, grounding: 0.9 });
     const content = (apply.mock.calls[0] as unknown as [{ content: { text: { qualifiers: string[] } }[] }])[0].content;
     expect(content.map((c) => c.text.qualifiers[0])).toEqual(["grounding_source", "query", "guard_content"]);
   });
   it("refuses to run without a pinned numbered version", async () => {
     process.env.UNSEEN_GUARDRAIL_VERSION = "DRAFT";
-    await expect(guardInput("x", "t", async () => ({}))).rejects.toMatchObject({ name: "GuardrailNotConfigured" });
+    await expect(guardInput("x", "t", { apply: async () => ({}) })).rejects.toMatchObject({ status: 503, code: "unavailable" });
   });
 });
 
@@ -200,7 +222,7 @@ describe("askTutor in the student's language (ADR-061)", () => {
       expect(grounding[2].groundingSource).toContain(vertex.id);
       const own = guardOut.mock.calls.find((c) => c[1] === "tutor_output_language")!;
       expect(own[0]).toBe("سب سے نچلا نقطہ 2 اور منفی 1 پر ہے۔");
-      expect(own[2]).toBeUndefined();
+      expect(own[2].groundingSource).toBeUndefined();
     });
   });
 

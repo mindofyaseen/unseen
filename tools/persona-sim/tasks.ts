@@ -16,7 +16,7 @@ export const TASKS: SimTask[] = [
   {
     id: "explore-vertex",
     persona: PERSONAS.nvda,
-    start: "/reference/explore",
+    start: "/explore",
     goal: "Start exploring the diagram and find the vertex (the turning point) of the parabola. Then say its coordinates.",
     check: { answer: String.raw`2\s*,\s*(-|minus\s*)1` },
   },
@@ -37,7 +37,7 @@ export const TASKS: SimTask[] = [
   {
     id: "speak-french",
     persona: PERSONAS.nvda,
-    start: "/reference/voice",
+    start: "/voice",
     goal: "Make the app speak French.",
     check: { tree: 'radio "French (français)" [checked]' },
   },

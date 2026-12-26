@@ -1,4 +1,5 @@
 import type { Element, TactileDoc, Vec2 } from "@unseen/tactile-schema";
+import { normalizedDistance } from "./sonify";
 
 /**
  * Walk a node and edge diagram one node at a time (F19): trees, graphs, flowcharts and circuits.
@@ -38,8 +39,9 @@ export function canWalk(doc: TactileDoc): boolean {
 export class GraphWalk {
   readonly nodes = new Map<string, WalkNode>();
   private readonly edges: EdgeElement[];
+  private readonly space: TactileDoc["space"];
   private readonly parent = new Map<string, string>();
-  /** True when every node but one root has exactly one arrow coming in. */
+  /** True when one root leads to every other node by exactly one way. */
   readonly isTree: boolean;
   readonly root: string;
   private here: string;
@@ -47,6 +49,7 @@ export class GraphWalk {
   private trail: string[] = [];
 
   constructor(doc: TactileDoc) {
+    this.space = doc.space;
     for (const el of doc.elements) if (el.type === "node") this.nodes.set(el.id, { id: el.id, label: el.label ?? el.id, at: el.at });
     this.edges = doc.elements.filter((e): e is EdgeElement => e.type === "edge" && this.nodes.has(e.from) && this.nodes.has(e.to));
     if (this.nodes.size === 0) throw new Error("GraphWalk needs at least one node");
@@ -54,17 +57,20 @@ export class GraphWalk {
     const incoming = new Map<string, number>();
     for (const e of this.edges) if (e.directed) incoming.set(e.to, (incoming.get(e.to) ?? 0) + 1);
     const roots = [...this.nodes.keys()].filter((id) => !incoming.has(id));
+    // With one arrow into every node but the root, a node that is not reached lies on a loop of its own.
+    const reached = new Set(roots.slice(0, 1));
+    for (const id of reached) for (const e of this.edges) if (e.from === id) reached.add(e.to);
     this.isTree =
       roots.length === 1 &&
       this.edges.length === this.nodes.size - 1 &&
       this.edges.every((e) => e.directed) &&
-      [...incoming.values()].every((n) => n === 1);
+      reached.size === this.nodes.size;
     if (this.isTree) for (const e of this.edges) this.parent.set(e.to, e.from);
 
     const byPlace = [...this.nodes.values()].sort((a, b) => b.at[1] - a.at[1] || a.at[0] - b.at[0]);
     const start = byPlace.find((n) => /^start\b/i.test(n.label));
     const source = byPlace.find((n) => !incoming.has(n.id) && this.edges.some((e) => e.directed && e.from === n.id));
-    this.root = (start ?? source ?? byPlace[0]!).id;
+    this.root = this.isTree ? roots[0]! : (start ?? source ?? byPlace[0]!).id;
     this.here = this.root;
   }
 
@@ -101,10 +107,10 @@ export class GraphWalk {
     const links = [...out.sort(order), ...back.sort(order)];
     if (links.length > 0) return links;
     // A node with no edges (a connect task before any are drawn): offer the other nodes, nearest first.
-    const at = this.nodes.get(id)!.at;
+    const far = (n: WalkNode) => normalizedDistance(n.at, this.nodes.get(id)!.at, this.space);
     return [...this.nodes.values()]
       .filter((n) => n.id !== id)
-      .sort((a, b) => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) - Math.hypot(b.at[0] - at[0], b.at[1] - at[1]))
+      .sort((a, b) => far(a) - far(b))
       .map((n) => ({ edgeId: null, to: n.id, dir: "jump" as const }));
   }
 
@@ -176,8 +182,9 @@ export class GraphWalk {
   /** Follow the selected way (in a tree with nothing chosen, the first child). */
   follow(): { text: string; moved: boolean } {
     const link = this.selected;
-    if (this.isTree && link?.dir === "in") return { text: "A leaf has no children. Up goes back to its parent.", moved: false };
-    if (!link) return { text: this.isTree ? "A leaf has no children. Up goes back to its parent." : "No way on from here.", moved: false };
+    if (!link) return { text: "No way on from here.", moved: false };
+    if (this.isTree && link.dir === "in")
+      return { text: this.children().length ? "That way leads back to the parent. Up goes there." : "A leaf has no children. Up goes back to its parent.", moved: false };
     this.trail.push(this.here);
     return this.goTo(link.to, link.dir === "in" ? "Against the arrow. " : "");
   }
@@ -210,13 +217,8 @@ export class GraphWalk {
 
   /** The node nearest a point, for when the student switches to walking from another mode. */
   nearest(at: Vec2): string {
-    let best = this.root;
-    let d = Infinity;
-    for (const n of this.nodes.values()) {
-      const dn = Math.hypot(n.at[0] - at[0], n.at[1] - at[1]);
-      if (dn < d) [best, d] = [n.id, dn];
-    }
-    return best;
+    const far = (n: WalkNode) => normalizedDistance(n.at, at, this.space);
+    return [...this.nodes.values()].reduce((best, n) => (far(n) < far(best) ? n : best)).id;
   }
 
   /** Where am I: the node, the selected way and how far from the start. */

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    path { stroke: #283cb6 }
+    @media (prefers-color-scheme: dark) { path { stroke: #b4c0ff } }
+  </style>
+  <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="#fff" />
+    <circle cx="16" cy="23" r="7.4" />
+  </mask>
+  <path d="M4 5Q16 41 28 5" fill="none" stroke-width="4" stroke-linecap="round" mask="url(#gap)" />
+  <circle cx="16" cy="23" r="5" fill="#ff713f" />
+</svg>

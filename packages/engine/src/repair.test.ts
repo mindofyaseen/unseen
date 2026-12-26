@@ -26,6 +26,10 @@ describe("extractValue", () => {
     expect(extractValue("9V battery", "battery")).toBe("9 V");
     expect(extractValue("9 V", "resistor")).toBeNull();
     expect(extractValue("R2", "resistor")).toBeNull();
+    expect(extractValue("R1 = 1,000 \u03A9", "resistor")).toBe("1000 ohm");
+    expect(extractValue("R3 4k7", "resistor")).toBe("4.7 kohm");
+    expect(extractValue("R4 (330R)", "resistor")).toBe("330 ohm");
+    expect(extractValue("10k", "resistor")).toBe("10 kohm");
   });
 });
 
@@ -101,6 +105,44 @@ describe("repairTactileDoc: circuits", () => {
     expect(actionIds(r)).toContain("repair.wires_dropped");
     const sol = solveCircuit(r.doc);
     expect(sol.ok && sol.supplyAmps).toBeCloseTo(5 / 5700, 9);
+  });
+});
+
+describe("repairTactileDoc: traced curves", () => {
+  const traced = (points: [number, number][], over: Record<string, unknown> = {}, space = { x: { min: -5, max: 5 }, y: { min: -5, max: 5 } }) =>
+    base([{ id: "c", type: "curve", points, ...over }], { space: { dimensions: 2, ...space } });
+  const curve = (doc: TactileDoc) => doc.elements.find((e) => e.id === "c") as { type: string; points: [number, number][]; closed: boolean };
+  /** A shape no simple family fits, traced much finer than 1.5 percent of the plot. */
+  const fine = Array.from({ length: 300 }, (_, i): [number, number] => [-4 + (8 * i) / 299, 2 * Math.sin((i / 299) ** 2 * 9) + Math.cos(i / 40)]);
+
+  it("keeps every point of a finely traced curve and of a round region", () => {
+    const r = repairTactileDoc(traced(fine));
+    expect(r.actions).toEqual([]);
+    expect(curve(r.doc).points).toEqual(fine);
+    const circle = Array.from({ length: 200 }, (_, i): [number, number] => [Math.cos((i * Math.PI) / 100), Math.sin((i * Math.PI) / 100)]);
+    const round = repairTactileDoc(traced(circle, { type: "region" }));
+    expect(round.actions).toEqual([]);
+    expect(curve(round.doc).points).toEqual(circle);
+  });
+
+  it("drops only points that repeat the one before", () => {
+    const r = repairTactileDoc(traced([...fine.slice(0, 100), fine[99]!, ...fine.slice(100)]));
+    expect(actionIds(r)).toEqual(["repair.duplicate_points"]);
+    expect(curve(r.doc).points).toEqual(fine);
+  });
+
+  it("closes a loop, not a graph that ends at the height where it began", () => {
+    const wave = Array.from({ length: 7 }, (_, i): [number, number] => [2 * i, [450, 800, 700, 100, 200, 640, 450][i]!]);
+    const graph = repairTactileDoc(traced(wave, {}, { x: { min: 0, max: 25 }, y: { min: 0, max: 900 } }));
+    expect(curve(graph.doc).closed).toBe(false);
+    const loop = repairTactileDoc(traced([[0, 0], [3, 0], [3, 3], [0, 3], [0.05, 0.05]]));
+    expect(curve(loop.doc)).toMatchObject({ closed: true, points: [[0, 0], [3, 0], [3, 3], [0, 3]] });
+  });
+
+  it("keeps the sound and the height of a curve it makes exact", () => {
+    const line = Array.from({ length: 21 }, (_, i): [number, number] => [i / 4 - 2, (i / 4 - 2) / 2 + 1]);
+    const r = repairTactileDoc(traced(line, { label: "the ramp", sound: "square", relief: { heightMm: 2 } }));
+    expect(r.doc.elements[0]).toEqual({ id: "c", type: "function", expr: "0.5*x + 1", domain: [-2, 3], label: "the ramp", sound: "square", relief: { heightMm: 2 } });
   });
 });
 
@@ -253,6 +295,14 @@ describe("repairTactileDoc: geometry", () => {
     expect(Math.abs(sq[1]![1] - sq[0]![1])).toBeGreaterThan(0.5);
     // No name, no loose snapping.
     expect(measurePolygon(poly(repairTactileDoc(geo([[-2.5, -1], [2.5, -1], [0, 1.732]])).doc)).kind).not.toContain("equilateral");
+  });
+
+  it("compares a corner with the last one it kept", () => {
+    // A corner read as a run of dots, each close to the one before.
+    const r = repairTactileDoc(geo([[0, 0], [0.1, 0], [0.2, 0], [0.3, 0], [6, 0], [6, 4], [0, 4]]));
+    expect(poly(r.doc)).toHaveLength(5);
+    const doubled = repairTactileDoc(geo([[0, 0], [0.05, 0], [6, 0], [6, 0.05], [6, 4], [0, 4]]));
+    expect(poly(doubled.doc)).toEqual([[0, 0], [6, 0], [6, 4], [0, 4]]);
   });
 
   it("keeps every repaired document valid", () => {

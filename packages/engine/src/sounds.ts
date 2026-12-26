@@ -44,6 +44,8 @@ export type SoundId =
   | "error"
   | "confirm"
   | "help"
+  | "listening"
+  | "heard"
   // challenge
   | "countdown"
   | "go"
@@ -148,6 +150,9 @@ export const SOUND_LIBRARY: Record<SoundId, SoundSpec> = {
   error: { label: "Not possible", meaning: "That action is not available here.", group: "feedback", wet: 0.1, layers: [{ kind: "tone", at: 0, hz: 196, wave: "triangle", attack: 0.005, decay: 0.12, gain: 0.2 }, { kind: "tone", at: 0.13, hz: 185, wave: "triangle", attack: 0.005, decay: 0.15, gain: 0.2 }] },
   confirm: { label: "Confirm", meaning: "Done.", group: "feedback", wet: 0.2, layers: [pluck(0, N.C6, 0.16, 0.12)] },
   help: { label: "Help", meaning: "Help is opening.", group: "feedback", wet: 0.4, layers: [{ kind: "noise", at: 0, centerHz: 800, q: 1.5, decay: 0.3, gain: 0.12, toCenterHz: 4000 }, soft(0.15, N.G5, 0.12, 0.3)] },
+
+  listening: { label: "Listening", meaning: "The microphone is on. Speak now.", group: "feedback", wet: 0.1, layers: [soft(0, N.E6, 0.12, 0.08), soft(0.07, N.G6, 0.12, 0.1)] },
+  heard: { label: "Stopped listening", meaning: "The microphone is off.", group: "feedback", wet: 0.1, layers: [soft(0, N.G6, 0.12, 0.08), soft(0.07, N.E6, 0.12, 0.1)] },
 
   // ---------------------------------------------------------------- challenge
   countdown: { label: "Countdown", meaning: "The challenge is about to start.", group: "challenge", wet: 0.2, layers: [wood(0, 1400, 0.5), soft(0, N.A5, 0.12, 0.15)] },

@@ -1,68 +1,30 @@
-import { z } from "zod";
-import { currentUser } from "@/server/auth";
-import { hasBackend } from "@/server/db";
+import { requireUser } from "@/server/auth";
+import { found } from "@/server/errors";
 import { changeTest, deleteTest, testResults } from "@/server/exams";
-import { LIMITS, hit } from "@/server/guard";
-import { isCode } from "@/server/homework";
-import { json } from "@/server/http";
+import { LIMITS, enforce } from "@/server/guard";
+import { json, readJson, route } from "@/server/http";
+import { TitleOrOpen, letterCode, uuid } from "@/server/shapes";
 
-export const dynamic = "force-dynamic";
+type Context = RouteContext<"/api/study-classes/[code]/tests/[id]">;
 
-type Ctx = { params: Promise<{ code: string; id: string }> };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function teacher(request: Request, ctx: Ctx) {
-  if (!hasBackend()) return { error: json({ error: "unavailable" }, 503) } as const;
-  const user = await currentUser(request);
-  if (!user) return { error: json({ error: "sign_in_required" }, 401) } as const;
-  const { code: raw, id } = await ctx.params;
-  const code = raw.toUpperCase();
-  if (!isCode(code) || !UUID.test(id)) return { error: json({ error: "not_found" }, 404) } as const;
-  const { allowed } = await hit(`user:${user.id}`, LIMITS.studyRead);
-  if (!allowed) return { error: json({ error: "rate_limited" }, 429) } as const;
-  return { user, code, id } as const;
+/** The signed-in teacher, the class's code and the test. Every query below also asks for the owner. */
+async function teacherOf(request: Request, { params }: Context) {
+  const { code, id } = await params;
+  const user = await requireUser(request);
+  await enforce(`user:${user.id}`, LIMITS.studyRead);
+  return [user.id, letterCode(code), uuid(id)] as const;
 }
-
-const fail = (msg: string, error: unknown) => {
-  console.error(JSON.stringify({ msg, error: String(error).slice(0, 200) }));
-  return json({ error: "unavailable" }, 503);
-};
 
 /** One test's results: every student who started, each task's score, done or still running. */
-export async function GET(request: Request, ctx: Ctx) {
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    const view = await testResults(t.user.id, t.code, t.id);
-    return view ? json(view) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("test results failed", error);
-  }
-}
-
-const Change = z.object({ title: z.string().trim().min(1).max(120).optional(), open: z.boolean().optional() }).refine((c) => c.title !== undefined || c.open !== undefined);
+export const GET = route("tests.results", async (request, context: Context) => json(found(await testResults(...(await teacherOf(request, context))))));
 
 /** Rename a test, or close it so no new student can start it (started attempts run to their deadline). */
-export async function PATCH(request: Request, ctx: Ctx) {
-  const parsed = Change.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return json({ error: "invalid_body" }, 400);
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    return (await changeTest(t.user.id, t.code, t.id, parsed.data)) ? json({ ok: true }) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("change test failed", error);
-  }
-}
+export const PATCH = route("tests.change", async (request, context: Context) => {
+  const test = await teacherOf(request, context);
+  const change = await readJson(request, TitleOrOpen);
+  found(await changeTest(...test, change));
+  return json({ ok: true });
+});
 
 /** Delete a test with every attempt and answer. */
-export async function DELETE(request: Request, ctx: Ctx) {
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    const deleted = await deleteTest(t.user.id, t.code, t.id);
-    return deleted ? json({ deleted }) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("delete test failed", error);
-  }
-}
+export const DELETE = route("tests.delete", async (request, context: Context) => json({ deleted: found(await deleteTest(...(await teacherOf(request, context)))) }));

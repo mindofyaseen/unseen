@@ -1,66 +1,36 @@
-import { z } from "zod";
-import { currentUser } from "@/server/auth";
-import { hasBackend } from "@/server/db";
-import { LIMITS, hit } from "@/server/guard";
-import { isCode } from "@/server/homework";
-import { json } from "@/server/http";
+import { requireUser } from "@/server/auth";
+import { found } from "@/server/errors";
+import { LIMITS, enforce } from "@/server/guard";
+import { json, readJson, route } from "@/server/http";
+import { TitleOrOpen, letterCode } from "@/server/shapes";
 import { changeStudyClass, classMastery, deleteStudyClass } from "@/server/study";
 
-export const dynamic = "force-dynamic";
+type Context = RouteContext<"/api/study-classes/[code]">;
 
-type Ctx = { params: Promise<{ code: string }> };
-
-async function teacher(request: Request, ctx: Ctx) {
-  if (!hasBackend()) return { error: json({ error: "unavailable" }, 503) } as const;
-  const user = await currentUser(request);
-  if (!user) return { error: json({ error: "sign_in_required" }, 401) } as const;
-  const code = (await ctx.params).code.toUpperCase();
-  if (!isCode(code)) return { error: json({ error: "not_found" }, 404) } as const;
-  const { allowed } = await hit(`user:${user.id}`, LIMITS.studyRead);
-  if (!allowed) return { error: json({ error: "rate_limited" }, 429) } as const;
-  return { user, code } as const;
+/** The signed-in teacher and the class's code. Every query below also asks for the owner. */
+async function teacherOf(request: Request, { params }: Context) {
+  const code = letterCode((await params).code);
+  const user = await requireUser(request);
+  await enforce(`user:${user.id}`, LIMITS.studyRead);
+  return { owner: user.id, code };
 }
-
-const fail = (msg: string, error: unknown) => {
-  console.error(JSON.stringify({ msg, error: String(error).slice(0, 200) }));
-  return json({ error: "unavailable" }, 503);
-};
 
 /** The class's mastery for its teacher: every student and topic with a stage, and a per topic count. */
-export async function GET(request: Request, ctx: Ctx) {
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    const view = await classMastery(t.user.id, t.code);
-    return view ? json(view) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("class mastery failed", error);
-  }
-}
-
-const Change = z.object({ title: z.string().trim().min(1).max(120).optional(), open: z.boolean().optional() }).refine((c) => c.title !== undefined || c.open !== undefined);
+export const GET = route("studyClasses.mastery", async (request, context: Context) => {
+  const { owner, code } = await teacherOf(request, context);
+  return json(found(await classMastery(owner, code)));
+});
 
 /** Rename a class, or close it to new students (joined students keep practising). */
-export async function PATCH(request: Request, ctx: Ctx) {
-  const parsed = Change.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return json({ error: "invalid_body" }, 400);
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    return (await changeStudyClass(t.user.id, t.code, parsed.data)) ? json({ ok: true }) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("change study class failed", error);
-  }
-}
+export const PATCH = route("studyClasses.change", async (request, context: Context) => {
+  const { owner, code } = await teacherOf(request, context);
+  const change = await readJson(request, TitleOrOpen);
+  found(await changeStudyClass(owner, code, change));
+  return json({ ok: true });
+});
 
 /** Delete the class with every student name and result in it. */
-export async function DELETE(request: Request, ctx: Ctx) {
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    const deleted = await deleteStudyClass(t.user.id, t.code);
-    return deleted ? json({ deleted }) : json({ error: "not_found" }, 404);
-  } catch (error) {
-    return fail("delete study class failed", error);
-  }
-}
+export const DELETE = route("studyClasses.delete", async (request, context: Context) => {
+  const { owner, code } = await teacherOf(request, context);
+  return json({ deleted: found(await deleteStudyClass(owner, code)) });
+});

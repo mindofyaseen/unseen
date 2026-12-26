@@ -1,5 +1,5 @@
 import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type TactileDocInput } from "@unseen/tactile-schema";
-import { deriveFunctionLandmarks, functionOf } from "./analysis";
+import { byPlace, deriveFunctionLandmarks, functionOf, shorten } from "./analysis";
 import { tryCompileExpr } from "./expr";
 
 /**
@@ -67,6 +67,7 @@ export function docFromEquations(input: EquationInput): EquationResult {
   const exprs: string[] = [];
   for (const eq of equations) {
     const expr = stripLhs(eq);
+    if (expr.length > 500) return { ok: false, error: "An equation can have at most 500 characters." };
     const compiled = tryCompileExpr(expr);
     if (!compiled.ok) return { ok: false, error: `Cannot read "${eq}": ${compiled.error}` };
     const extra = [...compiled.fn.variables].filter((v) => v !== "x");
@@ -84,7 +85,7 @@ export function docFromEquations(input: EquationInput): EquationResult {
     schema: TACTILE_SCHEMA_ID,
     id: input.id ?? `eq-${Date.now().toString(36)}`,
     meta: {
-      title: input.title ?? equations.map((e) => (e.includes("=") ? e : `y = ${e}`)).join(" and "),
+      title: shorten(input.title ?? equations.map((e) => (e.includes("=") ? e : `y = ${e}`)).join(" and "), 200),
       subject: "math.functions",
       locale: input.locale ?? "en",
       source: { kind: "equation" },
@@ -108,13 +109,14 @@ export function docFromEquations(input: EquationInput): EquationResult {
 
   const doc = assertTactileDoc(draft);
   const landmarks = deriveFunctionLandmarks(doc);
+  const stops = byPlace(landmarks, doc.space).length;
   return {
     ok: true,
     doc: assertTactileDoc({
       ...draft,
       landmarks,
       narration: {
-        summary: `${exprs.length === 1 ? "One curve" : `${exprs.length} curves`} with ${landmarks.length} landmark${landmarks.length === 1 ? "" : "s"}.`,
+        summary: `${exprs.length === 1 ? "One curve" : `${exprs.length} curves`} with ${stops} key point${stops === 1 ? "" : "s"}.`,
         tour: landmarks.slice(0, 12).map((l) => l.say ?? l.kind),
       },
     }),
