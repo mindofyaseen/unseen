@@ -120,9 +120,11 @@
 .field select:focus-visible {
   border-color: var(--link);
 }
+/* As high as the button beside the field: Learn's comes a moment later, and nothing below may move for it. */
 .searchRow {
   display: flex;
   gap: 8px;
+  min-height: 52px;
 }
 .searchRow input {
   flex: 1 1 auto;

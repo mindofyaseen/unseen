@@ -75,8 +75,22 @@ export async function openTool(page: Page, name: RegExp) {
   await page.getByRole("button", { name }).click();
 }
 
-/** Serious or critical axe findings, as readable lines (empty when the page passes). */
+/**
+ * The page as it stands once it has opened: its scripts are awake and what fades in has done so. Home takes
+ * a second and a half for it, and words that are half there have half their contrast.
+ */
+export async function opened(page: Page) {
+  // The player in another site's page has no stage.
+  if (new URL(page.url()).pathname !== "/embed") await page.locator("html[data-stage]").waitFor();
+  await page.evaluate(async () => {
+    const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+    await Promise.allSettled(ending.map((a) => a.finished));
+  });
+}
+
+/** Serious or critical axe findings once the page has opened, as readable lines (empty when it passes). */
 export async function axeProblems(page: Page): Promise<string[]> {
+  await opened(page);
   const result = await new AxeBuilder({ page }).analyze();
   return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }

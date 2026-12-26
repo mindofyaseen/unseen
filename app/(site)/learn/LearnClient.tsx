@@ -4,7 +4,7 @@ import { MathText } from "@/components/ui/MathText";
 import { PAGES } from "@/components/page/pages";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nextStep, stageOf } from "@unseen/curriculum/mastery";
 import { useMembership, useProgress } from "@/components/learn/learner";
 import { SaveLevel } from "@/components/learn/SaveLevel";
@@ -33,13 +33,25 @@ export interface LearnLevel {
 }
 
 /**
+ * Reads the filters in the address, apart from the page. The page is made in advance and cannot know them:
+ * if it asked for them itself, it would be empty until the scripts run.
+ */
+function Filters({ onRead }: { onRead: (filters: string) => void }) {
+  const filters = useSearchParams().toString();
+  useLayoutEffect(() => onRead(filters), [filters, onRead]);
+  return null;
+}
+
+/**
  * Learn (design plan, "09 Learn"): the place the learner left off first, then Level, Subject and
  * Search in one strip, the count said once, and a plain list of topics, each with its stage in words
  * and one action. The filters live in the URL, so Back restores them.
  */
 export function LearnClient({ levels }: { levels: LearnLevel[] }) {
   const router = useRouter();
-  const query = useSearchParams();
+  /** The address's own, or null while nobody has read them: then every topic is here. */
+  const [filters, setFilters] = useState<string | null>(null);
+  const query = new URLSearchParams(filters ?? "");
   const progress = useProgress();
   const membership = useMembership();
   const settings = useVoiceSettings();
@@ -47,7 +59,9 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
   const level = query.get("level") ?? "";
   const subject = query.get("subject") ?? "";
   const q = query.get("q") ?? "";
-  const [text, setText] = useState(q);
+  /** What was typed or said here, or null: then the box shows the address's phrase. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? q;
   const [found, setFound] = useState<{ q: string; ids: string[] } | null>(null);
   const canListen = useCanListen();
   const [listening, setListening] = useState(false);
@@ -71,7 +85,7 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
 
   /** Change one filter in the URL; the list and the count follow. */
   function set(key: "level" | "subject" | "q", value: string) {
-    const next = new URLSearchParams(query.toString());
+    const next = new URLSearchParams(filters ?? "");
     if (value) next.set(key, value);
     else next.delete(key);
     router.replace(`/learn${next.size ? `?${next}` : ""}`, { scroll: false });
@@ -79,7 +93,7 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
 
   // The matcher needs the whole curriculum, so it loads with the first search (typed, spoken or Urdu).
   async function search(phrase: string) {
-    setText(phrase);
+    setTyped(phrase);
     set("q", phrase.trim());
     if (!phrase.trim()) return setFound(null);
     const { matchTopics } = await import("@unseen/curriculum");
@@ -95,7 +109,7 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
     microphone.current = listen({
       language: settings.speechLanguage,
       onLive: () => setListening(true),
-      onWords: setText,
+      onWords: setTyped,
       onEnd: (ending) => {
         microphone.current = null;
         setListening(false);
@@ -128,17 +142,19 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
 
   // The number of matching topics is said once, after the filters settle (not on arrival).
   const filterKey = `${level}|${subject}|${searched ? q : ""}`;
-  const counted = useRef(filterKey);
+  const counted = useRef<string | null>(null);
   useEffect(() => {
-    if (counted.current === filterKey) return;
+    if (filters === null) return;
+    const before = counted.current;
     counted.current = filterKey;
+    if (before === null || before === filterKey) return;
     const n = visible.length;
     settle(
       n
         ? `${n} topic${n === 1 ? "" : "s"}.`
         : "No topic matches. Try another word, or clear the filters.",
     );
-  }, [filterKey, visible.length, settle]);
+  }, [filters, filterKey, visible.length, settle]);
 
   // Continue: the first topic started and not yet mastered, in curriculum order.
   const resume = all.find((t) =>
@@ -159,6 +175,9 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
 
   return (
     <main id="main" className={s.main}>
+      <Suspense>
+        <Filters onRead={setFilters} />
+      </Suspense>
       {regions}
       <h1 className={s.title}>{PAGES.learn.title}</h1>
       <p className={s.lede}>
@@ -282,7 +301,7 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
               type="button"
               className="btn-link"
               onClick={() => {
-                setText("");
+                setTyped("");
                 setFound(null);
                 router.replace("/learn", { scroll: false });
               }}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { NIGHT, PAPER, ROUTES, SCREENS, SITE_ROUTES, axeProblems, moving, pageErrors, tooWide } from "./helpers";
+import { NIGHT, PAPER, ROUTES, SCREENS, SITE_ROUTES, axeProblems, moving, opened, pageErrors, tooWide } from "./helpers";
 
 test.describe("every page passes axe, stays still and fits every window", () => {
   for (const path of ROUTES)
@@ -7,7 +7,6 @@ test.describe("every page passes axe, stays still and fits every window", () => 
       const errors = pageErrors(page);
       await page.goto(path);
       await expect(page.locator("main").first()).toBeVisible();
-      await page.waitForTimeout(500);
       expect.soft(await axeProblems(page), "serious or critical axe findings").toEqual([]);
       // Nothing moves by itself. Home's opening point is the one exception: it is the film.
       if (path !== "/") expect.soft(await moving(page), "moving with nobody touching the page").toEqual([]);
@@ -28,7 +27,6 @@ test.describe("every page in light mode", () => {
       await expect(page.locator("main").first()).toBeVisible();
       // Paper from the first paint, not after the scripts have run.
       expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(PAPER);
-      await page.waitForTimeout(500);
       expect(await axeProblems(page)).toEqual([]);
     });
 });
@@ -58,6 +56,57 @@ test("the light you choose holds from page to page, and no page changes it", asy
   await expect.poll(ground).toBe(NIGHT);
 });
 
+test("Lessons are there before the scripts, which change nothing you hold on to, and a reload keeps your place", async ({ page }) => {
+  const lessons = page.locator('ol a[href^="/learn/"]');
+  const lesson = lessons.nth(20);
+  /** How far down the window the lesson stands. */
+  const place = () => lesson.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  let wake = () => {};
+  const asleep = new Promise<void>((go) => (wake = go));
+  await page.route(/\/_next\/static\/.*\.js/, async (r) => {
+    await asleep;
+    await r.continue();
+  });
+  await page.goto("/learn", { waitUntil: "commit" });
+  await expect(lessons).toHaveCount(60);
+  // With its styles and its letters, and still without a script.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await lesson.focus();
+  const before = await place();
+  wake();
+  await opened(page);
+  await expect(lesson).toBeFocused();
+  expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+  await page.reload();
+  await opened(page);
+  expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+});
+
+test("filters in the address of Lessons count from the first picture after Back", async ({ page }) => {
+  await page.goto("/learn?level=university");
+  await opened(page);
+  const topics = page.getByRole("list", { name: "Topics" }).getByRole("listitem");
+  const some = await topics.count();
+  expect(some).toBeGreaterThan(0);
+  expect(some).toBeLessThan(60);
+  await topics.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/learn\/[a-z]/);
+  // Every number of topics that is drawn from now on.
+  await page.evaluate(() => {
+    const seen = new Set<number>();
+    const look = () => {
+      const n = document.querySelectorAll('ol a[href^="/learn/"]').length;
+      if (location.pathname === "/learn" && n) seen.add(n);
+      requestAnimationFrame(look);
+    };
+    look();
+    Object.assign(window, { seen });
+  });
+  await page.goBack();
+  await expect(topics.first().getByRole("link")).toBeFocused();
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<number> }).seen])).toEqual([some]);
+});
+
 test("the menu bar goes as you read down and is back when you scroll up", async ({ page }) => {
   await page.goto("/learn");
   const top = () => page.locator(".site-header").evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
@@ -68,8 +117,11 @@ test("the menu bar goes as you read down and is back when you scroll up", async 
   };
   await expect(page.getByRole("heading", { level: 1, name: "Lessons" })).toBeVisible();
   await expect.poll(readOn).toBeLessThanOrEqual(0);
+  // Well into the page: from the first step down, one step up would be the top again.
+  await page.evaluate(() => scrollTo({ top: 600, behavior: "instant" }));
   await page.mouse.wheel(0, -120);
   await expect.poll(top).toBeGreaterThan(60);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(480);
   // After a reload further down it stands over the page on a ground of its own, and it goes as you read on.
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-bar", "over");

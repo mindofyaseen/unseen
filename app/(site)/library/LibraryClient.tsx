@@ -250,7 +250,7 @@ export function LibraryClient() {
             state={{
               kind: "error",
               message:
-                "The library cannot be reached right now. The built-in examples always work.",
+                "The Library cannot be reached right now. The built-in examples always work.",
               fix: { href: "/explore", label: "Hear a graph" },
             }}
           />

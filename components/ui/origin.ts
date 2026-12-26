@@ -74,6 +74,26 @@ export function leavePage(link?: HTMLAnchorElement): void {
 /** How the page open now was last left, or null. */
 export const howLeft = (): Left | null => parse<Left>(read(LEFT + here()));
 
+/**
+ * The page that opens as it was left: the one that Back, or a link marked `data-back`, leads to. It is kept
+ * by its address, because on a busy device Back can be pressed before the page it leaves has got here.
+ */
+export function wayBack() {
+  let to: string | null = null;
+  return {
+    /** The page Back leads to, or null for a link to a new one. */
+    leadsTo(path: string | null): void {
+      to = path;
+    },
+    /** Whether the page that is here now opens as it was left. `now` is where the browser already is. */
+    arrived(path: string, now: string): boolean {
+      const back = to === path;
+      if (now === path) to = null;
+      return back;
+    },
+  };
+}
+
 const never = () => () => {};
 /** The last page with a task on it, for the way back. */
 export function useOrigin(): Origin | null {

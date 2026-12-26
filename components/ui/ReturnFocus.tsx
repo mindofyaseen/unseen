@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { focusHeading } from "./focus";
-import { howLeft, leavePage, linksTo, type Left } from "./origin";
+import { howLeft, leavePage, linksTo, wayBack, type Left } from "./origin";
 
 /** What a learner does when they have stopped waiting for the page to come back as it was. */
 const BUSY = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
@@ -58,7 +58,7 @@ function restore(left: Left): () => void {
  */
 export function ReturnFocus() {
   const path = usePathname();
-  const back = useRef(false);
+  const [back] = useState(wayBack);
   /** The page focus was last settled for: a render of the same page (or its first load) moves nothing. */
   const settled = useRef<string | null>(null);
 
@@ -75,29 +75,28 @@ export function ReturnFocus() {
       )
         return;
       leavePage(a);
-      back.current = a.hasAttribute("data-back");
+      back.leadsTo(a.hasAttribute("data-back") ? url.pathname : null);
     };
-    const onPop = () => (back.current = true);
+    const onPop = () => back.leadsTo(location.pathname);
     document.addEventListener("click", onClick, true);
     addEventListener("popstate", onPop);
     return () => {
       document.removeEventListener("click", onClick, true);
       removeEventListener("popstate", onPop);
     };
-  }, []);
+  }, [back]);
 
   useEffect(() => {
     const firstLoad = settled.current === null;
     if (settled.current === path) return;
     settled.current = path;
     if (firstLoad) return;
-    const left = back.current ? howLeft() : null;
-    back.current = false;
+    const left = back.arrived(path, location.pathname) ? howLeft() : null;
     if (left) return restore(left);
     // A new page, at the scroll Next.js set.
     const id = requestAnimationFrame(focusHeading);
     return () => cancelAnimationFrame(id);
-  }, [path]);
+  }, [path, back]);
 
   return null;
 }

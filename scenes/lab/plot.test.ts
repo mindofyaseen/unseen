@@ -228,6 +228,9 @@ describe("the Lab's diagram rules, the same for every diagram", () => {
       const wide = Math.SQRT2 * (x.max - x.min);
       const high = Math.SQRT2 * (y.max - y.min);
       const points = engineAt(doc, {}).landmarks;
+      const e = new Explorer(doc, { mode: "free" });
+      let heard = false;
+      e.on("cue", (c) => (heard ||= c.kind === "landmark"));
       for (const { at } of points)
         for (const share of [-0.012, -0.008, 0.008, 0.012])
           for (const to of [
@@ -236,14 +239,13 @@ describe("the Lab's diagram rules, the same for every diagram", () => {
           ] as [number, number][]) {
             if (to[0] < x.min || to[0] > x.max) continue;
             if (placePoint(doc.space, to).kind !== "on") continue;
-            const e = new Explorer(doc, { mode: "free" });
+            // From the far corner straight to it.
             e.command({
               type: "moveTo",
               x: at[0] > (x.min + x.max) / 2 ? x.min : x.max,
               y: at[1] > (y.min + y.max) / 2 ? y.min : y.max,
             });
-            let heard = false;
-            e.on("cue", (c) => (heard ||= c.kind === "landmark"));
+            heard = false;
             e.command({ type: "moveTo", x: to[0], y: to[1] });
             if (heard !== !!keyPointAt(points, to, doc.space))
               differ.push(

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pageErrors, shown } from "./helpers";
+import { opened, pageErrors, shown } from "./helpers";
 
 test("Explore by keyboard: start, move, stop with Escape, focus comes back", async ({ page }) => {
   const errors = pageErrors(page);
@@ -84,6 +84,8 @@ test("3D surfaces by keyboard: the field answers, and Escape leads back to the b
 
 test("Back returns focus to the link that was used", async ({ page }) => {
   await page.goto("/learn");
+  // Before the scripts are awake a link is the browser's own, and so is the way back.
+  await opened(page);
   const link = page.getByRole("link", { name: /^Start: / }).first();
   const name = (await link.getAttribute("aria-label"))!;
   await link.focus();

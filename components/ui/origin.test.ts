@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { howLeft, leavePage } from "./origin";
+import { howLeft, leavePage, wayBack } from "./origin";
 
 const kept = new Map<string, string>();
 const link = (href: string) =>
@@ -64,5 +64,31 @@ describe("where the learner came from", () => {
     leavePage();
     expect(howLeft()).toEqual({ href: null, index: -1, y: 640 });
     expect(task().title).toBe("Hear a graph");
+  });
+});
+
+describe("the page that opens as it was left", () => {
+  it("is the one Back leads to, once", () => {
+    const back = wayBack();
+    expect(back.arrived("/learn/a", "/learn/a")).toBe(false);
+    back.leadsTo("/learn");
+    expect(back.arrived("/learn", "/learn")).toBe(true);
+    expect(back.arrived("/learn/a", "/learn/a")).toBe(false);
+  });
+
+  it("is still that one when Back is pressed before the new page has got here", () => {
+    const back = wayBack();
+    back.leadsTo("/learn");
+    // The page Back was pressed on arrives late: the browser is no longer there.
+    expect(back.arrived("/learn/a", "/learn")).toBe(false);
+    expect(back.arrived("/learn", "/learn")).toBe(true);
+  });
+
+  it("is not a page reached some other way later", () => {
+    const back = wayBack();
+    // Back inside one page, for example from a part of it.
+    back.leadsTo("/learn");
+    expect(back.arrived("/explore", "/explore")).toBe(false);
+    expect(back.arrived("/learn", "/learn")).toBe(false);
   });
 });
