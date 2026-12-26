@@ -20,6 +20,32 @@ describe("curve fit repair", () => {
     expect(fitCurve(trace((x) => 3 * Math.sin((Math.PI / 2) * x) + 1, -4, 4, 80))).toMatchObject({ family: "sine", expr: "3*sin(0.5*pi*x) + 1" });
   });
 
+  it("reads every base at any height and any place on the x axis", () => {
+    const expr = (f: (x: number) => number, a: number, b: number) => fitCurve(trace(f, a, b, 60, 0.002))?.expr;
+    expect(expr((x) => 3 ** x, -2, 2)).toBe("3^x");
+    expect(expr((x) => 0.25 ** x + 5, -2, 2)).toBe("0.25^x + 5");
+    expect(expr((x) => -Math.exp(-x) + 4, -1, 4)).toBe("-exp(-x) + 4");
+    expect(expr((x) => 2 ** x + 700, 0, 9)).toBe("2^x + 700");
+    expect(expr((x) => 5 * 10 ** x, 0, 4)).toBe("5*10^x");
+    expect(expr((x) => 4 ** x, 8, 11)).toBe("4^x");
+  });
+
+  it("finds a wave with many periods", () => {
+    expect(fitCurve(trace((x) => 2 * Math.sin(3 * x) - 1, 0, 20, 400))).toMatchObject({ family: "sine", expr: "2*sin(3*x) - 1" });
+  });
+
+  it("asks for an amount of work that does not grow with the numbers on the axis", () => {
+    // Counted, not timed: how often the points are read.
+    const reads = (height: number, n = 200) => {
+      let count = 0;
+      const points = trace((x) => height * (x ** 3 - 3 * x), -2.5, 2.5, n).map(([x, y]) => new Proxy([x, y] as [number, number], { get: (p, k) => (k === "1" && count++, Reflect.get(p, k)) }));
+      expect(fitCurve(points)).toBeNull();
+      return count;
+    };
+    expect(reads(1e6)).toBeLessThan(2 * reads(1));
+    expect(reads(1, 5000) / 5000).toBeLessThan(200);
+  });
+
   it("leaves a curve alone when nothing fits closely, or when there are too few points", () => {
     expect(fitCurve(trace((x) => x ** 3 - 3 * x, -2.5, 2.5))).toBeNull();
     expect(fitCurve(trace((x) => 2 * x + 1, -4, 4, 40, 0.2))).toBeNull();

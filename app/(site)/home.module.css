@@ -1,0 +1,825 @@
+/* Home: one film from the top of the page. The picture has one place on the screen and stays there. The
+   hero's words leave with the page; the film's words are pinned beside or above the picture and fade by
+   chapter, so nothing ever slides over it. */
+.main {
+  --film-range: calc(800 * var(--svh));
+  /* The chapter rail's height. */
+  --rail: 69px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Hero: the page's first screen and the film's opening shot. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  gap: 24px;
+  align-items: center;
+  min-height: calc(100 * var(--svh) - var(--header));
+  padding: clamp(28px, 7 * var(--svh), 88px) var(--page-margin)
+    clamp(80px, 12 * var(--svh), 128px);
+  max-width: calc(var(--content) + 2 * var(--page-margin));
+  margin-inline: auto;
+}
+.heroText {
+  position: relative;
+  max-width: 34rem;
+}
+/* The picture's place. Beside the words it fills what they leave of the screen, between the header and
+   the rail, and stays there for the whole film. When the words stack (phones, tablets, half screens) it
+   comes last and has the rest of the first screen; as the words leave by the top, the film's picture
+   takes the room they give up (FilmProgress, "place"). The film frames its shots in this box, so nothing
+   jumps when the canvas takes over. */
+.plotSlot {
+  --edge: max(var(--page-margin), calc((100vw - var(--content)) / 2));
+  --column: min(34rem, calc((100vw - 2 * var(--edge) - 24px) / 2));
+  position: fixed;
+  top: var(--header);
+  right: 0;
+  bottom: var(--rail);
+  left: calc(var(--edge) + var(--column) + 24px);
+  pointer-events: none;
+}
+:global(:root[data-stage="still"]) .plotSlot {
+  display: none;
+}
+@media (max-width: 999px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    /* Nothing is kept free for the chapter rail: it is not there yet. */
+    padding: 28px var(--page-margin) 0;
+  }
+  .heroText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    max-width: none;
+  }
+  .heroText > :not(.plotSlot) {
+    max-width: 34rem;
+  }
+  .plotSlot {
+    position: relative;
+    inset: auto;
+    /* The rest of the first screen. On a short one that is not much, but the point is always in it. */
+    flex: 1 0 auto;
+    min-height: 104px;
+  }
+}
+
+/* The opening (PLAN 5b, "The opening"): first the lamp comes on in the dark, then one wave leaves it, and
+   where it has passed the words light up, the ones next to the lamp first. Only opacity and scale change,
+   so it runs smoothly beside the 3D being built, and it needs no script. */
+.lit,
+.heroText > :is(.lede, .quiet, :global(.play)) {
+  animation: light-up 440ms ease-out calc(620ms + 90ms * var(--at)) backwards;
+}
+.heroText > .lede {
+  --at: 3;
+}
+.heroText > :global(.play) {
+  --at: 4;
+}
+.heroText > .quiet {
+  --at: 5;
+}
+/* Painted once and small, then only scaled and faded, as the last wave is: a layer as large as the wave
+   becomes would cost a small phone its memory. */
+.openingWave {
+  --grown: 4.25;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40vmax;
+  height: 23.2vmax;
+  margin: -11.6vmax 0 0 -20vmax;
+  border: 1px solid #cdd7ff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 12px rgb(128 154 255 / 0.4),
+    inset 0 0 22px rgb(128 154 255 / 0.18);
+  pointer-events: none;
+  will-change: transform, opacity;
+  /* Two animations: the browser moves the wave by itself only while nothing but scale and opacity change. */
+  animation:
+    opening-wave 1200ms cubic-bezier(0.25, 0.5, 0.45, 1) 300ms both,
+    wave-gone 1ms 1500ms forwards;
+}
+:global(:root[data-lights="on"]) .openingWave {
+  border-color: var(--cobalt);
+  box-shadow: inset 0 0 22px rgb(40 60 182 / 0.09);
+}
+@keyframes light-up {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes opening-wave {
+  from {
+    opacity: 0;
+    transform: scale(0.08);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--grown));
+  }
+}
+@keyframes wave-gone {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Before the film starts (PLAN 5b): its first frame, drawn in the page until the canvas has drawn the
+   same picture; then the drawing fades. Its light softens inside the picture's box, toward the words,
+   the header and the rail, by the same measure as the film's (FilmWorld, "keepWordsClear"). */
+.first {
+  --fade: min(180px, 25%);
+  --up-and-down: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--fade)), var(--up-and-down);
+  mask-composite: intersect;
+  animation: light-up 300ms ease-out backwards;
+}
+:global(:root[data-canvas="film"]) .first {
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+/* One thousandth of the canvas height per unit, as the film's opening camera sees it. */
+.firstScene {
+  /* The line's grains beside the point: in the lamp's light, or in ink. */
+  color: #ffa468;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(200 * var(--lvh));
+  height: calc(200 * var(--lvh));
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+.grains {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.breath {
+  fill: none;
+  stroke: #9fb4ff;
+  stroke-linecap: butt;
+}
+.waveEdge {
+  stroke-width: 1.8;
+  opacity: 0.5;
+}
+.waveSoft {
+  stroke-width: 7;
+  opacity: 0.1;
+}
+.litEdge {
+  stroke-width: 3;
+  opacity: 0.85;
+}
+.litSoft {
+  stroke-width: 12;
+  opacity: 0.14;
+}
+/* The film's lamp (scenes/film/shaders.ts, "lamp"), drawn once for the page: a bead with a hotter
+   heart, a hairline of its own light and a soft light that falls away. */
+.bead {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  background:
+    radial-gradient(
+      circle,
+      #ffd9ae 0,
+      #ff9a66 3.4px,
+      #ff713f 7px,
+      #f05c2a 9.6px,
+      #dc4418 11.6px,
+      transparent 12.2px
+    ),
+    radial-gradient(
+      circle,
+      transparent 17.5px,
+      rgb(255 212 178 / 0.5) 18px 18.6px,
+      transparent 19.1px
+    ),
+    radial-gradient(
+      circle,
+      rgb(255 122 66 / 0.44) 12px,
+      rgb(255 104 48 / 0.24) 16px,
+      rgb(255 92 40 / 0.1) 22px,
+      rgb(255 90 38 / 0.03) 30px,
+      transparent 36px
+    );
+}
+/* Light mode, from the first paint: the printed point on paper and a wave of ink. */
+:global(:root:is([data-world="paper"], [data-lights="on"])) .pool {
+  display: none;
+}
+:global(:root:is([data-world="paper"], [data-lights="on"])) .firstScene {
+  color: var(--cobalt);
+}
+:global(:root:is([data-world="paper"], [data-lights="on"])) .breath {
+  stroke: var(--cobalt);
+}
+:global(:root:is([data-world="paper"], [data-lights="on"])) .bead {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--orange) 11.6px,
+    var(--ink) 12.2px 14.8px,
+    var(--paper) 15.4px
+  );
+  box-shadow:
+    0.6px 1px 1.5px rgb(20 25 50 / 0.12),
+    3px 5px 8px rgb(20 25 50 / 0.18);
+}
+@media (max-width: 999px) {
+  /* The words stand above the lamp: the wave has further to go. */
+  .openingWave {
+    --grown: 6.5;
+  }
+  /* The whole width of the screen: it only softens toward the words above and below. */
+  .first {
+    inset: 0 calc(-1 * var(--page-margin));
+    mask-image: var(--up-and-down);
+  }
+}
+/* The film's end (LastWave): the page's own ground inside the wave's edge, on it the parabola, the
+   point at its lowest place. LastWave says where everything is; each part is painted once and then only
+   moved, scaled and faded. The directory follows on this paper. */
+.last {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.last[data-on] {
+  visibility: visible;
+}
+/* A round sheet, 300 px in radius before it is scaled to the wave. */
+.sheet,
+.halo {
+  position: absolute;
+  top: -300px;
+  left: -300px;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  transform: translate(var(--at)) scale(var(--wide), var(--tall));
+  will-change: transform;
+}
+.sheet {
+  background: var(--bg);
+}
+/* The edge is the sound's light, with two ripples behind it. On paper it is ink. */
+.halo {
+  --ripple: rgb(159 180 255 / 0.3);
+  background: radial-gradient(
+    closest-side,
+    transparent 67.6%,
+    var(--ripple) 68%,
+    transparent 68.4%,
+    transparent 85.6%,
+    var(--ripple) 86%,
+    transparent 86.4%
+  );
+  box-shadow:
+    0 0 0 1px #e3e9ff,
+    0 0 60px 4px rgb(128 154 255 / 0.55),
+    inset 0 0 34px rgb(128 154 255 / 0.34);
+  opacity: var(--left);
+}
+:global(:root[data-lights="on"]) .halo {
+  --ripple: rgb(40 60 182 / 0.3);
+  box-shadow:
+    0 0 0 1px var(--cobalt),
+    inset 0 0 34px rgb(40 60 182 / 0.14);
+}
+/* In the dark the line is the film's own light. On paper it prints as the film's plate does: cobalt with a
+   light upper lip, pressed into the sheet. */
+.print {
+  position: absolute;
+  top: -351px;
+  left: -283px;
+  overflow: visible;
+  transform: translate(var(--at))
+    scale(var(--scale), calc(var(--scale) * var(--tilt)));
+  transform-origin: 50% 100%;
+}
+.print path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pressed {
+  stroke: rgb(128 154 255 / 0.5);
+  stroke-width: 14;
+  filter: blur(9px);
+}
+.inked {
+  stroke: #9fb0ff;
+  stroke-width: 8;
+}
+.lip {
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 2.4;
+}
+:global(:root[data-lights="on"]) .pressed {
+  stroke: rgb(20 25 50 / 0.16);
+  stroke-width: 10;
+  filter: none;
+  transform: translate(3px, 5px);
+}
+:global(:root[data-lights="on"]) .inked {
+  stroke: var(--cobalt);
+  stroke-width: 9;
+}
+:global(:root[data-lights="on"]) .lip {
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 1.6;
+  transform: translate(-0.8px, -2.4px);
+}
+.last .bead {
+  top: 0;
+  left: 0;
+  transform: translate(var(--at));
+}
+/* Film: the hero, then the stretch of scroll that plays the rest. Progress runs from the very top of the
+   page: scrolling the hero plays the film's first part. */
+.film {
+  position: relative;
+  /* The opening's wave runs past the edges of the screen; the page stays as wide as the screen. */
+  overflow-x: clip;
+}
+.track {
+  position: relative;
+  height: calc(100 * var(--svh) + var(--film-range));
+}
+/* The coda: a further stretch of scroll in which the point sends its last wave (PLAN 5b). With no motion
+   the finished sheet is there at once, so it only needs a short rest. */
+.coda {
+  height: calc(130 * var(--svh));
+}
+:global(:root:is([data-stage="still"], [data-motion="off"])) .coda {
+  height: calc(45 * var(--svh));
+}
+/* Where a chapter link lands: a share of the film's own scroll, which is the track less one screen, as
+   FilmProgress counts it. The place is here and not in a script, so a link to a chapter, Back and a
+   reload are the browser's own work, however slow the device is. */
+.anchor {
+  position: absolute;
+  top: calc(var(--share) * (100% - 100 * var(--dvh)));
+  left: 0;
+  width: 1px;
+  height: 1px;
+}
+/* The film's words, over the whole film: they stand where they are read and only fade. */
+.stage {
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(100 * var(--svh));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.copy {
+  --edge: max(var(--page-margin), calc((100vw - var(--content)) / 2));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px var(--edge) 96px;
+  opacity: var(--o, 0);
+  pointer-events: none;
+}
+.copy[data-active] {
+  pointer-events: auto;
+}
+.copy > * {
+  max-width: 34rem;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: var(--link);
+  font: 400 15px/22px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rule {
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  background: currentColor;
+}
+
+.display,
+.question {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+.display {
+  font-size: 88px;
+  line-height: 92px;
+}
+.question {
+  font-size: 64px;
+  line-height: 70px;
+}
+.display em,
+.question em {
+  font-style: italic;
+  color: var(--link);
+}
+
+.lede {
+  margin-top: 24px;
+  font-size: 20px;
+  line-height: 31px;
+  max-width: 30rem;
+  text-wrap: balance;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  margin-top: 16px;
+}
+/* A pair of numbers is one thing: it never breaks across lines. */
+.whole {
+  white-space: nowrap;
+}
+/* The two quiet links of the first screen: past the film, and the graph in words. */
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 28px;
+  margin-top: 8px;
+}
+.quiet > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.details[open] {
+  flex-basis: 100%;
+}
+.details summary {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  color: var(--link);
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  list-style: none;
+}
+.details summary::-webkit-details-marker {
+  display: none;
+}
+.details summary:hover {
+  text-decoration-thickness: 2px;
+}
+.details p {
+  margin-top: 4px;
+  max-width: 30rem;
+}
+
+/* The still figure: the film's opening as a picture, only where the film cannot play. */
+.still {
+  display: none;
+  justify-items: start;
+}
+:global(:root[data-stage="still"]) .still {
+  display: grid;
+}
+/* With no motion wanted (the device's setting, or Motion off in Settings) there is nothing to wait for:
+   the still figure is there from the first paint. */
+:global(:root[data-motion="off"]) .plotSlot {
+  display: none;
+}
+:global(:root[data-motion="off"]) .still {
+  display: grid;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plotSlot {
+    display: none;
+  }
+  .still {
+    display: grid;
+  }
+}
+
+/* Chapter rail: a quiet ruled index. It comes with the first chapter and leaves with the last. */
+.rail {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 0 var(--page-margin);
+  /* Its own backing, so its text reads over any frame of the film, dark or lit. */
+  background: linear-gradient(
+    to top,
+    var(--bg) 55%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 80%,
+    transparent
+  );
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 300ms ease,
+    visibility 300ms;
+}
+.rail[data-on] {
+  opacity: 1;
+  visibility: visible;
+}
+:global(:root[data-film="after"]) .rail {
+  opacity: 0;
+  visibility: hidden;
+}
+.rail ol {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 10px 0 14px;
+  max-width: var(--content);
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.rail a {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--fg-muted);
+  font-size: 16px;
+  text-decoration: none;
+}
+.rail a:hover .railTitle {
+  text-decoration: underline;
+}
+.rail a[aria-current] {
+  color: var(--fg);
+  font-weight: 700;
+}
+.rail a[aria-current] :global(.mono) {
+  color: var(--link);
+}
+.railLine {
+  position: absolute;
+  left: max(var(--page-margin), calc((100vw - var(--content)) / 2));
+  top: 0;
+  height: 2px;
+  width: calc(
+    var(--film, 0) * min(var(--content), 100vw - 2 * var(--page-margin))
+  );
+  background: var(--link);
+}
+
+/* Footer: a compact ruled directory. */
+.footer {
+  position: relative;
+  z-index: 2;
+  /* On the ground the last wave left: no edge between them. */
+  background: var(--bg);
+  padding: 32px var(--page-margin) 32px;
+}
+.footer > * {
+  max-width: var(--content);
+  margin-inline: auto;
+}
+.footerTitle {
+  font: 400 36px/42px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.footerTitle em {
+  color: var(--link);
+}
+.groups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+.groupTitle {
+  font: 400 22px/28px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.groupTitle a {
+  color: var(--fg);
+  text-decoration: none;
+}
+.groupHint {
+  margin-top: 2px;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 21px;
+}
+.groups ul,
+.colophon ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.groups ul {
+  margin-top: 8px;
+}
+.groups li a,
+.colophon a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  color: var(--fg);
+  font-size: 15px;
+  text-decoration: none;
+}
+.groups a:hover,
+.colophon a:hover {
+  text-decoration: underline;
+}
+.colophon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 24px;
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.colophon ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+/* Tablet */
+@media (max-width: 1199px) {
+  .display {
+    font-size: 68px;
+    line-height: 74px;
+  }
+  .question {
+    font-size: 52px;
+    line-height: 58px;
+  }
+  .groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Stacked (below 1000 px, where the picture beside the text would be under 360 px wide, as the
+   design plan's tablet rule says): text at the top, the picture below it. */
+@media (max-width: 999px) {
+  .copy {
+    justify-content: flex-start;
+    padding-top: 24px;
+    padding-bottom: 72px;
+  }
+}
+
+/* Phone type and controls. */
+@media (max-width: 767px) {
+  .display {
+    font-size: 48px;
+    line-height: 52px;
+  }
+  .question {
+    font-size: 38px;
+    line-height: 43px;
+  }
+  .lede {
+    margin-top: 16px;
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .main {
+    --rail: 61px;
+  }
+  .rail ol {
+    padding: 6px 0 10px;
+  }
+  .railTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .rail a[aria-current] .railTitle {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+  .footerTitle {
+    font-size: 30px;
+    line-height: 36px;
+  }
+  .groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Narrow phones */
+@media (max-width: 359px) {
+  .display {
+    font-size: 40px;
+    line-height: 45px;
+  }
+  .question {
+    font-size: 32px;
+    line-height: 37px;
+  }
+  .lede {
+    font-size: 17px;
+    line-height: 26px;
+  }
+  .eyebrow {
+    margin-bottom: 12px;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 767px) {
+  .question {
+    font-size: 30px;
+    line-height: 35px;
+  }
+  .lede {
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+
+/* Short windows beside the words (a small laptop, a phone on its side): the first screen still holds
+   the headline, the purpose and Play above the rail (Design Plan, "What appears before any scroll"). */
+@media (max-height: 719px) and (min-width: 768px) {
+  .hero {
+    padding-top: 12px;
+    padding-bottom: calc(var(--rail) + 16px);
+  }
+  .display {
+    font-size: 56px;
+    line-height: 60px;
+  }
+  .question {
+    font-size: 48px;
+    line-height: 54px;
+  }
+  .eyebrow {
+    margin-bottom: 12px;
+  }
+  .lede {
+    margin-top: 12px;
+    font-size: 18px;
+    line-height: 27px;
+  }
+}

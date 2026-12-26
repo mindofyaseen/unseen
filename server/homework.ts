@@ -1,70 +1,74 @@
 import "server-only";
-import { randomInt } from "node:crypto";
-import { gradeHomework, validateTask, verifyTactileDoc, type HomeworkAction, type HomeworkAnswer } from "@unseen/engine";
-import { parseTactileDoc, type Task, type TactileDoc } from "@unseen/tactile-schema";
+import { gradeHomework, validateTask, type GradeResult, type HomeworkAction, type HomeworkAnswer } from "@unseen/engine";
+import type { Task, TactileDoc } from "@unseen/tactile-schema";
+import { newLetterCode, withFreshCode } from "./codes";
 import { query } from "./db";
+import { ApiError, found } from "./errors";
+import { checkedDoc } from "./shapes";
 
-/** Six characters, no 0/O or 1/I, so a code read aloud or in Braille is never ambiguous. */
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const newCode = () => Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-export const isCode = (s: string) => /^[A-HJ-NP-Z2-9]{6}$/.test(s);
+/** Homework (F09): a teacher sets one task on one diagram, students answer it with a code and a name. */
 
-export type CreateResult = { ok: true; id: string; code: string } | { ok: false; status: number; error: string };
-
-export async function createAssignment(ownerId: string, input: { title: string; doc: unknown; task: Task; dueAt?: string }): Promise<CreateResult> {
-  const { rows: teacher } = await query("select 1 from public.teachers where user_id = $1", [ownerId]);
-  if (teacher.length === 0) return { ok: false, status: 403, error: "teacher_profile_required" };
-  const parsed = parseTactileDoc(input.doc);
-  if (!parsed.ok) return { ok: false, status: 400, error: "invalid_doc" };
-  const doc: TactileDoc = parsed.doc;
-  if (verifyTactileDoc(doc).summary.fail > 0) return { ok: false, status: 400, error: "doc_fails_verification" };
+/** Stores a new assignment and issues its code. */
+export async function createAssignment(ownerId: string, input: { title: string; doc: unknown; task: Task; dueAt?: string }): Promise<{ id: string; code: string }> {
+  const doc = checkedDoc(input.doc);
   const problem = validateTask(doc, input.task);
-  if (problem) return { ok: false, status: 400, error: problem };
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = newCode();
-    try {
-      const { rows } = await query<{ id: string }>(
-        `insert into public.assignments (owner_id, code, title, doc, task, due_at) values ($1, $2, $3, $4, $5, $6) returning id`,
-        [ownerId, code, input.title, JSON.stringify(doc), JSON.stringify(input.task), input.dueAt ?? null],
-      );
-      return { ok: true, id: rows[0]!.id, code };
-    } catch (error) {
-      if ((error as { code?: string }).code !== "23505") throw error; // unique violation: try another code
-    }
-  }
-  return { ok: false, status: 503, error: "code_collision" };
+  if (problem) throw new ApiError(400, "invalid_task", { body: { message: problem } });
+  return withFreshCode(newLetterCode, async (code) => {
+    const { rows } = await query<{ id: string }>(
+      `insert into public.assignments (owner_id, code, title, doc, task, due_at) values ($1, $2, $3, $4, $5, $6) returning id`,
+      [ownerId, code, input.title, JSON.stringify(doc), JSON.stringify(input.task), input.dueAt ?? null],
+    );
+    return { id: rows[0]!.id, code };
+  });
 }
 
-export interface PublicAssignment {
+interface Assignment {
+  id: string;
   title: string;
   doc: TactileDoc;
+  /** With its target, which is the answer key. */
   task: Task;
   open: boolean;
   dueAt: string | null;
 }
 
-/** What a student may see: never the owner, never other submissions. The task target is the answer key, so it is removed. */
-export async function assignmentByCode(code: string): Promise<(PublicAssignment & { id: string; fullTask: Task }) | null> {
-  const { rows } = await query<{ id: string; title: string; doc: TactileDoc; task: Task; open: boolean; due_at: Date | null }>(
-    "select id, title, doc, task, open, due_at from public.assignments where code = $1",
-    [code],
-  );
-  const r = rows[0];
-  if (!r) return null;
-  const { target: _target, ...visibleTask } = r.task; // eslint-disable-line @typescript-eslint/no-unused-vars
-  const open = r.open && (!r.due_at || r.due_at.getTime() > Date.now());
-  return { id: r.id, title: r.title, doc: r.doc, task: visibleTask as Task, fullTask: r.task, open, dueAt: r.due_at?.toISOString() ?? null };
+async function assignmentByCode(code: string): Promise<Assignment> {
+  const { rows } = await query<Omit<Assignment, "dueAt"> & { due_at: Date | null }>("select id, title, doc, task, open, due_at from public.assignments where code = $1", [code]);
+  const { due_at: due, ...a } = found(rows[0]);
+  return { ...a, open: a.open && (!due || due.getTime() > Date.now()), dueAt: due?.toISOString() ?? null };
 }
 
+/** What a student may see: never the owner, never the answer key. */
+export async function readAssignment(code: string) {
+  const { title, doc, task, open, dueAt } = await assignmentByCode(code);
+  return { title, doc, task: { kind: task.kind, prompt: task.prompt }, open, dueAt };
+}
+
+/** Grades an answer and keeps it for the teacher. The score the browser computed is never used. */
 export async function submitHomework(
-  assignment: { id: string; doc: TactileDoc; fullTask: Task },
+  code: string,
   input: { studentName: string; answer: HomeworkAnswer; actions: HomeworkAction[]; durationMs: number },
-) {
-  // The server grades again: the score the browser computed is never trusted.
-  const grade = gradeHomework(assignment.doc, assignment.fullTask, input.answer);
+): Promise<GradeResult> {
+  const a = await assignmentByCode(code);
+  if (!a.open) throw new ApiError(409, "closed");
+  const grade = gradeHomework(a.doc, a.task, input.answer);
   await query(
     `insert into public.submissions (assignment_id, student_name, answer, actions, score, feedback, duration_ms) values ($1, $2, $3, $4, $5, $6, $7)`,
-    [assignment.id, input.studentName, JSON.stringify(input.answer), JSON.stringify(input.actions), grade.score, JSON.stringify(grade), Math.round(input.durationMs)],
+    [a.id, input.studentName, JSON.stringify(input.answer), JSON.stringify(input.actions), grade.score, JSON.stringify(grade), Math.round(input.durationMs)],
   );
   return grade;
+}
+
+/**
+ * Deletes a student's submissions on one of the teacher's assignments: one submission by id, or every
+ * submission under a first name (case and spacing ignored). Returns how many.
+ */
+export async function deleteSubmissions(ownerId: string, code: string, target: { id: string } | { studentName: string }): Promise<number> {
+  const { rows } = await query<{ id: string }>(`select id from public.assignments where code = $1 and owner_id = $2`, [code, ownerId]);
+  const { id } = found(rows[0]);
+  const res =
+    "id" in target
+      ? await query(`delete from public.submissions where assignment_id = $1 and id = $2`, [id, target.id])
+      : await query(`delete from public.submissions where assignment_id = $1 and lower(btrim(student_name)) = lower(btrim($2))`, [id, target.studentName]);
+  return res.rowCount ?? 0;
 }

@@ -1,0 +1,131 @@
+/* Speak in the header: the same size in every state, so nothing beside it moves. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--outline);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font: 700 16px/22px var(--font-sans);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+/* The icon and Ask say enough where the bar is short of room; on a phone the icon does. */
+@media (max-width: 1359px) {
+  .how {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .ask {
+    display: none;
+  }
+  .button {
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+  }
+}
+.button:hover {
+  border-color: var(--fg);
+}
+/* Live only while the microphone is really on. */
+.button[data-live] {
+  border-color: var(--link);
+  background: var(--link);
+  color: var(--bg);
+}
+
+/* The strip takes no room in the page: it sticks under the header, or to the top of the screen while the
+   header is away. */
+.dock {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: 0;
+}
+:global(:root[data-bar="over"]) .dock {
+  top: var(--header);
+}
+.strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem) auto;
+  gap: 12px 24px;
+  align-items: end;
+  max-height: calc(100 * var(--svh));
+  padding: 14px var(--page-margin) 16px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--rule);
+  background: var(--bg);
+}
+.heard {
+  display: grid;
+  gap: 4px;
+  align-self: center;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.who {
+  margin-right: 8px;
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-mono);
+}
+.hint {
+  color: var(--fg-muted);
+}
+.live {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--link);
+}
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 22px;
+}
+.field input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 18px/28px var(--font-sans);
+}
+@media (max-width: 1023px) {
+  .strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .heard {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 479px) {
+  .button {
+    padding: 0 10px;
+  }
+}

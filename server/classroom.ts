@@ -1,22 +1,21 @@
 import "server-only";
-import { randomBytes, randomInt } from "node:crypto";
-import { verifyTactileDoc } from "@unseen/engine";
-import { parseTactileDoc, type TactileDoc } from "@unseen/tactile-schema";
-import type { ClassEvent, ClassSnapshot, EventsConnection, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
+import { randomBytes } from "node:crypto";
+import type { TactileDoc } from "@unseen/tactile-schema";
+import type { ClassEvent, ClassSnapshot, CreateResponse, JoinResponse, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
+import { newDigitCode, withFreshCode } from "./codes";
 import { query } from "./db";
-import { channelPath, eventsConfig, publish } from "./realtime";
+import { ApiError, found } from "./errors";
+import { LIMITS, enforce, visitor } from "./guard";
+import { connectionFor, publish } from "./realtime";
+import { checkedDoc } from "./shapes";
 
 /**
  * Live Inclusive Classroom (F10). Postgres holds the state; AppSync Events pushes changes.
  * Queries run as amplify_admin (RLS does not filter them), so every function checks the caller.
  */
 
-const newChannel = () => randomBytes(16).toString("hex");
-const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
-
-interface Row {
+interface Room {
   id: string;
-  owner_id: string;
   code: string;
   channel: string;
   teacher_channel: string;
@@ -28,9 +27,10 @@ interface Row {
   message: string | null;
 }
 
-const COLUMNS = "id, owner_id, code, channel, teacher_channel, title, doc, params, version, open, message";
+const COLUMNS = "id, code, channel, teacher_channel, title, doc, params, version, open, message";
+const LIVE = "open and expires_at > now()";
 
-export const snapshotOf = (r: Row): ClassSnapshot => ({
+const snapshotOf = (r: Room): ClassSnapshot => ({
   code: r.code,
   title: r.title,
   doc: r.doc,
@@ -40,156 +40,155 @@ export const snapshotOf = (r: Row): ClassSnapshot => ({
   message: r.message,
 });
 
-export function connectionFor(channel: string): EventsConnection | null {
-  const cfg = eventsConfig();
-  return cfg ? { ...cfg, channel: channelPath(channel) } : null;
-}
+const newChannel = () => randomBytes(16).toString("hex");
 
-export type Result<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
-
-function checkDoc(input: unknown): Result<TactileDoc> {
-  const parsed = parseTactileDoc(input);
-  if (!parsed.ok) return { ok: false, status: 400, error: "invalid_doc" };
-  if (verifyTactileDoc(parsed.doc).summary.fail > 0) return { ok: false, status: 400, error: "doc_fails_verification" };
-  return { ok: true, value: parsed.doc };
-}
-
-export async function createClassroom(ownerId: string, input: { title: string; doc: unknown }): Promise<Result<Row>> {
-  const { rows: teacher } = await query("select 1 from public.teachers where user_id = $1", [ownerId]);
-  if (teacher.length === 0) return { ok: false, status: 403, error: "teacher_profile_required" };
-  const doc = checkDoc(input.doc);
-  if (!doc.ok) return doc;
-  // A teacher runs one live class at a time: starting a new one closes the old ones.
-  await closeExpired();
-  const { rows: old } = await query<{ channel: string; version: number }>(
-    "update public.classrooms set open = false, version = version + 1 where owner_id = $1 and open returning channel, version",
+/** Ends every open class of a teacher and tells its students. Classes past their time end too, which frees their codes. */
+export async function endClasses(ownerId: string): Promise<void> {
+  const { rows } = await query<{ channel: string; version: number }>(
+    "update public.classrooms set open = false, version = version + 1 where open and (owner_id = $1 or expires_at <= now()) returning channel, version",
     [ownerId],
   );
-  for (const o of old) await publish(o.channel, [{ type: "end", version: o.version } satisfies ClassEvent]);
-  for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      const { rows } = await query<Row>(
-        `insert into public.classrooms (owner_id, code, channel, teacher_channel, title, doc) values ($1, $2, $3, $4, $5, $6) returning ${COLUMNS}`,
-        [ownerId, newCode(), newChannel(), newChannel(), input.title, JSON.stringify(doc.value)],
-      );
-      return { ok: true, value: rows[0]! };
-    } catch (error) {
-      if ((error as { code?: string }).code !== "23505") throw error; // code taken by an open class: try another
-    }
-  }
-  return { ok: false, status: 503, error: "code_collision" };
+  await Promise.all(rows.map((r) => publish(r.channel, { type: "end", version: r.version })));
 }
 
-/** Classes left open past their expiry are closed, which frees their codes. */
-async function closeExpired() {
-  await query("update public.classrooms set open = false where open and expires_at < now()");
+/** Starts a class. A teacher runs one at a time, so the ones still open end first. */
+export async function createClassroom(ownerId: string, input: { title: string; doc: unknown }): Promise<CreateResponse> {
+  const doc = JSON.stringify(checkedDoc(input.doc));
+  await endClasses(ownerId);
+  // Codes are unique among open classes, and there are a million of them.
+  const room = await withFreshCode(newDigitCode, async (code) => {
+    const { rows } = await query<Room>(
+      `insert into public.classrooms (owner_id, code, channel, teacher_channel, title, doc) values ($1, $2, $3, $4, $5, $6) returning ${COLUMNS}`,
+      [ownerId, code, newChannel(), newChannel(), input.title, doc],
+    );
+    return rows[0]!;
+  });
+  return { id: room.id, code: room.code, snapshot: snapshotOf(room), events: connectionFor(room.teacher_channel) };
 }
 
-/** The open class with this code, or null. */
-export async function classroomByCode(code: string): Promise<Row | null> {
-  const { rows } = await query<Row>(`select ${COLUMNS} from public.classrooms where code = $1 and open and expires_at > now()`, [code]);
-  return rows[0] ?? null;
-}
+/* ---------------------------------------------------------------- students */
 
-/** The newest class with this code that the teacher owns, open or not. */
-async function ownedByCode(ownerId: string, code: string): Promise<Row | null> {
-  const { rows } = await query<Row>(
-    `select ${COLUMNS} from public.classrooms where code = $1 and owner_id = $2 order by created_at desc limit 1`,
-    [code, ownerId],
+const JOINED = "unseen_class";
+
+/** The class this browser joined, kept where page scripts cannot read it. */
+export const joinedCookie = (channel: string) => `${JOINED}=${channel}; Path=/api/classrooms; Max-Age=14400; HttpOnly; Secure; SameSite=Strict`;
+
+const joinedChannel = (request: Request) => new RegExp(`(?:^|;\\s*)${JOINED}=([0-9a-f]{32})(?:;|$)`).exec(request.headers.get("cookie") ?? "")?.[1] ?? null;
+
+/**
+ * The open class a student's request names by its code. A browser that joined the class may ask as often
+ * as it needs, also after the class ended. Any other request may be a guess at a code and counts as one,
+ * so nobody can try codes at speed (WA-1).
+ */
+export async function openClass(request: Request, code: string): Promise<Room> {
+  const who = visitor(request);
+  await enforce(who, LIMITS.classStudent);
+  const channel = joinedChannel(request);
+  const { rows } = await query<Room & { live: boolean }>(
+    `select ${COLUMNS}, (${LIVE}) as live from public.classrooms where code = $1 and ((${LIVE}) or channel = $2) order by live desc`,
+    [code, channel],
   );
-  return rows[0] ?? null;
+  if (!rows.some((r) => r.channel === channel)) await enforce(who, LIMITS.classJoin);
+  return found(rows.find((r) => r.live));
 }
+
+export const readClass = async (request: Request, code: string): Promise<ClassSnapshot> => snapshotOf(await openClass(request, code));
+
+/** A student joins with the code and a name. `channel` belongs in the browser's cookie. */
+export async function joinClass(request: Request, code: string, name: string): Promise<{ channel: string; answer: JoinResponse }> {
+  await enforce(visitor(request), LIMITS.classJoin);
+  const { rows } = await query<Room>(`select ${COLUMNS} from public.classrooms where code = $1 and ${LIVE}`, [code]);
+  const room = found(rows[0]);
+  await signal(room, name, "joined");
+  return { channel: room.channel, answer: { snapshot: snapshotOf(room), events: connectionFor(room.channel) } };
+}
+
+/** A student tells the teacher something: joined, found it, needs help or left. */
+export async function signal(room: Room, name: string, kind: SignalKind): Promise<void> {
+  const { rows } = await query<{ id: string; created_at: Date }>(
+    "insert into public.classroom_signals (classroom_id, student_name, kind) values ($1, $2, $3) returning id, created_at",
+    [room.id, name, kind],
+  );
+  const r = rows[0]!;
+  await publish(room.teacher_channel, { type: "signal", id: Number(r.id), name, kind, at: r.created_at.toISOString() });
+}
+
+/* ---------------------------------------------------------------- the teacher */
 
 export interface Change {
   params?: Record<string, number>;
   doc?: unknown;
   title?: string;
   message?: string;
-  end?: boolean;
+  end?: true;
 }
 
-/** The teacher changes the class. Saves first (the snapshot is the truth), then publishes. */
+/** The one event that tells the students about a change. Several changes at once are a "doc": read everything again. */
+function eventFor(change: Change, room: Pick<Room, "version" | "params">): ClassEvent {
+  const { version } = room;
+  if (change.end) return { type: "end", version };
+  if (change.message !== undefined && !change.params && change.doc === undefined && !change.title) return { type: "message", version, text: change.message };
+  if (change.params && change.message === undefined && change.doc === undefined && !change.title) return { type: "params", version, values: room.params };
+  return { type: "doc", version };
+}
+
 /**
- * Apply a teacher's change. Latency matters (a slider should feel instant), so:
- * the rate limit check (`gate`) runs alongside the class lookup, and the snapshot write runs
- * alongside the publish instead of before it. If the write fails after the publish, the teacher
- * gets an error, and the class heals on the next change (a repeated version is ignored once).
+ * The teacher changes the class: one statement checks the owner, changes the class and counts its
+ * version up, so two changes at the same time cannot undo each other or share a version. Then the
+ * students are told. A slider should feel instant, so nothing else is read or written.
+ *
+ * Values are held to the range of their parameter, and a new diagram starts with its own values.
+ * The answer carries the diagram only when the diagram or the title changed.
  */
-export async function changeClassroom(
-  ownerId: string,
-  code: string,
-  change: Change,
-  gate: Promise<boolean> = Promise.resolve(true),
-  lap: (name: string) => void = () => {},
-): Promise<Result<ClassSnapshot>> {
-  const [room, allowed] = await Promise.all([ownedByCode(ownerId, code), gate]);
-  lap("lookup");
-  if (!allowed) return { ok: false, status: 429, error: "rate_limited" };
-  if (!room) return { ok: false, status: 404, error: "not_found" };
-  if (!room.open) return { ok: false, status: 409, error: "closed" };
-
-  let doc = room.doc;
-  let params = room.params;
-  let title = room.title;
-  let message = room.message;
-  const events: ClassEvent[] = [];
-  let version = room.version + 1;
-
-  if (change.doc !== undefined) {
-    const checked = checkDoc(change.doc);
-    if (!checked.ok) return checked;
-    doc = checked.value;
-    params = {};
-    if (change.title) title = change.title;
-    events.push({ type: "doc", version });
+export async function changeClassroom(ownerId: string, code: string, change: Change, lap: (name: string) => void = () => {}): Promise<Omit<ClassSnapshot, "doc"> & { doc?: TactileDoc }> {
+  const doc = change.doc === undefined ? null : JSON.stringify(checkedDoc(change.doc));
+  const { rows } = await query<Omit<Room, "doc"> & { doc: TactileDoc | null }>(
+    `update public.classrooms c set
+       doc = coalesce($3::jsonb, c.doc),
+       title = coalesce($4::text, c.title),
+       message = coalesce($5::text, c.message),
+       params = case when $3::jsonb is null then c.params else '{}'::jsonb end || coalesce((
+         select jsonb_object_agg(p.id, least(p.max, greatest(p.min, v.value::float8)))
+           from jsonb_to_recordset(coalesce($3::jsonb, c.doc) -> 'params') as p (id text, min float8, max float8)
+           join jsonb_each_text($6::jsonb) as v (id, value) on v.id = p.id), '{}'::jsonb),
+       open = not $7::boolean,
+       version = c.version + 1
+     where c.code = $1 and c.owner_id = $2 and c.open and c.expires_at > now()
+     returning id, code, channel, teacher_channel, title, params, version, open, message,
+       case when $3::jsonb is not null or $4::text is not null then doc end as doc`,
+    [code, ownerId, doc, change.title ?? null, change.message ?? null, JSON.stringify(change.params ?? {}), change.end ?? false],
+  );
+  lap("write");
+  const room = rows[0];
+  if (!room) {
+    const { rows: ended } = await query("select 1 from public.classrooms where code = $1 and owner_id = $2 limit 1", [code, ownerId]);
+    found(ended.length);
+    throw new ApiError(409, "closed");
   }
-  if (change.params) {
-    const next = { ...params };
-    for (const [id, value] of Object.entries(change.params)) {
-      const p = doc.params.find((x) => x.id === id);
-      if (!p || !Number.isFinite(value)) return { ok: false, status: 400, error: `unknown_param:${id}` };
-      next[id] = Math.min(p.max, Math.max(p.min, value));
-    }
-    params = next;
-    events.push({ type: "params", version, values: next });
-  }
-  if (change.message !== undefined) {
-    message = change.message;
-    events.push({ type: "message", version, text: change.message });
-  }
-  if (change.end) events.push({ type: "end", version });
-  if (events.length === 0) version = room.version;
-
-  await Promise.all([
-    query(
-      "update public.classrooms set doc = $2, params = $3, title = $4, message = $5, version = $6, open = $7 where id = $1",
-      [room.id, JSON.stringify(doc), JSON.stringify(params), title, message, version, !change.end],
-    ).then(() => lap("write")),
-    publish(room.channel, events, lap).then(() => lap("publish")),
-  ]);
-  return { ok: true, value: { ...snapshotOf(room), doc, params, title, message, version, open: !change.end } };
+  await publish(room.channel, eventFor(change, room), lap);
+  const { doc: newDoc, ...rest } = room;
+  return { code: rest.code, title: rest.title, params: rest.params, version: rest.version, open: rest.open, message: rest.message, ...(newDoc ? { doc: newDoc } : {}) };
 }
 
-/** A student signals the teacher (joined, found it, needs help, left). */
-export async function signal(room: Row, name: string, kind: SignalKind): Promise<void> {
-  const { rows } = await query<{ id: string; created_at: Date }>(
-    "insert into public.classroom_signals (classroom_id, student_name, kind) values ($1, $2, $3) returning id, created_at",
-    [room.id, name, kind],
+/** What students told the teacher after a given signal, oldest first. For a teacher whose connection dropped. */
+export async function signalsSince(ownerId: string, code: string, afterId: number): Promise<TeacherEvent[]> {
+  const { rows } = await query<{ id: string | null; student_name: string; kind: SignalKind; created_at: Date }>(
+    `select s.id, s.student_name, s.kind, s.created_at
+       from (select id from public.classrooms where code = $1 and owner_id = $2 order by created_at desc limit 1) c
+       left join public.classroom_signals s on s.classroom_id = c.id and s.id > $3
+      order by s.id limit 200`,
+    [code, ownerId, afterId],
   );
-  const r = rows[0]!;
-  await publish(room.teacher_channel, [{ type: "signal", id: Number(r.id), name, kind, at: r.created_at.toISOString() } satisfies TeacherEvent]);
+  found(rows.length);
+  return rows.filter((r) => r.id !== null).map((r) => ({ type: "signal", id: Number(r.id), name: r.student_name, kind: r.kind, at: r.created_at.toISOString() }));
 }
 
-/** Polling fallback for the teacher: signals after a given id. */
-export async function signalsSince(ownerId: string, code: string, afterId: number): Promise<Result<TeacherEvent[]>> {
-  const room = await ownedByCode(ownerId, code);
-  if (!room) return { ok: false, status: 404, error: "not_found" };
-  const { rows } = await query<{ id: string; student_name: string; kind: SignalKind; created_at: Date }>(
-    "select id, student_name, kind, created_at from public.classroom_signals where classroom_id = $1 and id > $2 order by id limit 200",
-    [room.id, afterId],
+/** Privacy (ADR-023): deletes a class with every signal its students sent, and tells the students that it ended. */
+export async function deleteClassroom(ownerId: string, code: string): Promise<number> {
+  const { rows } = await query<{ channel: string; version: number; open: boolean }>(
+    "delete from public.classrooms where code = $1 and owner_id = $2 returning channel, version, open",
+    [code, ownerId],
   );
-  return {
-    ok: true,
-    value: rows.map((r) => ({ type: "signal", id: Number(r.id), name: r.student_name, kind: r.kind, at: r.created_at.toISOString() })),
-  };
+  await Promise.all(rows.filter((r) => r.open).map((r) => publish(r.channel, { type: "end", version: r.version + 1 })));
+  return found(rows.length);
 }

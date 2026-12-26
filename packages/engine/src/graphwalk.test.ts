@@ -117,3 +117,33 @@ describe("walk mode in the Explorer (F19)", () => {
     expect(canWalk(collatz)).toBe(true);
   });
 });
+
+describe("what counts as a tree", () => {
+  const net = (labels: Record<string, string>, arrows: [string, string][]) =>
+    new GraphWalk({
+      ...tree,
+      elements: [
+        ...Object.entries(labels).map(([id, label], i) => ({ id, type: "node" as const, at: [i, -i] as [number, number], label })),
+        ...arrows.map(([from, to]) => ({ id: `${from}-${to}`, type: "edge" as const, from, to, directed: true })),
+      ],
+    });
+
+  it("is not a lone node beside a loop", () => {
+    const w = net({ d: "D", a: "A", b: "B", c: "C" }, [["a", "b"], ["b", "c"], ["c", "a"]]);
+    expect(w.isTree).toBe(false);
+    expect(w.outline()).toContain("4 nodes and 3 connections");
+  });
+
+  it("starts at its root, whatever the labels say", () => {
+    const w = net({ r: "Root", s: "Start date", t: "End date" }, [["r", "s"], ["r", "t"]]);
+    expect(w.current.label).toBe("Root");
+  });
+
+  it("does not call a node with children a leaf when the way up is chosen", () => {
+    const w = new GraphWalk(tree);
+    w.follow(); // B has children D and E, then the way back to A
+    w.select(1);
+    w.select(1);
+    expect(w.follow()).toEqual({ text: "That way leads back to the parent. Up goes there.", moved: false });
+  });
+});

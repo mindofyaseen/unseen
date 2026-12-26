@@ -6,21 +6,27 @@
  */
 export { compileExpr, parseExpr, tryCompileExpr, ExprError, type CompiledExpr, type ExprNode, type Scope } from "./expr";
 export {
+  byPlace,
+  curveStrokes,
+  curvesOf,
   deriveFunctionLandmarks,
   findExtrema,
   findIntersections,
   findRoots,
   functionOf,
+  keyPoints,
   paramScope,
   roundTo,
   sample,
   speakNumber,
+  speakOn,
+  speakPlace,
   speakPoint,
+  type Curve,
   type Fn1,
 } from "./analysis";
 export {
   DEFAULT_SONIFY,
-  diagonal,
   frequencyToY,
   gridCrossings,
   normalizedDistance,
@@ -65,11 +71,12 @@ export {
 } from "./questions";
 export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, type Layer, type SoundId, type SoundSpec } from "./sounds";
 export { circuitLandmarks, parseValue, solveCircuit, speakQuantity, type CircuitSolution, type ComponentResult } from "./circuit";
-export { docFromBarChart, docFromTree, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
+export { docFromBarChart, docFromTree, letterName, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
 export { extractValue, repairTactileDoc, type RepairAction, type RepairOptions, type RepairResult } from "./repair";
 export { processTactileDoc } from "./process";
 export { PRESET_CATEGORIES, presetById, presets, type Preset, type PresetCategory } from "./presets";
 export {
+  HOMEWORK_LIMITS,
   HomeworkSession,
   buildReplay,
   gradeHomework,

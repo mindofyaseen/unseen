@@ -1,8 +1,12 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Unseen operations: a scheduled health ping that keeps the Amplify Gen 3 backend from pausing
-  (the free plan pauses a backend after 7 idle days) and alarms when the site is unhealthy.
-  Event Function (On-Demand) triggered by EventBridge Scheduler. See F23 and ADR-007.
+  (the free plan pauses a backend after 7 idle days), alarms on what stops the site or its data
+  rules and the account budget. Everything goes to one alert topic. See F23, ADR-007 and ADR-070.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 
 Parameters:
   AppName:
@@ -27,8 +31,26 @@ Parameters:
     Default: "0"
     AllowedPattern: "^[0-9]+$"
     Description: Monthly AWS cost budget in USD for the whole account (WA-7). Set it in one stack only; 0 means no budget from this stack.
+  StorageAlarmBytes:
+    Type: Number
+    Default: 536870912 # 512 MiB
+    Description: >
+      Database size that raises an alarm. The free plan allows 1 GiB for one environment and pauses the
+      whole backend, both environments, when it is reached.
+  KeyReminderAt:
+    Type: String
+    Default: "2027-11-01T09:00:00"
+    AllowedPattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+    Description: When to remind the owner to renew the AppSync key (UTC), a month before EventsApiKeyExpires in environment.yaml.
+
+Mappings:
+  # The backend branch of each environment, as "aws cloudwatch list-metrics" names it.
+  Backend:
+    preview: { Branch: source-upload }
+    production: { Branch: production }
 
 Conditions:
+  IsProduction: !Equals [!Ref EnvName, production]
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
   HasBudget: !Not [!Equals [!Ref MonthlyBudgetUsd, "0"]]
 
@@ -73,7 +95,9 @@ Resources:
       Architectures: [arm64]
       Handler: index.handler
       MemorySize: 128
-      Timeout: 30
+      # Longer than any answer of the site (60 seconds at most): the first pings of a day also delete
+      # expired data and prepare narration, and a slow ping is not an outage.
+      Timeout: 65
       Role: !GetAtt PingerRole.Arn
       Environment:
         Variables:
@@ -87,7 +111,7 @@ Resources:
             const started = Date.now();
             let healthy = 0, status = 0, body = "";
             try {
-              const res = await fetch(process.env.HEALTH_URL, { signal: AbortSignal.timeout(25000), headers: { "user-agent": "unseen-pinger" } });
+              const res = await fetch(process.env.HEALTH_URL, { signal: AbortSignal.timeout(60000), headers: { "user-agent": "unseen-pinger" } });
               status = res.status;
               body = (await res.text()).slice(0, 500);
               healthy = res.ok ? 1 : 0;
@@ -126,6 +150,25 @@ Resources:
               - Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt Pinger.Arn
+        - PolicyName: send-reminder
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertTopic
+        - PolicyName: keep-logs-30-days
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: logs:PutRetentionPolicy
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local:*"
+                  - !If
+                    - IsProduction
+                    - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplifygen3/${AppName}/build:*"
+                    - !Ref AWS::NoValue
 
   Schedule:
     Type: AWS::Scheduler::Schedule
@@ -141,13 +184,60 @@ Resources:
           MaximumRetryAttempts: 2
           MaximumEventAgeInSeconds: 3600
 
-  # WA-5: the alarm tells someone. Budgets may publish here too (WA-7).
+  # The browser's AppSync key lives 365 days at most. When it ends, live classes fall back to polling
+  # every 2 seconds and nothing else says so.
+  KeyReminder:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub "${AppName}-${EnvName}-renew-events-key"
+      Description: Reminds the owner to renew the AppSync Events key before live classes lose it.
+      ScheduleExpression: !Sub "at(${KeyReminderAt})"
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !Ref AlertTopic
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: !Sub >-
+          The AppSync key of ${AppName} ${EnvName} ends in about a month. Deploy infra/environment.yaml with a later
+          EventsApiKeyExpires, set UNSEEN_EVENTS_API_KEY to the stack's EventsApiKeyValue, deploy the app and move
+          KeyReminderAt in infra/ops.yaml.
+
+  # Application and build logs are kept 30 days. The platform creates their groups with no end date and
+  # has no setting for it, and a stack cannot own a group it did not create. So the rule is set again
+  # every day, which also covers a group the platform makes later. The platform itself keeps access,
+  # firewall and database logs 7 days.
+  RuntimeLogRetention:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub "${AppName}-${EnvName}-runtime-log-retention"
+      Description: Keeps the application logs of this environment 30 days.
+      ScheduleExpression: rate(1 day)
+      FlexibleTimeWindow: { Mode: FLEXIBLE, MaximumWindowInMinutes: 60 }
+      Target:
+        Arn: arn:aws:scheduler:::aws-sdk:cloudwatchlogs:putRetentionPolicy
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: !Sub '{"LogGroupName":"/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local","RetentionInDays":30}'
+
+  # One build log group for the whole app, so one stack looks after it.
+  BuildLogRetention:
+    Type: AWS::Scheduler::Schedule
+    Condition: IsProduction
+    Properties:
+      Name: !Sub "${AppName}-build-log-retention"
+      Description: Keeps the build logs of the app 30 days.
+      ScheduleExpression: rate(1 day)
+      FlexibleTimeWindow: { Mode: FLEXIBLE, MaximumWindowInMinutes: 60 }
+      Target:
+        Arn: arn:aws:scheduler:::aws-sdk:cloudwatchlogs:putRetentionPolicy
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: !Sub '{"LogGroupName":"/aws/amplifygen3/${AppName}/build","RetentionInDays":30}'
+
+  # WA-5: the alarms tell someone. Budgets may publish here too (WA-7).
   AlertTopic:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: !Sub "${AppName}-${EnvName}-alerts"
-      # Not encrypted with the AWS managed key on purpose: alarms, budgets and EventBridge cannot
-      # publish to a topic that uses it. Alerts carry no personal data (an alarm name and a state).
+      # Not encrypted with the AWS managed key on purpose: alarms and budgets cannot publish to a topic
+      # that uses it. Alerts carry no personal data (an alarm name and a state).
 
   AlertTopicPolicy:
     Type: AWS::SNS::TopicPolicy
@@ -159,13 +249,6 @@ Resources:
           - Sid: AlarmsPublish
             Effect: Allow
             Principal: { Service: cloudwatch.amazonaws.com }
-            Action: sns:Publish
-            Resource: !Ref AlertTopic
-            Condition:
-              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
-          - Sid: EventsPublish
-            Effect: Allow
-            Principal: { Service: events.amazonaws.com }
             Action: sns:Publish
             Resource: !Ref AlertTopic
             Condition:
@@ -216,6 +299,98 @@ Resources:
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # One full database pauses the backend of both environments, so preview has this alarm too. The
+  # limits in the database itself (ADR-068) refuse new rows at 750 MB, well before the pause.
+  StorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${EnvName}-database-storage"
+      AlarmDescription: The database is over half of the free plan's 1 GiB. Find the table that grows (docs/ops/RUNBOOK.md) or move to a larger plan.
+      Namespace: AWS/AmplifyGen3
+      MetricName: DatabaseStorageBytes
+      Dimensions:
+        - { Name: AppName, Value: !Ref AppName }
+        - { Name: EnvironmentName, Value: !Ref EnvName }
+        - { Name: Branch, Value: !FindInMap [Backend, !Ref EnvName, Branch] }
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: !Ref StorageAlarmBytes
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # The daily job that deletes expired data (ADR-066) only writes a log line when it fails, so the
+  # promise of the Privacy page could break without a sign.
+  RetentionFailures:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub "/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local"
+      FilterPattern: '?"cleanup failed" ?"maintenance failed"'
+      MetricTransformations:
+        - MetricNamespace: Unseen
+          MetricName: !Sub "RetentionFailures-${EnvName}"
+          MetricValue: "1"
+
+  RetentionAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${EnvName}-retention"
+      AlarmDescription: The daily deletion of expired data failed. Personal data is kept longer than the Privacy page says until it works again.
+      Namespace: Unseen
+      MetricName: !Sub "RetentionFailures-${EnvName}"
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # What visitors feel, from metrics the platform already keeps, so no extra ping has to wake the
+  # database. Production only: on preview every experiment would send an email.
+  SiteErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsProduction
+    Properties:
+      AlarmName: !Sub "${AppName}-${EnvName}-site-errors"
+      AlarmDescription: The site answered 5 or more requests with a server error in 15 minutes.
+      Namespace: AWS/AmplifyGen3
+      MetricName: Web5xxErrors
+      Dimensions:
+        - { Name: AppName, Value: !Ref AppName }
+        - { Name: EnvironmentName, Value: !Ref EnvName }
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  BackendErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsProduction
+    Properties:
+      AlarmName: !Sub "${AppName}-${EnvName}-backend-errors"
+      AlarmDescription: Sign-in or the Data API answered 5 or more requests with a server error in 15 minutes.
+      Namespace: AWS/AmplifyGen3
+      MetricName: Backend5xxErrors
+      Dimensions:
+        - { Name: AppName, Value: !Ref AppName }
+        - { Name: EnvironmentName, Value: !Ref EnvName }
+        - { Name: Branch, Value: !FindInMap [Backend, !Ref EnvName, Branch] }
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertTopic]
       OKActions: [!Ref AlertTopic]
 

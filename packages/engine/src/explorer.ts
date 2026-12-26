@@ -1,12 +1,28 @@
-import type { Element, Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { deriveFunctionLandmarks, functionOf, paramScope, speakNumber, speakPoint, type Fn1 } from "./analysis";
+import type {
+  Element,
+  Landmark,
+  TactileDoc,
+  Vec2,
+} from "@unseen/tactile-schema";
+import {
+  byPlace,
+  crossesZero,
+  curveStrokes,
+  curvesOf,
+  keyPoints,
+  speakOn,
+  speakPlace,
+  tidy,
+  type Curve,
+} from "./analysis";
 import { Emitter } from "./emitter";
+import { tryCompileExpr } from "./expr";
 import { GraphWalk, canWalk, sentence } from "./graphwalk";
 import {
   DEFAULT_SONIFY,
   clamp,
-  diagonal,
   gridCrossings,
+  normalizedDistance,
   proximityGain,
   xToPan,
   yToFrequency,
@@ -71,29 +87,40 @@ export type Command =
 
 export interface ExplorerOptions {
   mode?: ExplorerMode;
-  /** Speak and chime when a landmark is reached. Off in the Blindfold Challenge. */
+  /**
+   * Speak and chime when a landmark is reached, and include the narration summary in Describe. Off
+   * in the Blindfold Challenge and in a task that asks for a feature: then Describe stays neutral
+   * (title, ranges and parts), so it never says the answer.
+   */
   announceLandmarks?: boolean;
   /** Normal step as a fraction of the x range. */
   stepFraction?: number;
   sonify?: SonifyConfig;
+  /** Slider values to open with, kept inside each slider's range. The others start as the document says. */
+  params?: Readonly<Record<string, number>>;
 }
 
-interface Traceable {
-  id: string;
-  label: string;
-  f: Fn1;
-  a: number;
-  b: number;
-  timbre: Timbre;
-}
+type Traceable = Curve & { timbre: Timbre };
 
+/** An element as the ear finds it in free mode. */
 interface Shape {
-  id: string;
-  label: string;
-  /** Polyline approximating the element (one point for points, nodes and labels). */
-  points: Vec2[];
+  el: Element;
+  /** Its strokes: x, y, x, y and so on, with NaN between two strokes. A dot is a single point. */
+  outline: Float64Array;
   timbre: Timbre;
 }
+
+/** A shape and how far it is from the cursor, as a share of the plot's diagonal. */
+interface Hit {
+  shape: Shape;
+  distance: number;
+}
+
+/** Reaching a key point: within 1 percent of the plot. */
+const REACH = 0.01;
+/** The most facts told in one message about points passed on the way. */
+const MOST_TOLD = 4;
+const STEP: Record<StepScale, number> = { fine: 0.2, normal: 1, coarse: 5 };
 
 const TIMBRES: readonly Timbre[] = ["sine", "triangle", "square", "sawtooth"];
 const COMPONENT_TIMBRE: Record<string, Timbre> = {
@@ -105,20 +132,24 @@ const COMPONENT_TIMBRE: Record<string, Timbre> = {
 };
 
 function timbreOf(el: Element, index: number): Timbre {
-  if (el.sound && (TIMBRES as readonly string[]).includes(el.sound)) return el.sound as Timbre;
-  if (el.type === "edge" && el.component) return COMPONENT_TIMBRE[el.component] ?? "sine";
+  if (el.sound && (TIMBRES as readonly string[]).includes(el.sound))
+    return el.sound as Timbre;
+  if (el.type === "edge" && el.component)
+    return COMPONENT_TIMBRE[el.component] ?? "sine";
   return TIMBRES[index % TIMBRES.length]!;
 }
 
-function describeElement(el: Element): string {
+function describeElement(el: Element, isCircuit: boolean): string {
   const name = el.label ?? el.id;
   switch (el.type) {
     case "function":
       return `${name}, a curve`;
     case "edge":
-      return el.component ? `${name}, ${el.component}${el.value ? ` ${el.value}` : ""}` : `${name}, a connection`;
+      return el.component
+        ? `${name}, ${el.component}${el.value ? ` ${el.value}` : ""}`
+        : `${name}, a connection`;
     case "node":
-      return `${name}, a junction`;
+      return `${name}, a ${isCircuit ? "junction" : "node"}`;
     case "label":
       return `label: ${el.text}`;
     default:
@@ -126,21 +157,107 @@ function describeElement(el: Element): string {
   }
 }
 
-function distanceToPolyline(p: Vec2, pts: Vec2[]): number {
-  if (pts.length === 1) return Math.hypot(p[0] - pts[0]![0], p[1] - pts[0]![1]);
-  let best = Infinity;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, ay] = pts[i]!;
-    const [bx, by] = pts[i + 1]!;
-    if (![ax, ay, bx, by].every(Number.isFinite)) continue;
+/** The strokes of everything but a curve given by a formula; null for an edge without its nodes. */
+function strokesOf(
+  el: Exclude<Element, { type: "function" }>,
+  nodes: ReadonlyMap<string, Vec2>,
+): readonly Vec2[] | null {
+  switch (el.type) {
+    case "curve":
+      return el.closed ? [...el.points, el.points[0]!] : el.points;
+    case "polygon":
+    case "region":
+      return [...el.points, el.points[0]!];
+    case "segment":
+      return [el.from, el.to];
+    case "edge": {
+      const from = nodes.get(el.from);
+      const to = nodes.get(el.to);
+      return from && to ? [from, to] : null;
+    }
+    case "point":
+    case "node":
+    case "label":
+      return [el.at];
+  }
+}
+
+function outlineOf(strokes: readonly (readonly Vec2[])[]): Float64Array {
+  return Float64Array.from(
+    strokes.flatMap((stroke, i) => [
+      ...(i ? [Number.NaN, Number.NaN] : []),
+      ...stroke.flat(),
+    ]),
+  );
+}
+
+/** Distance from a point to an outline, as a share of the plot's diagonal (see normalizedDistance). */
+function distanceTo(
+  [px, py]: Vec2,
+  outline: Float64Array,
+  { x, y }: TactileDoc["space"],
+): number {
+  const kx = 1 / (x.max - x.min);
+  const ky = 1 / (y.max - y.min);
+  // Measured from the point itself: each corner of the outline as seen from it.
+  let ax = (outline[0]! - px) * kx;
+  let ay = (outline[1]! - py) * ky;
+  let best = ax * ax + ay * ay;
+  for (let i = 2; i < outline.length; i += 2) {
+    const bx = (outline[i]! - px) * kx;
+    const by = (outline[i + 1]! - py) * ky;
     const dx = bx - ax;
     const dy = by - ay;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 === 0 ? 0 : clamp(((p[0] - ax) * dx + (p[1] - ay) * dy) / len2, 0, 1);
-    best = Math.min(best, Math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy)));
+    const long = dx * dx + dy * dy; // not a number across a gap
+    if (long >= 0) {
+      const t = long > 0 ? clamp(-(ax * dx + ay * dy) / long, 0, 1) : 0;
+      const ex = ax + t * dx;
+      const ey = ay + t * dy;
+      best = Math.min(best, ex * ex + ey * ey);
+    }
+    ax = bx;
+    ay = by;
   }
-  return best;
+  return Math.sqrt(best / 2);
 }
+
+/** The place halfway along an outline, so an element is met at its middle and not at its end. */
+function halfwayAlong(
+  outline: Float64Array,
+  { x, y }: TactileDoc["space"],
+): Vec2 {
+  const length = (i: number) =>
+    Math.hypot(
+      (outline[i + 2]! - outline[i]!) / (x.max - x.min),
+      (outline[i + 3]! - outline[i + 1]!) / (y.max - y.min),
+    ) || 0; // a gap has no length
+  let left = 0;
+  for (let i = 0; i + 3 < outline.length; i += 2) left += length(i);
+  left /= 2;
+  for (let i = 0; i + 3 < outline.length; i += 2) {
+    const l = length(i);
+    if (l > 0 && l >= left) {
+      const t = left / l;
+      return [
+        outline[i]! + t * (outline[i + 2]! - outline[i]!),
+        outline[i + 1]! + t * (outline[i + 3]! - outline[i + 1]!),
+      ];
+    }
+    left -= l;
+  }
+  return [outline[0]!, outline[1]!];
+}
+
+/** True when a move from p to q lands on 0 or passes it. Leaving 0 is not a second crossing. */
+const passesZero = (p: number, q: number) =>
+  Number.isFinite(p) &&
+  Number.isFinite(q) &&
+  p !== 0 &&
+  p !== q &&
+  (q === 0 || p < 0 !== q < 0);
+
+const factOf = (lm: Landmark, space: TactileDoc["space"]) =>
+  lm.say ?? `${lm.kind} at ${speakPlace(lm.at, space)}`;
 
 /**
  * Headless explorer for one Tactile document. It owns the cursor, navigation, landmark detection
@@ -156,12 +273,18 @@ export class Explorer extends Emitter<ExplorerEvents> {
   private mode: ExplorerMode;
   private paramValues: Record<string, number>;
   private traceables: Traceable[] = [];
+  /** Outlines that no slider can change. */
+  private readonly fixed = new Map<string, Float64Array>();
   private shapes: Shape[] = [];
   private landmarkList: Landmark[] = [];
   private focus = 0;
   private cursor: Vec2;
-  private landmarkIndex = -1;
+  /** The shape at the cursor: the one gone to with up and down, else the nearest, searched once per place. */
+  private here: { at: Vec2; hit: Hit | null } | null = null;
+  /** The key point last gone to, with the cursor it set (at a node that can be a little beside it). */
+  private stop: { id: string; at: Vec2 } | null = null;
   private disposed = false;
+  private readonly isCircuit: boolean;
   /** Node by node navigation, when the diagram has nodes (trees, graphs, flowcharts, circuits). */
   private readonly walk: GraphWalk | null;
 
@@ -171,17 +294,45 @@ export class Explorer extends Emitter<ExplorerEvents> {
     this.cfg = options.sonify ?? DEFAULT_SONIFY;
     this.announceLandmarks = options.announceLandmarks ?? true;
     this.stepFraction = options.stepFraction ?? 1 / 80;
-    this.paramValues = Object.fromEntries(doc.params.map((p) => [p.id, p.value]));
+    this.paramValues = Object.fromEntries(
+      doc.params.map((p) => {
+        const value = options.params?.[p.id];
+        return [
+          p.id,
+          Number.isFinite(value) ? clamp(value!, p.min, p.max) : p.value,
+        ];
+      }),
+    );
+    this.isCircuit = doc.elements.some((e) => e.type === "edge" && e.component);
+    const nodes = new Map<string, Vec2>();
+    for (const el of doc.elements)
+      if (el.type === "node") nodes.set(el.id, el.at);
+    for (const el of doc.elements) {
+      const stroke = el.type === "function" ? null : strokesOf(el, nodes);
+      if (stroke) this.fixed.set(el.id, outlineOf([stroke]));
+    }
     this.rebuild();
     this.walk = canWalk(doc) ? new GraphWalk(doc) : null;
     // A diagram made of nodes and edges (and no curve) starts in walk mode: structure first.
-    const walkFirst = this.walk && this.traceables.length === 0 && doc.elements.some((e) => e.type === "edge");
-    this.mode = options.mode ?? (this.traceables.length > 0 ? "trace" : walkFirst ? "walk" : "free");
-    if (this.mode === "trace" && this.traceables.length === 0) this.mode = "free";
+    const walkFirst =
+      this.walk &&
+      this.traceables.length === 0 &&
+      doc.elements.some((e) => e.type === "edge");
+    this.mode =
+      options.mode ??
+      (this.traceables.length > 0 ? "trace" : walkFirst ? "walk" : "free");
+    if (this.mode === "trace" && this.traceables.length === 0)
+      this.mode = "free";
     if (this.mode === "walk" && !this.walk) this.mode = "free";
     const { x, y } = doc.space;
-    const startX = this.mode === "trace" ? this.traceables[0]!.a : (x.min + x.max) / 2;
-    this.cursor = [startX, this.mode === "trace" ? this.traceables[0]!.f(startX) : (y.min + y.max) / 2];
+    const startX =
+      this.mode === "trace" ? this.traceables[0]!.a : (x.min + x.max) / 2;
+    this.cursor = [
+      startX,
+      this.mode === "trace"
+        ? this.traceables[0]!.f(startX)
+        : (y.min + y.max) / 2,
+    ];
     if (this.mode === "walk") this.cursor = [...this.walk!.current.at];
   }
 
@@ -201,7 +352,9 @@ export class Explorer extends Emitter<ExplorerEvents> {
   }
   get focusedElementId(): string | null {
     if (this.mode === "walk") return this.walk!.current.id;
-    return this.mode === "trace" ? (this.traceables[this.focus]?.id ?? null) : (this.nearestShape()?.shape.id ?? null);
+    return this.mode === "trace"
+      ? (this.traceables[this.focus]?.id ?? null)
+      : (this.nearestShape()?.shape.el.id ?? null);
   }
 
   /** True when the diagram can be walked node by node. */
@@ -213,7 +366,17 @@ export class Explorer extends Emitter<ExplorerEvents> {
    * The curve being traced (or the first curve), sampled evenly across the diagram's x range, with
    * the sample nearest the cursor. Used to draw the curve on a refreshable Braille display (ADR-040).
    */
-  sampleCurve(count = 80): { label: string; ys: number[]; cursor: number; yMin: number; yMax: number; xMin: number; xMax: number } | null {
+  sampleCurve(
+    count = 80,
+  ): {
+    label: string;
+    ys: number[];
+    cursor: number;
+    yMin: number;
+    yMax: number;
+    xMin: number;
+    xMax: number;
+  } | null {
     const t = this.traceables[this.mode === "trace" ? this.focus : 0];
     if (!t || count < 2) return null;
     const { x, y } = this.doc.space;
@@ -221,30 +384,66 @@ export class Explorer extends Emitter<ExplorerEvents> {
       const xi = x.min + ((x.max - x.min) * i) / (count - 1);
       return xi < t.a || xi > t.b ? Number.NaN : t.f(xi);
     });
-    const cursor = Math.round(((this.cursor[0] - x.min) / (x.max - x.min || 1)) * (count - 1));
-    return { label: t.label, ys, cursor: Math.max(0, Math.min(count - 1, cursor)), yMin: y.min, yMax: y.max, xMin: x.min, xMax: x.max };
+    const cursor = Math.round(
+      ((this.cursor[0] - x.min) / (x.max - x.min || 1)) * (count - 1),
+    );
+    return {
+      label: t.label,
+      ys,
+      cursor: Math.max(0, Math.min(count - 1, cursor)),
+      yMin: y.min,
+      yMax: y.max,
+      xMin: x.min,
+      xMax: x.max,
+    };
   }
 
-  /** The sound that should be playing right now. */
   /** Change how the diagram sounds (the personal sound profile) without moving the cursor. */
   setSonify(cfg: SonifyConfig): void {
     this.cfg = cfg;
     this.emit("tone", this.tone());
   }
 
+  /** The sound that should be playing right now. */
   tone(): ToneFrame {
     const pan = xToPan(this.cursor[0], this.doc.space, this.cfg);
     if (this.mode === "trace") {
       const t = this.traceables[this.focus]!;
       const y = this.cursor[1];
-      if (!Number.isFinite(y)) return { active: false, pan, hz: this.cfg.lowHz, gain: 0, timbre: t.timbre, clipped: true };
+      if (!Number.isFinite(y))
+        return {
+          active: false,
+          pan,
+          hz: this.cfg.lowHz,
+          gain: 0,
+          timbre: t.timbre,
+          clipped: true,
+        };
       const { hz, clipped } = yToFrequency(y, this.doc.space, this.cfg);
-      return { active: true, pan, hz, gain: clipped ? 0.35 : 0.8, timbre: t.timbre, clipped };
+      return {
+        active: true,
+        pan,
+        hz,
+        gain: clipped ? 0.35 : 0.8,
+        timbre: t.timbre,
+        clipped,
+      };
     }
     const near = this.nearestShape();
-    const { hz, clipped } = yToFrequency(this.cursor[1], this.doc.space, this.cfg);
-    const gain = near ? proximityGain(near.distanceRatio) : 0;
-    return { active: gain > 0.01, pan, hz, gain, timbre: near?.shape.timbre ?? "sine", clipped };
+    const { hz, clipped } = yToFrequency(
+      this.cursor[1],
+      this.doc.space,
+      this.cfg,
+    );
+    const gain = near ? proximityGain(near.distance) : 0;
+    return {
+      active: gain > 0.01,
+      pan,
+      hz,
+      gain,
+      timbre: near?.shape.timbre ?? "sine",
+      clipped,
+    };
   }
 
   // ---------------------------------------------------------------- commands
@@ -253,19 +452,44 @@ export class Explorer extends Emitter<ExplorerEvents> {
     if (this.disposed) return;
     switch (cmd.type) {
       case "move":
-        if (this.mode === "walk") return this.walkCommand(cmd.dx ? (cmd.dx > 0 ? "next" : "prev") : (cmd.dy ?? 0) > 0 ? "back" : "follow");
+        if (this.mode === "walk")
+          return this.walkCommand(
+            cmd.dx
+              ? cmd.dx > 0
+                ? "next"
+                : "prev"
+              : (cmd.dy ?? 0) > 0
+                ? "back"
+                : "follow",
+          );
         return this.move(cmd.dx ?? 0, cmd.dy ?? 0, cmd.scale ?? "normal");
       case "moveTo":
-        if (this.mode === "walk") return this.walkArrive(this.walk!.goTo(this.walk!.nearest([cmd.x, cmd.y ?? this.cursor[1]])));
+        if (this.mode === "walk")
+          return this.walkArrive(
+            this.walk!.goTo(
+              this.walk!.nearest([cmd.x, cmd.y ?? this.cursor[1]]),
+            ),
+          );
         return this.moveTo(cmd.x, cmd.y);
       case "walk":
         return this.walkCommand(cmd.step);
       case "home":
         if (this.mode === "walk") return this.walkArrive(this.walk!.home());
-        return this.moveTo(this.mode === "trace" ? this.traceables[this.focus]!.a : this.doc.space.x.min, undefined);
+        return this.moveTo(
+          this.mode === "trace"
+            ? this.traceables[this.focus]!.a
+            : this.doc.space.x.min,
+          undefined,
+        );
       case "end":
-        if (this.mode === "walk") return this.say(this.walk!.outline(), "assertive");
-        return this.moveTo(this.mode === "trace" ? this.traceables[this.focus]!.b : this.doc.space.x.max, undefined);
+        if (this.mode === "walk")
+          return this.say(this.walk!.outline(), "assertive");
+        return this.moveTo(
+          this.mode === "trace"
+            ? this.traceables[this.focus]!.b
+            : this.doc.space.x.max,
+          undefined,
+        );
       case "nextElement":
         if (this.mode === "walk") return this.walkCommand("back");
         return this.cycleElement(1);
@@ -281,7 +505,10 @@ export class Explorer extends Emitter<ExplorerEvents> {
       case "toggleMode":
         return this.setMode(this.nextMode());
       case "whereAmI":
-        return this.say(this.mode === "walk" ? this.walk!.whereAmI() : this.whereAmIText(), "assertive");
+        return this.say(
+          this.mode === "walk" ? this.walk!.whereAmI() : this.whereAmIText(),
+          "assertive",
+        );
       case "describe":
         return this.say(this.describeText(), "assertive");
       case "setParam":
@@ -296,94 +523,56 @@ export class Explorer extends Emitter<ExplorerEvents> {
 
   // ---------------------------------------------------------------- internals
 
+  /** Follow the sliders: the curves, their outlines and the key points. */
   private rebuild(): void {
-    const scope = paramScope(this.doc.params, this.paramValues);
-    const { x } = this.doc.space;
-    const nodes = new Map<string, Vec2>();
-    for (const el of this.doc.elements) if (el.type === "node") nodes.set(el.id, el.at);
-
+    const { elements, space } = this.doc;
+    const curves = new Map(
+      curvesOf(this.doc, this.paramValues).map((c) => [c.id, c]),
+    );
     this.traceables = [];
     this.shapes = [];
-    this.doc.elements.forEach((el, index) => {
+    elements.forEach((el, index) => {
       const timbre = timbreOf(el, index);
-      const label = el.label ?? el.id;
-      switch (el.type) {
-        case "function": {
-          const f = functionOf(el.expr, scope);
-          const [a, b] = el.domain ?? [x.min, x.max];
-          const lo = Math.max(a, x.min);
-          const hi = Math.min(b, x.max);
-          this.traceables.push({ id: el.id, label, f, a: lo, b: hi, timbre });
-          const pts: Vec2[] = [];
-          for (let i = 0; i <= 400; i++) {
-            const px = lo + ((hi - lo) * i) / 400;
-            pts.push([px, f(px)]);
-          }
-          this.shapes.push({ id: el.id, label, points: pts, timbre });
-          break;
-        }
-        case "curve":
-          this.shapes.push({ id: el.id, label, points: el.closed ? [...el.points, el.points[0]!] : el.points, timbre });
-          break;
-        case "polygon":
-        case "region":
-          this.shapes.push({ id: el.id, label, points: [...el.points, el.points[0]!], timbre });
-          break;
-        case "segment":
-          this.shapes.push({ id: el.id, label, points: [el.from, el.to], timbre });
-          break;
-        case "edge": {
-          const a = nodes.get(el.from);
-          const b = nodes.get(el.to);
-          if (a && b) this.shapes.push({ id: el.id, label, points: [a, b], timbre });
-          break;
-        }
-        case "point":
-        case "node":
-        case "label":
-          this.shapes.push({ id: el.id, label, points: [el.at], timbre });
-          break;
-      }
+      const curve = curves.get(el.id);
+      if (curve) this.traceables.push({ ...curve, timbre });
+      const outline = curve
+        ? outlineOf(curveStrokes(curve.f, curve.a, curve.b, space.y, 400))
+        : this.fixed.get(el.id);
+      // A curve that never enters the view cannot be found in free mode.
+      if (outline?.length) this.shapes.push({ el, outline, timbre });
     });
-
-    // Function landmarks are always recomputed from the math; other landmarks come from the document.
-    const functionIds = new Set(this.traceables.map((t) => t.id));
-    const kept = this.doc.landmarks.filter((lm) => !lm.on?.some((id) => functionIds.has(id)));
-    const derived = functionIds.size > 0 ? deriveFunctionLandmarks(this.doc, this.paramValues) : [];
-    this.landmarkList = [...kept, ...derived].sort((p, q) => p.at[0] - q.at[0] || p.at[1] - q.at[1]);
-  }
-
-  private step(scale: StepScale): number {
-    const range = this.doc.space.x.max - this.doc.space.x.min;
-    const factor = scale === "fine" ? 0.2 : scale === "coarse" ? 5 : 1;
-    return range * this.stepFraction * factor;
-  }
-
-  private stepY(scale: StepScale): number {
-    const range = this.doc.space.y.max - this.doc.space.y.min;
-    const factor = scale === "fine" ? 0.2 : scale === "coarse" ? 5 : 1;
-    return range * this.stepFraction * factor;
+    this.landmarkList = keyPoints(this.doc, this.paramValues);
+    this.here = null;
   }
 
   private move(dx: number, dy: number, scale: StepScale): void {
-    const nx = this.cursor[0] + dx * this.step(scale);
-    const ny = this.mode === "free" ? this.cursor[1] + dy * this.stepY(scale) : undefined;
-    this.moveTo(nx, ny);
+    const { x, y } = this.doc.space;
+    const step = (at: number, by: number, axis: typeof x) =>
+      by
+        ? tidy(
+            at + by * (axis.max - axis.min) * this.stepFraction * STEP[scale],
+            axis,
+          )
+        : at;
+    this.moveTo(
+      step(this.cursor[0], dx, x),
+      this.mode === "free" ? step(this.cursor[1], dy, y) : undefined,
+    );
   }
 
   private moveTo(x: number, y: number | undefined): void {
     if (!Number.isFinite(x)) return;
     const prev = this.cursor;
     const { space } = this.doc;
+    const curve = this.mode === "trace" ? this.traceables[this.focus]! : null;
     let nx: number;
     let ny: number;
     let hitBoundary = false;
 
-    if (this.mode === "trace") {
-      const t = this.traceables[this.focus]!;
-      nx = clamp(x, t.a, t.b);
+    if (curve) {
+      nx = clamp(x, curve.a, curve.b);
       hitBoundary = nx !== x;
-      ny = t.f(nx);
+      ny = curve.f(nx);
     } else {
       nx = clamp(x, space.x.min, space.x.max);
       const wantY = y ?? prev[1];
@@ -395,39 +584,90 @@ export class Explorer extends Emitter<ExplorerEvents> {
     const pan = xToPan(nx, space, this.cfg);
 
     if (hitBoundary) this.cue("boundary", pan);
-    if (prev[0] !== 0 && (prev[0] < 0) !== (nx < 0)) this.cue("y-axis", pan);
-    if (Number.isFinite(prev[1]) && Number.isFinite(ny) && prev[1] !== 0 && (prev[1] < 0) !== (ny < 0)) this.cue("x-axis", pan);
-    if (gridCrossings(prev[0], nx, space.grid?.major).length > 0) this.cue("grid", pan);
-    if (this.mode === "trace") {
+    if (passesZero(prev[0], nx)) this.cue("y-axis", pan);
+    // A curve that jumps over the axis (1/x) does not cross it.
+    if (
+      passesZero(prev[1], ny) &&
+      (!curve ||
+        ny === 0 ||
+        crossesZero(curve.f, prev[0], nx, space.y.max - space.y.min))
+    )
+      this.cue("x-axis", pan);
+    if (gridCrossings(prev[0], nx, space.grid?.major).length > 0)
+      this.cue("grid", pan);
+    if (curve) {
       const wasClipped = yToFrequency(prev[1], space, this.cfg).clipped;
       const isClipped = yToFrequency(ny, space, this.cfg).clipped;
       if (isClipped && !wasClipped) this.cue("clipped", pan);
     }
 
     this.detectLandmarks(prev, this.cursor);
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
+    this.arrive();
+  }
+
+  /** Report the point's place and the sound it makes there. */
+  private arrive(): void {
+    this.emit("cursor", {
+      at: this.position,
+      mode: this.mode,
+      elementId: this.focusedElementId,
+    });
     this.emit("tone", this.tone());
   }
 
-  private detectLandmarks(prev: Vec2, next: Vec2): void {
-    const tolerance = diagonal(this.doc.space) * 0.01;
-    const focusId = this.mode === "trace" ? this.traceables[this.focus]!.id : null;
-    for (const lm of this.landmarkList) {
-      if (focusId && lm.on && !lm.on.includes(focusId)) continue;
-      const lo = Math.min(prev[0], next[0]);
-      const hi = Math.max(prev[0], next[0]);
-      const crossed = this.mode === "trace" && lo !== hi && lm.at[0] >= lo && lm.at[0] <= hi && prev[0] !== lm.at[0];
-      const near = Math.hypot(next[0] - lm.at[0], next[1] - lm.at[1]) <= tolerance;
-      const wasNear = Math.hypot(prev[0] - lm.at[0], prev[1] - lm.at[1]) <= tolerance;
-      if ((crossed || near) && !wasNear) this.reachLandmark(lm);
-    }
+  /** The key points this mode can visit, one group for each place: one stop, one chime, one message. */
+  private places(): Landmark[][] {
+    const curve = this.mode === "trace" ? this.traceables[this.focus]! : null;
+    // Along a curve these are the points that name it and those that lie on it, not the centre of a circle.
+    const isOn = ({ on, at }: Landmark, c: Traceable) =>
+      at[0] >= c.a &&
+      at[0] <= c.b &&
+      (on
+        ? on.includes(c.id)
+        : normalizedDistance([at[0], c.f(at[0])], at, this.doc.space) <= REACH);
+    const visited = curve
+      ? this.landmarkList.filter((lm) => isOn(lm, curve))
+      : this.landmarkList;
+    return byPlace(visited, this.doc.space);
   }
 
-  private reachLandmark(lm: Landmark): void {
+  /** What there is to know about some key points: one fact as it is, more as sentences. */
+  private factsOf(points: readonly Landmark[]): string {
+    // Two curves with a root at the same place: one fact.
+    const facts = [...new Set(points.map((lm) => factOf(lm, this.doc.space)))];
+    return facts.length === 1 ? facts[0]! : facts.map(sentence).join(" ");
+  }
+
+  /** Tell the key points the point reached or passed on its way, in the order it met them. */
+  private detectLandmarks(prev: Vec2, next: Vec2): void {
     if (!this.announceLandmarks) return;
-    this.landmarkIndex = this.landmarkList.indexOf(lm);
-    this.cue("landmark", xToPan(lm.at[0], this.doc.space, this.cfg), lm);
-    this.say(lm.say ?? `${lm.kind} at ${speakPoint(lm.at)}`, "polite");
+    const { space } = this.doc;
+    const isNear = (p: Vec2, [lm]: Landmark[]) =>
+      normalizedDistance(p, lm!.at, space) <= REACH;
+    const passed = ([lm]: Landmark[]) => {
+      const x = lm!.at[0];
+      if (this.mode !== "trace") return false;
+      return prev[0] < next[0]
+        ? prev[0] < x && x <= next[0]
+        : next[0] <= x && x < prev[0];
+    };
+    const met = this.places().filter(
+      (place) => !isNear(prev, place) && (isNear(next, place) || passed(place)),
+    );
+    if (met.length === 0) return;
+    if (next[0] < prev[0]) met.reverse();
+    const last = met[met.length - 1]!;
+    this.cue("landmark", xToPan(last[0]!.at[0], space, this.cfg), last[0]);
+    if (met.length === 1 || met.flat().length <= MOST_TOLD)
+      return this.say(this.factsOf(met.flat()), "polite");
+    // A jump along the whole curve: how many it passed, then only the place it came to.
+    const arrived = isNear(next, last);
+    const n = met.length - (arrived ? 1 : 0);
+    const passedBy = `Passed ${n} key point${n === 1 ? "" : "s"}.`;
+    this.say(
+      arrived ? `${passedBy} ${sentence(this.factsOf(last))}` : passedBy,
+      "polite",
+    );
   }
 
   private cycleElement(direction: 1 | -1): void {
@@ -437,81 +677,120 @@ export class Explorer extends Emitter<ExplorerEvents> {
         this.say("There is only one curve here.", "assertive");
         return;
       }
-      this.focus = (this.focus + direction + this.traceables.length) % this.traceables.length;
+      this.focus =
+        (this.focus + direction + this.traceables.length) %
+        this.traceables.length;
       const t = this.traceables[this.focus]!;
       const x = clamp(this.cursor[0], t.a, t.b);
       this.cursor = [x, t.f(x)];
       this.cue("element", xToPan(x, this.doc.space, this.cfg));
       this.say(`Now tracing ${t.label}`, "assertive");
-      this.emit("cursor", { at: this.position, mode: this.mode, elementId: t.id });
-      this.emit("tone", this.tone());
-      return;
+      return this.arrive();
     }
-    // Free mode: jump to the centre of the next element.
-    if (this.shapes.length === 0) return;
-    const current = this.nearestShape()?.shape;
-    const index = current ? this.shapes.indexOf(current) : -1;
-    const next = this.shapes[(index + direction + this.shapes.length) % this.shapes.length]!;
-    const finite = next.points.filter((p) => p.every(Number.isFinite));
-    const mid = finite[Math.floor(finite.length / 2)] ?? finite[0];
-    if (!mid) return;
-    this.cursor = [mid[0], mid[1]];
-    const el = this.doc.elements.find((e) => e.id === next.id);
-    this.cue("element", xToPan(mid[0], this.doc.space, this.cfg));
-    this.say(el ? describeElement(el) : next.label, "assertive");
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: next.id });
-    this.emit("tone", this.tone());
+    // Free mode: go to the middle of the next element.
+    const n = this.shapes.length;
+    if (n === 0) return;
+    const index = this.shapes.indexOf(this.nearestShape()!.shape);
+    const shape = this.shapes[(index + direction + n) % n]!;
+    const { space } = this.doc;
+    const [x, y] = halfwayAlong(shape.outline, space);
+    this.cursor = [
+      clamp(x, space.x.min, space.x.max),
+      clamp(y, space.y.min, space.y.max),
+    ];
+    this.here = { at: this.cursor, hit: { shape, distance: 0 } };
+    this.cue("element", xToPan(this.cursor[0], space, this.cfg));
+    this.say(describeElement(shape.el, this.isCircuit), "assertive");
+    this.arrive();
+  }
+
+  /** The stop after the current one, going round at the ends. */
+  private nextStop(places: Landmark[][], direction: 1 | -1): Landmark[] {
+    const n = places.length;
+    const { stop } = this;
+    const at =
+      stop?.at === this.cursor
+        ? places.findIndex((place) => place[0]!.id === stop.id)
+        : -1;
+    if (at >= 0) return places[(at + direction + n) % n]!;
+    const { x, y } = this.doc.space;
+    /** Which side of the cursor a place is on, in the order places are visited: left to right, then up. */
+    const side = ([lm]: Landmark[]) => {
+      const dx = (lm!.at[0] - this.cursor[0]) / (x.max - x.min);
+      const dy = (lm!.at[1] - this.cursor[1]) / (y.max - y.min);
+      if (Math.abs(dx) > 1e-9) return Math.sign(dx);
+      return this.mode === "trace" || Math.abs(dy) <= 1e-9 ? 0 : Math.sign(dy);
+    };
+    return direction === 1
+      ? (places.find((place) => side(place) > 0) ?? places[0]!)
+      : (places.filter((place) => side(place) < 0).pop() ?? places[n - 1]!);
   }
 
   private jumpLandmark(direction: 1 | -1): void {
-    const focusId = this.mode === "trace" ? this.traceables[this.focus]!.id : null;
-    const candidates = this.landmarkList.filter((lm) => !focusId || !lm.on || lm.on.includes(focusId));
-    if (candidates.length === 0) {
-      this.say("No landmarks here.", "assertive");
+    const places = this.places();
+    if (places.length === 0)
+      return this.say("No key points here.", "assertive");
+    const place = this.nextStop(places, direction);
+    const target = place[0]!;
+    if (this.mode === "walk") {
+      const node =
+        target.on?.find((id) => this.walk!.nodes.has(id)) ??
+        this.walk!.nearest(target.at);
+      const res = this.walk!.goTo(node);
+      this.walkArrive({
+        ...res,
+        text:
+          this.announceLandmarks && target.say && !this.walk!.isTree
+            ? `${sentence(this.factsOf(place))} ${res.text}`
+            : res.text,
+      });
+      this.stop = { id: target.id, at: this.cursor };
       return;
     }
-    const x = this.cursor[0];
-    const eps = 1e-9 * (this.doc.space.x.max - this.doc.space.x.min);
-    const target =
-      direction === 1
-        ? (candidates.find((lm) => lm.at[0] > x + eps) ?? candidates[0]!)
-        : ([...candidates].reverse().find((lm) => lm.at[0] < x - eps) ?? candidates[candidates.length - 1]!);
-    if (this.mode === "walk") {
-      this.landmarkIndex = this.landmarkList.indexOf(target);
-      const node = target.on?.find((id) => this.walk!.nodes.has(id)) ?? this.walk!.nearest(target.at);
-      const res = this.walk!.goTo(node);
-      return this.walkArrive({ ...res, text: this.announceLandmarks && target.say && !this.walk!.isTree ? `${sentence(target.say)} ${res.text}` : res.text });
-    }
-    this.cursor = this.mode === "trace" ? [target.at[0], this.traceables[this.focus]!.f(target.at[0])] : [target.at[0], target.at[1]];
-    this.landmarkIndex = this.landmarkList.indexOf(target);
+    this.cursor =
+      this.mode === "trace"
+        ? [target.at[0], this.traceables[this.focus]!.f(target.at[0])]
+        : [target.at[0], target.at[1]];
+    this.stop = { id: target.id, at: this.cursor };
     const pan = xToPan(target.at[0], this.doc.space, this.cfg);
     if (this.announceLandmarks) {
       this.cue("landmark", pan, target);
-      this.say(target.say ?? `${target.kind} at ${speakPoint(target.at)}`, "assertive");
+      this.say(this.factsOf(place), "assertive");
     } else {
       this.cue("element", pan);
     }
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
-    this.emit("tone", this.tone());
+    this.arrive();
   }
 
   /** The mode T switches to: trace, free and walk in turn, skipping those this diagram cannot use. */
   private nextMode(): ExplorerMode {
     const order: ExplorerMode[] = ["trace", "free", "walk"];
-    const usable = order.filter((m) => (m === "trace" ? this.traceables.length > 0 : m === "walk" ? this.walk !== null : true));
+    const usable = order.filter((m) =>
+      m === "trace"
+        ? this.traceables.length > 0
+        : m === "walk"
+          ? this.walk !== null
+          : true,
+    );
     return usable[(usable.indexOf(this.mode) + 1) % usable.length]!;
   }
 
   private walkCommand(step: "next" | "prev" | "follow" | "back"): void {
     if (this.mode !== "walk" || !this.walk) {
       this.cue("error", xToPan(this.cursor[0], this.doc.space, this.cfg));
-      this.say("Walking needs a diagram with nodes. Press T to change mode.", "assertive");
+      this.say(
+        "Walking needs a diagram with nodes. Press T to change mode.",
+        "assertive",
+      );
       return;
     }
     if (step === "next" || step === "prev") {
       const { text, link } = this.walk.select(step === "next" ? 1 : -1);
       const to = link ? this.walk.nodes.get(link.to)!.at : this.cursor;
-      this.cue(link ? "grid" : "boundary", xToPan(to[0], this.doc.space, this.cfg));
+      this.cue(
+        link ? "grid" : "boundary",
+        xToPan(to[0], this.doc.space, this.cfg),
+      );
       this.say(text, "assertive");
       return;
     }
@@ -528,8 +807,7 @@ export class Explorer extends Emitter<ExplorerEvents> {
     this.cursor = [at[0], at[1]];
     this.cue("element", xToPan(at[0], this.doc.space, this.cfg));
     this.say(res.text, "assertive");
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
-    this.emit("tone", this.tone());
+    this.arrive();
   }
 
   private setMode(mode: ExplorerMode): void {
@@ -537,12 +815,18 @@ export class Explorer extends Emitter<ExplorerEvents> {
     if (mode === "walk") {
       if (!this.walk) {
         this.cue("error", 0);
-        this.say("Walk mode needs a diagram with nodes. This one has none.", "assertive");
+        this.say(
+          "Walk mode needs a diagram with nodes. This one has none.",
+          "assertive",
+        );
         return;
       }
       this.mode = "walk";
       const res = this.walk.goTo(this.walk.nearest(this.cursor));
-      return this.walkArrive({ ...res, text: `Walk mode: left and right choose a way on, down follows it, up goes back. ${res.text}` });
+      return this.walkArrive({
+        ...res,
+        text: `Walk mode: left and right choose a way on, down follows it, up goes back. ${res.text}`,
+      });
     }
     if (mode === "trace" && this.traceables.length === 0) {
       this.cue("error", 0);
@@ -555,9 +839,13 @@ export class Explorer extends Emitter<ExplorerEvents> {
       const x = clamp(this.cursor[0], t.a, t.b);
       this.cursor = [x, t.f(x)];
     }
-    this.say(mode === "trace" ? "Trace mode: left and right follow the curve." : "Free mode: arrows move in every direction.", "assertive");
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
-    this.emit("tone", this.tone());
+    this.say(
+      mode === "trace"
+        ? "Trace mode: left and right follow the curve."
+        : "Free mode: arrows move in every direction.",
+      "assertive",
+    );
+    this.arrive();
   }
 
   private setParam(id: string, value: number): void {
@@ -571,48 +859,82 @@ export class Explorer extends Emitter<ExplorerEvents> {
     }
     this.emit("params", { values: this.params });
     this.emit("landmarks", { landmarks: this.landmarkList });
-    this.emit("cursor", { at: this.position, mode: this.mode, elementId: this.focusedElementId });
-    this.emit("tone", this.tone());
+    this.arrive();
   }
 
-  private nearestShape(): { shape: Shape; distanceRatio: number } | null {
-    let best: { shape: Shape; distanceRatio: number } | null = null;
-    const diag = diagonal(this.doc.space);
+  private nearestShape(): Hit | null {
+    if (this.here?.at === this.cursor) return this.here.hit;
+    let hit: Hit | null = null;
     for (const shape of this.shapes) {
-      const d = distanceToPolyline(this.cursor, shape.points) / diag;
-      if (!best || d < best.distanceRatio) best = { shape, distanceRatio: d };
+      const distance = distanceTo(this.cursor, shape.outline, this.doc.space);
+      // Where lines meet in a dot, the dot is what is here.
+      const isDot = shape.outline.length === 2;
+      if (
+        !hit ||
+        distance < hit.distance ||
+        (isDot && distance === hit.distance)
+      )
+        hit = { shape, distance };
     }
-    return best;
+    this.here = { at: this.cursor, hit };
+    return hit;
   }
 
   private whereAmIText(): string {
-    const [x, y] = this.cursor;
+    const { space } = this.doc;
+    const x = speakOn(this.cursor[0], space.x);
+    const y = speakOn(this.cursor[1], space.y);
     if (this.mode === "trace") {
-      const t = this.traceables[this.focus]!;
-      return Number.isFinite(y) ? `On ${t.label} at x ${speakNumber(x)}, y ${speakNumber(y)}` : `On ${t.label} at x ${speakNumber(x)}, where it is undefined`;
+      const { label } = this.traceables[this.focus]!;
+      return Number.isFinite(this.cursor[1])
+        ? `On ${label} at x ${x}, y ${y}`
+        : `On ${label} at x ${x}, where it is undefined`;
     }
     const near = this.nearestShape();
-    const where = `At x ${speakNumber(x)}, y ${speakNumber(y)}`;
+    const where = `At x ${x}, y ${y}`;
     if (!near) return where;
-    const el = this.doc.elements.find((e) => e.id === near.shape.id);
-    const closeness = near.distanceRatio < 0.02 ? "on" : near.distanceRatio < 0.1 ? "near" : "far from";
-    return `${where}, ${closeness} ${el ? describeElement(el) : near.shape.label}`;
+    const closeness =
+      near.distance < 0.02
+        ? "on"
+        : near.distance < 0.1
+          ? "near"
+          : "far from";
+    return `${where}, ${closeness} ${describeElement(near.shape.el, this.isCircuit)}`;
   }
 
   private describeText(): string {
     const { meta, narration, space } = this.doc;
     const parts = [meta.title + "."];
-    if (narration?.summary) parts.push(narration.summary);
+    // The summary names roots, peaks and values: in a task that asks for them it would give the answer away.
+    if (narration?.summary && this.announceLandmarks)
+      parts.push(narration.summary);
     if (this.mode === "walk") {
       parts.push(this.walk!.outline());
       return parts.join(" ");
     }
-    parts.push(`x runs from ${speakNumber(space.x.min)} to ${speakNumber(space.x.max)}, y from ${speakNumber(space.y.min)} to ${speakNumber(space.y.max)}.`);
+    parts.push(
+      `x runs from ${speakOn(space.x.min, space.x)} to ${speakOn(space.x.max, space.x)}, y from ${speakOn(space.y.min, space.y)} to ${speakOn(space.y.max, space.y)}.`,
+    );
     const counts = new Map<string, number>();
-    for (const el of this.doc.elements) if (el.type !== "label") counts.set(el.type, (counts.get(el.type) ?? 0) + 1);
-    const list = [...counts].map(([type, n]) => `${n} ${type}${n > 1 ? "s" : ""}`).join(", ");
+    for (const el of this.doc.elements)
+      if (el.type !== "label")
+        counts.set(el.type, (counts.get(el.type) ?? 0) + 1);
+    const list = [...counts]
+      .map(([type, n]) => `${n} ${type}${n > 1 ? "s" : ""}`)
+      .join(", ");
     if (list) parts.push(`It has ${list}.`);
-    if (this.announceLandmarks && this.landmarkList.length) parts.push(`${this.landmarkList.length} landmarks. Press L to visit them.`);
+    for (const el of this.doc.elements)
+      if (el.type === "function" && !this.traceables.some((t) => t.id === el.id))
+        parts.push(
+          `${el.label ?? el.id} has no sound: ${tryCompileExpr(el.expr).ok ? "it lies outside the plot" : "its equation cannot be read"}.`,
+        );
+    const stops = this.places().length;
+    if (this.announceLandmarks && stops)
+      parts.push(
+        stops === 1
+          ? "1 key point. Press L to visit it."
+          : `${stops} key points. Press L to visit them.`,
+      );
     return parts.join(" ");
   }
 
@@ -630,6 +952,9 @@ export class Explorer extends Emitter<ExplorerEvents> {
   }
 }
 
-export function createExplorer(doc: TactileDoc, options?: ExplorerOptions): Explorer {
+export function createExplorer(
+  doc: TactileDoc,
+  options?: ExplorerOptions,
+): Explorer {
   return new Explorer(doc, options);
 }

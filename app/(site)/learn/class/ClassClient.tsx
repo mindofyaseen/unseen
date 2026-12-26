@@ -1,19 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { focusSoon } from "@/components/ui/focus";
+import { PAGES } from "@/components/page/pages";
 import { saveMembership, useMembership } from "@/components/learn/learner";
-
-export interface StudentTest {
-  id: string;
-  title: string;
-  minutes: number;
-  extraPct: number;
-  totalMinutes: number;
-  status: "ready" | "in_progress" | "done" | "closed";
-  deadline: string | null;
-  msLeft: number | null;
-}
+import { TestRow, TopicRow, type StudentTest } from "@/components/learn/Rows";
+import { useSpeaker } from "@/components/learn/useSpeaker";
+import { Confirm } from "@/components/ui/Confirm";
+import {
+  IDLE,
+  RequestStatus,
+  type RequestState,
+} from "@/components/ui/Request";
+import { failureWords } from "@/components/ui/failures";
+import s from "@/components/page/paper.module.css";
 
 interface MeTopic {
   topicId: string;
@@ -23,249 +24,301 @@ interface MeTopic {
   of: number;
 }
 
-const STATUS_TEXT: Record<StudentTest["status"], string> = { ready: "Ready to start", in_progress: "In progress", done: "Handed in", closed: "Closed" };
+/** A pasted code keeps only its letters and digits: "abc 234" and "ABC-234" both join ABC234. */
+const cleanCode = (raw: string) =>
+  raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+
+const JOIN_ERRORS: Record<string, string> = {
+  not_found: "No class has that code. Check it with your teacher.",
+  class_closed:
+    "This class is closed to new students. Your teacher can open it again.",
+  class_full: "This class is full. Ask your teacher.",
+};
 
 /**
- * A student's study class (F40, F47). Joining needs only the class code and a first name; the
- * class token stays in this browser. Once joined, the student sees their topics as the teacher
- * sees them and the class's tests. Leaving deletes the student's name and results at once.
+ * Study class (design plan, "11 Study class"): join with the class code and a first name, then the
+ * class's topics with their stages and its tests with the action the server allows. Leaving names the
+ * class, says the results are deleted and focuses Stay first.
  */
-export default function ClassClient() {
+export function ClassClient() {
   const membership = useMembership();
+  const { regions, say } = useSpeaker();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [tests, setTests] = useState<StudentTest[] | null>(null);
+  const [join, setJoin] = useState<RequestState>(IDLE);
   const [topics, setTopics] = useState<MeTopic[] | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [tests, setTests] = useState<StudentTest[] | null>(null);
+  const [load, setLoad] = useState<RequestState>(IDLE);
+  const [leave, setLeave] = useState<RequestState>(IDLE);
+  const [asking, setAsking] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const token = membership?.token ?? null;
-
-  const load = useCallback(async (t: string) => {
-    const headers = { "x-student-token": t };
-    const [me, list] = await Promise.all([
-      fetch("/api/study/me", { headers, cache: "no-store" }).catch(() => null),
-      fetch("/api/study/tests", { headers, cache: "no-store" }).catch(() => null),
-    ]);
-    if (me?.status === 404) {
-      // The teacher removed this student or deleted the class.
-      saveMembership(null);
-      setError("This browser is no longer in a class. Your teacher may have removed you; you can join again.");
-      return;
-    }
-    const meBody = (await me?.json().catch(() => null)) as { topics?: MeTopic[] } | null;
-    const listBody = (await list?.json().catch(() => null)) as { tests?: StudentTest[] } | null;
-    setTopics(meBody?.topics ?? []);
-    setTests(listBody?.tests ?? []);
-  }, []);
 
   useEffect(() => {
     if (!token) return;
     let live = true;
-    void (async () => {
-      if (live) await load(token);
-    })();
+    const headers = { "x-student-token": token };
+    void Promise.all([
+      fetch("/api/study/me", { headers, cache: "no-store" }).catch(() => null),
+      fetch("/api/study/tests", { headers, cache: "no-store" }).catch(
+        () => null,
+      ),
+    ]).then(async ([me, list]) => {
+      if (!live) return;
+      if (me?.status === 404) {
+        // The teacher removed this student or deleted the class.
+        saveMembership(null);
+        setJoin({
+          kind: "error",
+          message:
+            "This browser is no longer in a class. Your teacher may have removed you. You can join again.",
+        });
+        return;
+      }
+      if (!me?.ok) {
+        setLoad({
+          kind: "stale",
+          note: "Your class could not be reached. Check the connection and reload the page.",
+        });
+        return;
+      }
+      const meBody = (await me.json().catch(() => null)) as {
+        topics?: MeTopic[];
+      } | null;
+      const listBody = (await list?.json().catch(() => null)) as {
+        tests?: StudentTest[];
+      } | null;
+      setTopics(meBody?.topics ?? []);
+      setTests(listBody?.tests ?? []);
+      setLoad(IDLE);
+    });
     return () => {
       live = false;
     };
-  }, [token, load]);
+  }, [token]);
 
-  async function join(e: React.FormEvent) {
+  async function joinClass(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
-    setBusy(true);
-    const clean = code.trim().toUpperCase();
-    const res = await fetch(`/api/study-classes/${encodeURIComponent(clean)}/join`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ firstName: name.trim() }),
-    }).catch(() => null);
-    setBusy(false);
-    const body = (await res?.json().catch(() => null)) as { token?: string; studentId?: string; classTitle?: string; error?: string } | null;
+    const clean = cleanCode(code);
+    setJoin({ kind: "pending", label: "Joining the class" });
+    const res = await fetch(
+      `/api/study-classes/${encodeURIComponent(clean)}/join`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ firstName: name.trim() }),
+      },
+    ).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as {
+      token?: string;
+      studentId?: string;
+      classTitle?: string;
+      error?: string;
+    } | null;
     if (!res?.ok || !body?.token || !body.studentId) {
-      const reason: Record<string, string> = {
-        not_found: "No class has that code. Check it with your teacher.",
-        class_closed: "This class is closed to new students. Ask your teacher to open it.",
-        class_full: "This class is full.",
-        rate_limited: "Too many tries. Please wait a minute.",
-      };
-      setError(reason[body?.error ?? ""] ?? "Cannot reach the server. Please try again.");
+      setJoin({
+        kind: "error",
+        message: failureWords(body?.error, {
+          own: JOIN_ERRORS,
+          retryAfter: res?.headers.get("retry-after"),
+          fallback:
+            "The class could not be reached. Check the connection and join again.",
+        }),
+        ...(body?.error === "not_found"
+          ? { fix: { href: "#class-code", label: "Check the code" } }
+          : {}),
+      });
       return;
     }
-    saveMembership({ token: body.token, studentId: body.studentId, firstName: name.trim(), classTitle: body.classTitle ?? clean, code: clean });
+    saveMembership({
+      token: body.token,
+      studentId: body.studentId,
+      firstName: name.trim(),
+      classTitle: body.classTitle ?? clean,
+      code: clean,
+    });
+    setJoin(IDLE);
+    say(`You joined ${body.classTitle ?? "the class"}.`);
+    focusSoon(() => heading.current);
   }
 
-  async function leave() {
+  async function confirmLeave() {
     if (!token) return;
-    setBusy(true);
-    const res = await fetch("/api/study/me", { method: "DELETE", headers: { "x-student-token": token } }).catch(() => null);
-    setBusy(false);
+    setLeave({ kind: "pending", label: "Leaving the class" });
+    const res = await fetch("/api/study/me", {
+      method: "DELETE",
+      headers: { "x-student-token": token },
+    }).catch(() => null);
     if (!res?.ok && res?.status !== 404) {
-      setError("You could not leave the class. Please try again.");
+      setLeave({
+        kind: "error",
+        message:
+          "You are still in the class: leaving did not reach the server. Try again.",
+      });
       return;
     }
+    setAsking(false);
     saveMembership(null);
-    setLeaving(false);
-    setTests(null);
     setTopics(null);
+    setTests(null);
+    setLeave(IDLE);
+    setCode("");
+    say("You left the class. Your name and results are deleted.");
+    // A successful departure returns to the join field (Motion Guide, "Study class").
+    focusSoon(() => document.getElementById("class-code"));
   }
 
   return (
-    <main id="main" className="class-main">
-      <nav aria-label="Breadcrumb" className="crumbs">
+    <main id="main" className={s.main}>
+      {regions}
+      <nav aria-label="Breadcrumb" className={s.crumbs}>
         <ol>
           <li>
-            <Link href="/learn">Learn</Link>
+            <Link href={PAGES.join.href}>{PAGES.join.title}</Link>
           </li>
-          <li>My class</li>
+          <li>{PAGES.studyClass.title}</li>
         </ol>
       </nav>
-
-      <section className="class-hero" aria-labelledby="class-title">
-        <p className="eyebrow">
-          <span aria-hidden="true">[03]</span> Study class
-        </p>
-        <h1 id="class-title" className="display">
-          {membership ? membership.classTitle : "Join your class"}
-        </h1>
-        <p className="lede">
-          {membership
-            ? `You are in this class as ${membership.firstName}. Your practice results go to your teacher, and your tests are below.`
-            : "Type the class code your teacher gave you and your first name. No account and no email: only your first name and your results are kept, and you can leave at any time."}
-        </p>
-      </section>
-
-      {error && (
-        <p role="alert" className="topic-note">
-          {error}
-        </p>
-      )}
+      <h1
+        ref={heading}
+        className={membership ? `${s.title} ${s.titleRule}` : s.title}
+        tabIndex={-1}
+      >
+        {membership ? membership.classTitle : PAGES.studyClass.title}
+      </h1>
+      <p className={s.lede}>
+        {membership
+          ? `You are in this class as ${membership.firstName}. Your practice results go to your teacher.`
+          : "Your teacher keeps your topics and tests here. Type the code of your study class once. For one live lesson use Join a class."}
+      </p>
 
       {!membership ? (
-        <form onSubmit={(e) => void join(e)} className="topic-section" aria-labelledby="join-title">
-          <h2 id="join-title">
-            <span className="section-index" aria-hidden="true">
-              01
-            </span>
-            Join
-          </h2>
-          <p className="form-row">
-            <label htmlFor="class-code">Class code</label>
+        <form
+          className={s.form}
+          onSubmit={(e) => void joinClass(e)}
+          aria-label="Join a study class"
+        >
+          <label className={s.field}>
+            Class code
             <input
               id="class-code"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={6}
-              minLength={6}
+              maxLength={12}
               required
               autoComplete="off"
               spellCheck={false}
-              pattern="[A-Za-z2-9]{6}"
-              aria-describedby="code-help"
             />
-            <span id="code-help" className="topic-note">
-              Six letters and numbers.
-            </span>
+          </label>
+          <label className={s.field}>
+            First name
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={40}
+              required
+              autoComplete="given-name"
+            />
+          </label>
+          <p className={s.muted}>
+            Use the name your teacher asked for. Only your first name and your
+            results are kept.
           </p>
-          <p className="form-row">
-            <label htmlFor="first-name">Your first name</label>
-            <input id="first-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="given-name" />
-          </p>
-          <p className="runner-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy} data-magnetic>
-              {busy ? "Joining" : "Join the class"}
+          <p className={s.row}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={join.kind === "pending"}
+            >
+              {join.kind === "pending" ? "Joining the class" : "Join the class"}
             </button>
           </p>
+          <RequestStatus state={join} />
         </form>
       ) : (
         <>
-          <section className="topic-section" aria-labelledby="tests-title">
-            <h2 id="tests-title">
-              <span className="section-index" aria-hidden="true">
-                01
-              </span>
-              Tests
+          <RequestStatus state={load} />
+          <section className={s.section} aria-labelledby="topics-h">
+            <h2 id="topics-h" className={s.h2}>
+              My topics
             </h2>
-            {tests === null ? (
-              <p className="topic-note">Loading your tests.</p>
-            ) : tests.length === 0 ? (
-              <p className="topic-note">Your teacher has not set a test yet.</p>
+            {topics === null ? (
+              <p className={s.muted}>Loading your topics.</p>
+            ) : topics.length === 0 ? (
+              <p className={s.muted}>
+                No topics assigned yet. Practise any lesson and it appears here.
+              </p>
             ) : (
-              <ol className="practice-list">
-                {tests.map((t) => (
-                  <li key={t.id} className="practice-item">
-                    <h3>{t.title}</h3>
-                    <p className="practice-record">
-                      {STATUS_TEXT[t.status]}. {t.minutes} minutes plus {t.extraPct} percent extra time: {t.totalMinutes} minutes in all.
-                    </p>
-                    {t.status !== "closed" && (
-                      <p className="runner-actions">
-                        <Link href={`/learn/class/test/${t.id}`} className={t.status === "done" ? "btn btn-ghost" : "btn btn-primary"} data-magnetic>
-                          {t.status === "ready" ? "Open the test" : t.status === "in_progress" ? "Continue the test" : "See your result"}
-                          <span className="sr-only">: {t.title}</span>
-                        </Link>
-                      </p>
-                    )}
-                  </li>
+              <ol className={s.rows}>
+                {topics.map((t) => (
+                  <TopicRow
+                    key={t.topicId}
+                    id={t.topicId}
+                    title={t.title}
+                    stage={t.stage}
+                    detail={`${t.mastered} of ${t.of} tasks mastered`}
+                  />
                 ))}
               </ol>
             )}
           </section>
 
-          <section className="topic-section" aria-labelledby="topics-title">
-            <h2 id="topics-title">
-              <span className="section-index" aria-hidden="true">
-                02
-              </span>
-              Your topics
+          <section className={s.section} aria-labelledby="tests-h">
+            <h2 id="tests-h" className={s.h2}>
+              Tests
             </h2>
-            {topics === null ? (
-              <p className="topic-note">Loading.</p>
-            ) : topics.length === 0 ? (
-              <p className="topic-note">
-                No practice saved for this class yet. <Link href="/learn">Choose a topic</Link> and practise: your results come here.
-              </p>
+            {tests === null ? (
+              <p className={s.muted}>Loading your tests.</p>
+            ) : tests.length === 0 ? (
+              <p className={s.muted}>Your teacher has not set a test yet.</p>
             ) : (
-              <ul className="practice-list">
-                {topics.map((t) => (
-                  <li key={t.topicId} className="practice-item">
-                    <h3>
-                      <Link href={`/learn/${t.topicId}`}>{t.title}</Link>
-                    </h3>
-                    <p className="practice-record">
-                      {t.mastered} of {t.of} practice tasks mastered.
-                    </p>
-                  </li>
+              <ol className={s.rows}>
+                {tests.map((t) => (
+                  <TestRow key={t.id} test={t} />
                 ))}
-              </ul>
+              </ol>
             )}
           </section>
 
-          <section className="topic-section" aria-labelledby="leave-title">
-            <h2 id="leave-title">
-              <span className="section-index" aria-hidden="true">
-                03
-              </span>
+          <section className={s.danger} aria-labelledby="leave-h">
+            <h2 id="leave-h" className={s.h3}>
               Leave the class
             </h2>
-            <p className="topic-note">Leaving deletes your name and every result in this class at once. Your progress in this browser stays.</p>
-            <p className="runner-actions">
-              {!leaving ? (
-                <button type="button" className="btn btn-ghost" onClick={() => setLeaving(true)}>
-                  Leave the class
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="btn btn-primary" onClick={() => void leave()} disabled={busy}>
-                    Yes, leave and delete my results
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setLeaving(false)}>
-                    Stay in the class
-                  </button>
-                </>
-              )}
+            <p className={s.muted}>
+              Leaving deletes your name and your results in{" "}
+              {membership.classTitle} straight away.
+            </p>
+            <p className={s.row}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setLeave(IDLE);
+                  setAsking(true);
+                }}
+              >
+                Leave the class
+              </button>
             </p>
           </section>
+
+          <Confirm
+            open={asking}
+            title={`Leave ${membership.classTitle}?`}
+            keepLabel="Stay"
+            confirmLabel="Yes, leave and delete my results"
+            state={leave}
+            onKeep={() => setAsking(false)}
+            onConfirm={() => void confirmLeave()}
+          >
+            <p>
+              Your name and every result in this class are deleted now. This
+              cannot be undone.
+            </p>
+          </Confirm>
         </>
       )}
     </main>

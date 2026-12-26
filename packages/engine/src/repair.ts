@@ -1,7 +1,8 @@
 import type { Element, Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { parseValue } from "./circuit";
+import { parseValue, plainValue } from "./circuit";
 import { fitCurve } from "./curvefit";
-import { polygonLandmarks } from "./shapes";
+import { letterName, polygonLandmarks } from "./shapes";
+import { normalizedDistance } from "./sonify";
 
 /**
  * Deterministic repair of a model's reading of a circuit or a geometry figure (Phase 8 M4).
@@ -29,6 +30,11 @@ export interface RepairOptions {
   /** Merge or snap points closer than this share of the larger axis span. Default 0.015. */
   distTol?: number;
 }
+
+/** An outline with more points than this was traced: its points follow a line, they are not corners. */
+const MAX_CORNERS = 24;
+/** A drawn loop ends this close to where it began, as a share of each axis. */
+const LOOP_TOL = 0.015;
 
 const DEG = Math.PI / 180;
 const clean = (v: number) => Math.round(v * 1e9) / 1e9;
@@ -81,8 +87,8 @@ function repairGraphs(doc: TactileDoc, actions: RepairAction[]): TactileDoc {
     if (!fit) return e;
     changed = true;
     actions.push({ id: `repair.curve.${e.id}`, message: `The traced curve ${e.label ?? e.id} matches y = ${fit.expr} closely, so the exact ${fit.family} is used` });
-    const fn: Element = { type: "function", id: e.id, expr: fit.expr, domain: fit.domain };
-    return e.label === undefined ? fn : { ...fn, label: e.label };
+    const { label, sound, relief } = e;
+    return { type: "function", id: e.id, expr: fit.expr, domain: fit.domain, ...(label !== undefined && { label }), ...(sound !== undefined && { sound }), ...(relief && { relief }) };
   });
   return changed ? { ...doc, elements } : doc;
 }
@@ -90,14 +96,14 @@ function repairGraphs(doc: TactileDoc, actions: RepairAction[]): TactileDoc {
 // ---------------------------------------------------------------- circuits
 
 const VALUED = new Set(["resistor", "bulb", "battery"]);
-const UNIT_TEXT = /(\d+(?:\.\d+)?)\s*([kKMmuµ]?)\s*(Ω|Ω|ohms?|volts?|V)(?![a-z])/i;
+const UNIT_TEXT = /((?:\d+(?:\.\d+)?|\.\d+))\s*([kKMmu]?)\s*(ohms?|volts?|V)(?![a-z])/i;
 
 /** Pull a readable value out of text such as "R1 = 4.7 kΩ" or "9V battery". */
 export function extractValue(text: string | undefined, component: string): string | null {
   if (!text) return null;
-  const m = UNIT_TEXT.exec(text);
+  const m = UNIT_TEXT.exec(plainValue(text));
   if (!m) return null;
-  const isOhm = /^(Ω|Ω|ohm)/i.test(m[3]!);
+  const isOhm = /^ohm/i.test(m[3]!);
   if (component === "battery" ? isOhm : !isOhm) return null;
   return `${m[1]} ${m[2] ?? ""}${isOhm ? "ohm" : "V"}`;
 }
@@ -204,18 +210,22 @@ function repairGeometry(input: TactileDoc, eps: number, angleTol: number, action
 
   let elements: Element[] = doc.elements.map((e) => {
     if (e.type !== "polygon" && e.type !== "region" && e.type !== "curve") return e;
-    let pts = e.points.filter((p, i) => i === 0 || dist(p, e.points[i - 1]!) > eps);
+    // A corner can be read twice. Along a traced line every point is wanted, and only a true repeat goes.
+    const least = e.type === "curve" || e.points.length > MAX_CORNERS ? eps * 1e-6 : eps;
+    let pts: Vec2[] = [];
+    for (const p of e.points) if (!pts.length || dist(p, pts[pts.length - 1]!) > least) pts.push(p);
     if (pts.length < e.points.length && pts.length >= (e.type === "curve" ? 2 : 3)) note("repair.duplicate_points");
     else pts = e.points;
-    const closes = pts.length >= 4 && dist(pts[0]!, pts[pts.length - 1]!) <= eps;
+    const [first, last] = [pts[0]!, pts[pts.length - 1]!];
     if (e.type === "curve") {
-      if (closes && !e.closed) {
+      // A graph can end at the height where it began. Only a loop comes back to the same place.
+      if (!e.closed && pts.length >= 4 && normalizedDistance(first, last, doc.space) * Math.SQRT2 <= LOOP_TOL) {
         note("repair.closed");
         return { ...e, points: pts.slice(0, -1), closed: true };
       }
       return { ...e, points: pts };
     }
-    if (closes) {
+    if (pts.length >= 4 && dist(first, last) <= least) {
       note("repair.closed");
       pts = pts.slice(0, -1);
     }
@@ -274,9 +284,9 @@ function repairGeometry(input: TactileDoc, eps: number, angleTol: number, action
     const names = cornerNames(readAt.get(e.id) ?? e.points, elements, landmarks, eps * 4).map((n, i) => n ?? given?.[i] ?? null);
     const own = landmarks.filter((lm) => lm.on?.includes(e.id) && (lm.kind === "corner" || lm.kind === "vertex"));
     if (own.length === 0 && !changed.has(e.id) && names.every((n) => n === null)) continue;
-    const auto = names.map((n, i) => n ?? String.fromCharCode(65 + i));
+    const auto = names.map((n, i) => n ?? letterName(i));
     // Fall back to A, B, C only when no letter was read at all, so names never repeat.
-    const usable = new Set(auto).size === auto.length ? auto : names.map((_, i) => String.fromCharCode(65 + i));
+    const usable = new Set(auto).size === auto.length ? auto : names.map((_, i) => letterName(i));
     const ids = new Set(own.map((lm) => lm.id));
     const { landmarks: corners } = polygonLandmarks(e.id, e.points, usable);
     const unchanged = corners.length === own.length && corners.every((c) => own.some((o) => o.id === c.id && o.say === c.say && same(o.at, c.at)));

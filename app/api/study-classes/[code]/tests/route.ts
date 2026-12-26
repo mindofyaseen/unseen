@@ -1,60 +1,33 @@
 import { z } from "zod";
 import { EXAM_LIMITS } from "@unseen/curriculum";
-import { currentUser } from "@/server/auth";
-import { hasBackend } from "@/server/db";
+import { requireUser } from "@/server/auth";
 import { createTest, listTests } from "@/server/exams";
-import { LIMITS, hit } from "@/server/guard";
-import { isCode } from "@/server/homework";
-import { json } from "@/server/http";
+import { LIMITS, enforce } from "@/server/guard";
+import { json, readJson, route } from "@/server/http";
+import { ClassTitle, letterCode } from "@/server/shapes";
 
-export const dynamic = "force-dynamic";
-
-type Ctx = { params: Promise<{ code: string }> };
-
-async function teacher(request: Request, ctx: Ctx) {
-  if (!hasBackend()) return { error: json({ error: "unavailable" }, 503) } as const;
-  const user = await currentUser(request);
-  if (!user) return { error: json({ error: "sign_in_required" }, 401) } as const;
-  const code = (await ctx.params).code.toUpperCase();
-  if (!isCode(code)) return { error: json({ error: "not_found" }, 404) } as const;
-  const { allowed } = await hit(`user:${user.id}`, LIMITS.studyRead);
-  if (!allowed) return { error: json({ error: "rate_limited" }, 429) } as const;
-  return { user, code } as const;
-}
-
-const fail = (msg: string, error: unknown) => {
-  console.error(JSON.stringify({ msg, error: String(error).slice(0, 200) }));
-  return json({ error: "unavailable" }, 503);
-};
+type Context = RouteContext<"/api/study-classes/[code]/tests">;
 
 /** The class's tests (ADR-034), with how many students started and finished each. */
-export async function GET(request: Request, ctx: Ctx) {
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    return json({ tests: await listTests(t.user.id, t.code) });
-  } catch (error) {
-    return fail("list tests failed", error);
-  }
-}
+export const GET = route("tests.list", async (request, { params }: Context) => {
+  const code = letterCode((await params).code);
+  const user = await requireUser(request);
+  await enforce(`user:${user.id}`, LIMITS.studyRead);
+  return json({ tests: await listTests(user.id, code) });
+});
 
 const Body = z.object({
-  title: z.string().trim().min(1).max(120),
+  title: ClassTitle,
   practiceIds: z.array(z.string().max(80)).min(1).max(EXAM_LIMITS.maxItems),
   minutes: z.number().int().min(1).max(EXAM_LIMITS.maxMinutes),
   extraPct: z.number().int().min(0).max(EXAM_LIMITS.maxExtraPct).default(EXAM_LIMITS.defaultExtraPct),
 });
 
 /** Make a timed test from curriculum practice tasks. Every student gets the extra time share. */
-export async function POST(request: Request, ctx: Ctx) {
-  const parsed = Body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return json({ error: "invalid_body" }, 400);
-  try {
-    const t = await teacher(request, ctx);
-    if ("error" in t) return t.error;
-    const made = await createTest(t.user.id, t.code, parsed.data);
-    return made.ok ? json({ id: made.id }, 201) : json({ error: made.error }, made.status);
-  } catch (error) {
-    return fail("create test failed", error);
-  }
-}
+export const POST = route("tests.create", async (request, { params }: Context) => {
+  const code = letterCode((await params).code);
+  const user = await requireUser(request);
+  const body = await readJson(request, Body);
+  await enforce(`user:${user.id}`, LIMITS.studyRead);
+  return json({ id: await createTest(user.id, code, body) }, 201);
+});

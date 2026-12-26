@@ -51,7 +51,10 @@ export function embedUrl(origin: string, source: EmbedSource): string {
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-/** HTML to paste into any web page: a titled frame that plays the diagram as sound. */
+/**
+ * HTML to paste into any web page: a titled frame that plays the diagram as sound. It is tall enough
+ * for the player from its title to Start and Stop, so the host page gets no scrolling inside scrolling.
+ */
 export function embedCode(origin: string, source: EmbedSource, title: string): string {
-  return `<iframe src="${escapeAttr(embedUrl(origin, source))}" title="${escapeAttr(`Hear this diagram: ${title}`)}" width="100%" height="460" style="border:0" allow="autoplay"></iframe>`;
+  return `<iframe src="${escapeAttr(embedUrl(origin, source))}" title="${escapeAttr(`Hear this diagram: ${title}`)}" width="100%" height="760" style="border:0" allow="autoplay"></iframe>`;
 }

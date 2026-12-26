@@ -1,79 +1,108 @@
 /*
- * Unseen offline mode (ADR-038). Everything the engine does without AI keeps working with no
- * connection: Explore, Equation, Surfaces, the Blindfold Challenge, the curriculum and the Voice
- * settings. Pages are network first and fall back to the copy saved on the last visit; the
- * build's hashed static files are cache first; API calls are never cached, so nothing a student
- * or teacher sends is kept on the device by this worker.
+ * Unseen offline mode (ADR-038). Everything the engine does without AI keeps working with no connection:
+ * Explore, Equation, 3D surfaces, Find by sound, the curriculum and the Voice settings. A page is kept only
+ * together with every file it needs, so a page that is kept always opens. Pages come from the network first
+ * and from their copy without one. A kept file of the build is used at once, because it never changes. API
+ * calls are never kept, so nothing a student or teacher sends stays on the device through this worker.
  */
-const VERSION = "unseen-offline-v1"; // Also in components/offline/levelOffline.ts.
-const PAGES = ["/", "/reference", "/reference/explore", "/reference/equation", "/reference/surface", "/reference/challenge", "/reference/voice", "/offline"];
-const MAX_STATIC = 400;
+const CACHE = "unseen-offline-v1"; // Also in components/offline/device.ts.
+/** Kept on every device from the first visit. Also in components/offline/inventory.ts. */
+const PAGES = [
+  "/",
+  "/explore",
+  "/equation",
+  "/surface",
+  "/challenge",
+  "/voice",
+  "/learn",
+  "/offline",
+  "/privacy",
+];
+/** Kept when asked for, besides those: the lessons. */
+const LESSON = /^\/learn\/[a-z0-9-]+$/;
 
-/** Save a page and the scripts and styles it needs. Returns the bytes newly stored. */
-async function savePage(cache, path) {
-  const res = await fetch(path, { credentials: "same-origin" });
-  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
-  const html = await res.clone().text();
-  await cache.put(path, res);
-  let bytes = html.length;
-  const assets = new Set(html.match(/\/_next\/static\/[\w.~%/-]+/g) || []);
-  await Promise.all(
-    [...assets].map(async (a) => {
-      if (await cache.match(a)) return;
-      const r = await fetch(a).catch(() => null);
-      if (!r || !r.ok) return;
-      const blob = await r.clone().blob();
-      bytes += blob.size;
-      await cache.put(a, r);
-    }),
-  );
-  return bytes;
-}
+/** One job at a time on the copies, so that clearing up never meets a page that is still arriving. */
+const job = (work) =>
+  navigator.locks.request(CACHE, async () => work(await caches.open(CACHE)));
 
 /**
- * A whole curriculum level saved for offline (F26, ADR-064): the page asks through a MessageChannel
- * with the lesson paths, and hears back after each one. Only /learn pages can be saved this way.
+ * Every file of the build that a page needs: the ones it names, and the ones its scripts load later (the 3D
+ * stage, the curriculum search). `read` gives a file's text. Files in `known` are not read again. The fonts
+ * for other alphabets are left out: they weigh 600 kilobytes, and without them the device's own font shows
+ * those letters.
  */
-self.addEventListener("message", (event) => {
-  const data = event.data || {};
-  const port = event.ports && event.ports[0];
-  const paths = Array.isArray(data.paths) ? data.paths.filter((p) => typeof p === "string" && /^\/learn(\/[a-z0-9-]+)?$/.test(p)).slice(0, 80) : [];
-  if (data.type === "save-pages") {
-    event.waitUntil(
-      (async () => {
-        const cache = await caches.open(VERSION);
-        let bytes = 0;
-        let saved = 0;
-        for (const p of paths) {
-          try {
-            bytes += await savePage(cache, p);
-            saved++;
-          } catch {
-            // One failed lesson does not stop the others; the count says how many were saved.
-          }
-          if (port) port.postMessage({ type: "progress", saved, total: paths.length });
-        }
-        if (port) port.postMessage({ type: "done", saved, total: paths.length, bytes });
-      })(),
+async function filesOf(page, read, known = new Set()) {
+  const files = new Set(known);
+  let texts = [page];
+  while (texts.length) {
+    const names = texts.flatMap(
+      (text) => text.match(/static\/(?:chunks|media)\/[\w.~-]+/g) ?? [],
     );
-  } else if (data.type === "remove-pages") {
-    event.waitUntil(
-      (async () => {
-        const cache = await caches.open(VERSION);
-        // The shared /learn index stays: other levels may need it.
-        for (const p of paths) if (p !== "/learn") await cache.delete(p);
-        if (port) port.postMessage({ type: "removed", total: paths.length });
-      })(),
+    const next = [...new Set(names.map((name) => `/_next/${name}`))].filter(
+      (file) => !files.has(file),
     );
+    for (const file of next) files.add(file);
+    texts = await Promise.all(next.map(read));
   }
-});
+  return files;
+}
 
+/** Keep a page once every file it needs is here. Returns those files, for the next page in the same job. */
+async function keep(cache, path, answer, known) {
+  if (!answer.ok) throw new Error(`${path} answered ${answer.status}`);
+  const page = await answer.text();
+  const fetchOnce = async (file) => {
+    const copy = await cache.match(file);
+    if (copy) return copy.text();
+    const res = await fetch(file);
+    if (!res.ok) throw new Error(`${file} answered ${res.status}`);
+    await cache.put(file, res.clone());
+    return res.text();
+  };
+  const files = await filesOf(page, fetchOnce, known);
+  const headers = new Headers(answer.headers);
+  headers.set("x-unseen-saved", new Date().toISOString());
+  headers.set("x-unseen-bytes", String(new Blob([page]).size));
+  await cache.put(path, new Response(page, { headers }));
+  return files;
+}
+
+/** Delete the files that no kept page needs any more: those of an earlier build. */
+async function tidy(cache) {
+  const paths = (await cache.keys()).map(
+    (request) => new URL(request.url).pathname,
+  );
+  const isFile = (path) => path.startsWith("/_next/");
+  const read = async (path) => (await cache.match(path))?.text() ?? "";
+  let needed = new Set();
+  for (const page of paths.filter((path) => !isFile(path)))
+    needed = await filesOf(await read(page), read, needed);
+  for (const path of paths)
+    if (isFile(path) && !needed.has(path)) await cache.delete(path);
+}
+
+/** A page that is kept follows the site: a visit brings its copy up to date. */
+const renew = (path, answer) =>
+  job(async (cache) => {
+    const copy = await cache.match(path);
+    if (
+      copy
+        ? (await copy.text()) === (await answer.clone().text())
+        : !PAGES.includes(path)
+    )
+      return;
+    await keep(cache, path, answer);
+    await tidy(cache);
+  });
+
+/** Every page or none: until all are here, the browser does not put this worker in charge. */
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(VERSION)
-      .then((cache) => Promise.all(PAGES.map((p) => savePage(cache, p).catch(() => undefined))))
-      .then(() => self.skipWaiting()),
+    job(async (cache) => {
+      let files;
+      for (const path of PAGES)
+        files = await keep(cache, path, await fetch(path), files);
+    }).then(() => self.skipWaiting()),
   );
 });
 
@@ -81,51 +110,79 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("unseen-offline-") && k !== VERSION).map((k) => caches.delete(k))))
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((n) => n.startsWith("unseen-offline-") && n !== CACHE)
+            .map((n) => caches.delete(n)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
 
-async function trim(cache) {
-  const keys = (await cache.keys()).filter((r) => new URL(r.url).pathname.startsWith("/_next/static/"));
-  for (const r of keys.slice(0, Math.max(0, keys.length - MAX_STATIC))) await cache.delete(r);
+/**
+ * A page asks for copies: a whole curriculum level (F26, ADR-064) or the lesson of a saved tour. It hears
+ * back on its MessageChannel after each one that is whole. One that fails does not stop the rest, and a
+ * device with no room left does.
+ */
+self.addEventListener("message", (event) => {
+  const { type, paths } = event.data ?? {};
+  const [port] = event.ports;
+  if (type !== "save-pages" || !Array.isArray(paths) || !port) return;
+  const allowed = paths
+    .filter((path) => PAGES.includes(path) || LESSON.test(path))
+    .slice(0, 80);
+  event.waitUntil(
+    job(async (cache) => {
+      let files;
+      let full = false;
+      for (const path of allowed) {
+        try {
+          files = await keep(cache, path, await fetch(path), files);
+          port.postMessage({ type: "saved", path });
+        } catch (error) {
+          full = error?.name === "QuotaExceededError";
+          if (full) break;
+        }
+      }
+      port.postMessage({ type: "done", full });
+    }),
+  );
+});
+
+/** The page itself, or else its copy. One that is not here leads to Offline, which says which it was. */
+async function openPage(event, { pathname, search }) {
+  try {
+    const answer = await fetch(event.request);
+    // When a new copy cannot be made whole, the one from before stays.
+    if (answer.ok)
+      event.waitUntil(renew(pathname, answer.clone()).catch(() => undefined));
+    return answer;
+  } catch {
+    const copy = await (await caches.open(CACHE)).match(pathname);
+    if (copy || pathname === "/offline") return copy ?? Response.error();
+    return Response.redirect(
+      `/offline?wanted=${encodeURIComponent(pathname + search)}`,
+    );
+  }
+}
+
+async function openFile(request, { pathname }) {
+  return (await (await caches.open(CACHE)).match(pathname)) ?? fetch(request);
 }
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-
-  if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(
-      caches.open(VERSION).then(async (cache) => {
-        const hit = await cache.match(req);
-        if (hit) return hit;
-        const res = await fetch(req);
-        if (res.ok) {
-          await cache.put(req, res.clone());
-          void trim(cache);
-        }
-        return res;
-      }),
-    );
+  const { request } = event;
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/")
+  )
     return;
-  }
-
-  if (req.mode === "navigate") {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(VERSION);
-        try {
-          const res = await fetch(req);
-          // Keep the built-in pages and every page saved for offline up to date.
-          if (res.ok && (PAGES.includes(url.pathname) || (await cache.match(url.pathname)))) await cache.put(url.pathname, res.clone());
-          return res;
-        } catch {
-          return (await cache.match(url.pathname)) || (await cache.match("/offline")) || Response.error();
-        }
-      })(),
-    );
-  }
+  if (url.pathname.startsWith("/_next/static/"))
+    event.respondWith(openFile(request, url));
+  else if (request.destination === "document")
+    event.respondWith(openPage(event, url));
 });

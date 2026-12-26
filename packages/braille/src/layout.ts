@@ -1,5 +1,5 @@
 import type { Element, TactileDoc } from "@unseen/tactile-schema";
-import { niceStep, parseExpr, tryCompileExpr, type ExprNode } from "@unseen/engine";
+import { byPlace, curveStrokes, curvesOf, keyPoints, letterName, niceStep, parseExpr, type ExprNode } from "@unseen/engine";
 import { BLANK, isBraille } from "./cells";
 import { formatNumber, printExpr, simplify } from "./mathcommon";
 import { NEMETH_CLOSE, NEMETH_OPEN, nemeth, nemethEquation, nemethNumber } from "./nemeth";
@@ -142,8 +142,8 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
     const xAxisY = inY(0) ? sy(0) : bottom;
     items.push({ kind: "line", role: "axis", style: "solid", width: WIDTH.axis, points: [[left, xAxisY], [right, xAxisY]] });
     items.push({ kind: "line", role: "axis", style: "solid", width: WIDTH.axis, points: [[yAxisX, top], [yAxisX, bottom]] });
-    const stepX = doc.space.grid?.major ?? niceStep(ax.max - ax.min);
-    const stepY = doc.space.grid?.major ?? niceStep(ay.max - ay.min);
+    const stepX = tickStep(ax.max - ax.min, right - left, doc.space.grid?.major);
+    const stepY = tickStep(ay.max - ay.min, bottom - top, doc.space.grid?.major);
     for (let x = Math.ceil(ax.min / stepX) * stepX; x <= ax.max + 1e-9; x += stepX) {
       if (Math.abs(sx(x) - yAxisX) > 1) items.push({ kind: "line", role: "tick", style: "solid", width: WIDTH.tick, points: [[sx(x), xAxisY - 2.5], [sx(x), xAxisY + 2.5]] });
     }
@@ -170,7 +170,8 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
 
   let lineIndex = 0;
   let keyIndex = 0;
-  const nextKey = () => String.fromCharCode(65 + (keyIndex++ % 26));
+  const nextKey = () => letterName(keyIndex++);
+  const curves = new Map(curvesOf(doc, options.params).map((c) => [c.id, c]));
   const componentCount: Record<string, number> = {};
 
   for (const el of doc.elements) {
@@ -178,12 +179,9 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
     switch (el.type) {
       case "function": {
         const style = STYLES[lineIndex++ % STYLES.length]!;
-        const compiled = tryCompileExpr(el.expr);
-        if (!compiled.ok) break;
-        const [d0, d1] = el.domain ?? [ax.min, ax.max];
-        const lo = Math.max(d0, ax.min);
-        const hi = Math.min(d1, ax.max);
-        const runs = sampleFunction((x) => compiled.fn({ ...scope, x }), lo, hi, ay.min, ay.max);
+        const curve = curves.get(el.id);
+        if (!curve) break;
+        const runs = curveStrokes(curve.f, curve.a, curve.b, ay);
         for (const run of runs) items.push({ kind: "line", role: "data", style, width: WIDTH.data, points: run.map(([x, y]) => [sx(x), sy(y)]), heightMm: height });
         const k = nextKey();
         const end = lastPoint(runs);
@@ -280,21 +278,17 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
 
   // Landmarks: large dots, the same points the engine announces with a sound.
   if (!isCircuit) {
-    for (const lm of doc.landmarks) {
-      if (!inX(lm.at[0]) || !inY(lm.at[1])) continue;
-      items.push({ kind: "dot", role: "landmark", r: 2.4, at: [sx(lm.at[0]), sy(lm.at[1])] });
-    }
-    if (doc.landmarks.length) {
+    // The same points, places and words the student hears, for the slider values the page is made with.
+    const stops = byPlace(keyPoints(doc, options.params), doc.space).filter(([lm]) => inX(lm!.at[0]) && inY(lm!.at[1]));
+    for (const [lm] of stops) items.push({ kind: "dot", role: "landmark", r: 2.4, at: [sx(lm!.at[0]), sy(lm!.at[1])] });
+    if (stops.length) {
       // One entry per position: "root and vertex (0, 0)".
-      const byPlace = new Map<string, string[]>();
-      for (const l of doc.landmarks) {
-        const place = `(${formatSigned(l.at[0])}, ${formatSigned(l.at[1])})`;
-        const kinds = byPlace.get(place) ?? [];
-        if (!kinds.includes(l.kind)) kinds.push(l.kind);
-        byPlace.set(place, kinds);
-      }
-      const list = [...byPlace].map(([place, kinds]) => `${kinds.join(" and ")} ${place}`).join("; ");
-      addKey(key, "points", `Big dots, key points: ${list}`);
+      const list = stops.map((points) => {
+        const [x, y] = points[0]!.at;
+        const kinds = [...new Set(points.map((lm) => (lm.kind === "custom" && lm.say ? lm.say.replace(/[.\s]+$/, "") : lm.kind)))];
+        return `${kinds.join(" and ")} (${formatSigned(x)}, ${formatSigned(y)})`;
+      });
+      addKey(key, "points", `Big dots, key points: ${list.join("; ")}`);
     }
   }
   addKey(key, "corner", "The raised triangle marks the top right corner.");
@@ -424,34 +418,15 @@ function clampLabel(at: [number, number], W: number, H: number, braille: string)
   return [Math.min(Math.max(at[0], MARGIN), W - MARGIN - brailleWidth(braille)), Math.min(Math.max(at[1], MARGIN + 12), H - MARGIN - 6)];
 }
 
-/** Sample y = f(x) and split it where it leaves the visible range, clipping at the edges. */
-export function sampleFunction(f: (x: number) => number, x0: number, x1: number, yMin: number, yMax: number, n = 600): [number, number][][] {
-  const runs: [number, number][][] = [];
-  let run: [number, number][] = [];
-  let prev: [number, number] | null = null;
-  const inside = (y: number) => y >= yMin && y <= yMax;
-  /** Where the step from an inside point to an outside point crosses the top or bottom edge. */
-  const clipY = (inPt: [number, number], outPt: [number, number]): [number, number] => {
-    const edge = outPt[1] > yMax ? yMax : yMin;
-    const t = (edge - inPt[1]) / (outPt[1] - inPt[1]);
-    return [inPt[0] + t * (outPt[0] - inPt[0]), edge];
-  };
-  for (let i = 0; i <= n; i++) {
-    const x = x0 + ((x1 - x0) * i) / n;
-    const y = f(x);
-    const cur: [number, number] | null = Number.isFinite(y) ? [x, y] : null;
-    if (cur && inside(cur[1])) {
-      if (prev && !inside(prev[1]) && run.length === 0) run.push(clipY(cur, prev));
-      run.push(cur);
-    } else {
-      if (cur && prev && inside(prev[1])) run.push(clipY(prev, cur));
-      if (run.length > 1) runs.push(run);
-      run = [];
-    }
-    prev = cur;
-  }
-  if (run.length > 1) runs.push(run);
-  return runs;
+/** Tick marks closer than this cannot be told apart by a finger. */
+const MIN_TICK_MM = 6;
+
+/** The grid's step where a finger can count it on this paper, else the next round step that is wide enough. */
+function tickStep(range: number, lengthMm: number, major?: number): number {
+  const wide = (step: number) => (step / range) * lengthMm >= MIN_TICK_MM;
+  if (major && wide(major)) return major;
+  const least = major ?? niceStep(range);
+  for (let k = 1; ; k *= 10) for (const m of [1, 2, 5]) if (wide(least * m * k)) return least * m * k;
 }
 
 function lastPoint(runs: [number, number][][]): [number, number] | null {

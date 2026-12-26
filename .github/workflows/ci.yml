@@ -30,6 +30,32 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  # WA-14: every migration on an empty Postgres, then who may read what, the totals, retention, the
+  # storage limits and every SQL statement of the server.
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node infra/tests/migrations.mjs postgres://postgres:postgres@localhost:5432/postgres
+
   # Browser tests (axe, keyboard journeys, offline, Braille display, voice) against a production build.
   # No backend in CI: routes that need one answer 503 and the tests mock what they use.
   e2e:
@@ -43,7 +69,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # An address that only the tests answer, so pages that read the Data API can be tested too.
       - run: npm run build
+        env:
+          AMPLIFY_BACKEND_URL: http://localhost:3911/fake-backend
+          AMPLIFY_BACKEND_PUBLISHABLE_KEY: test
       - run: npx playwright test --workers 1
         env:
           PW_CHANNEL: chromium

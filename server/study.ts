@@ -2,8 +2,10 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { MASTERY_SCORE, TOPICS, stageOf, topicById, type Stage, type TopicProgress } from "@unseen/curriculum";
 import { gradeHomework, type GradeResult, type HomeworkAnswer } from "@unseen/engine";
+import { newLetterCode, withFreshCode } from "./codes";
 import { query } from "./db";
-import { newCode } from "./homework";
+import { ApiError, found } from "./errors";
+import { enforce, type Limit } from "./guard";
 
 /**
  * Study classes and mastery (F40, ADR-026).
@@ -14,26 +16,18 @@ import { newCode } from "./homework";
  * Without a token, practice is graded and nothing is stored: progress stays in the browser.
  */
 
-export const MAX_STUDENTS_PER_CLASS = 200;
+const MAX_STUDENTS_PER_CLASS = 200;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("base64url");
 /** 32 random bytes as base64url: 43 characters. */
-export const isToken = (s: string) => /^[A-Za-z0-9_-]{43}$/.test(s);
+const isToken = (s: string) => /^[A-Za-z0-9_-]{43}$/.test(s);
 
-export async function createStudyClass(ownerId: string, title: string): Promise<{ ok: true; code: string } | { ok: false; status: number; error: string }> {
-  const { rows: teacher } = await query("select 1 from public.teachers where user_id = $1", [ownerId]);
-  if (teacher.length === 0) return { ok: false, status: 403, error: "teacher_profile_required" };
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = newCode();
-    try {
-      await query(`insert into public.study_classes (owner_id, code, title) values ($1, $2, $3)`, [ownerId, code, title]);
-      return { ok: true, code };
-    } catch (error) {
-      if ((error as { code?: string }).code !== "23505") throw error; // unique violation: try another code
-    }
-  }
-  return { ok: false, status: 503, error: "code_collision" };
-}
+/** Makes a class and returns its code. */
+export const createStudyClass = (ownerId: string, title: string): Promise<string> =>
+  withFreshCode(newLetterCode, async (code) => {
+    await query(`insert into public.study_classes (owner_id, code, title) values ($1, $2, $3)`, [ownerId, code, title]);
+    return code;
+  });
 
 export async function listStudyClasses(ownerId: string) {
   const { rows } = await query<{ code: string; title: string; open: boolean; created_at: Date; students: number }>(
@@ -45,38 +39,55 @@ export async function listStudyClasses(ownerId: string) {
   return rows.map((r) => ({ code: r.code, title: r.title, open: r.open, createdAt: r.created_at.toISOString(), students: r.students }));
 }
 
-export type JoinResult =
-  | { ok: true; token: string; studentId: string; classTitle: string }
-  | { ok: false; status: 404 | 409 | 403; error: "not_found" | "class_closed" | "class_full" };
-
-export async function joinStudyClass(code: string, firstName: string): Promise<JoinResult> {
+export async function joinStudyClass(code: string, firstName: string): Promise<{ token: string; studentId: string; classTitle: string }> {
   const { rows } = await query<{ id: string; title: string; open: boolean; students: number }>(
     `select c.id, c.title, c.open, (select count(*)::int from public.study_students s where s.class_id = c.id) as students
        from public.study_classes c where c.code = $1`,
     [code],
   );
-  const c = rows[0];
-  if (!c) return { ok: false, status: 404, error: "not_found" };
-  if (!c.open) return { ok: false, status: 403, error: "class_closed" };
-  if (c.students >= MAX_STUDENTS_PER_CLASS) return { ok: false, status: 409, error: "class_full" };
+  const c = found(rows[0]);
+  if (!c.open) throw new ApiError(403, "class_closed");
+  if (c.students >= MAX_STUDENTS_PER_CLASS) throw new ApiError(409, "class_full");
   const token = randomBytes(32).toString("base64url");
   const { rows: made } = await query<{ id: string }>(
     `insert into public.study_students (class_id, first_name, token_hash) values ($1, $2, $3) returning id`,
     [c.id, firstName, hashToken(token)],
   );
-  return { ok: true, token, studentId: made[0]!.id, classTitle: c.title };
+  return { token, studentId: made[0]!.id, classTitle: c.title };
 }
 
-/** The student a token belongs to, and marks them seen. Null for an unknown or malformed token. */
-export async function studentByToken(token: string): Promise<{ id: string; firstName: string; classTitle: string } | null> {
+export interface Student {
+  id: string;
+  firstName: string;
+  classTitle: string;
+}
+
+/**
+ * The student of a request's `x-student-token`, or null. "Last seen" only has to be right to the day
+ * (a student is forgotten after a year without a visit), so a visit is written once an hour at most.
+ */
+export async function studentOf(request: Request): Promise<Student | null> {
+  const token = request.headers.get("x-student-token") ?? "";
   if (!isToken(token)) return null;
   const { rows } = await query<{ id: string; first_name: string; title: string }>(
-    `update public.study_students s set last_seen_at = now() from public.study_classes c
-      where s.token_hash = $1 and c.id = s.class_id returning s.id, s.first_name, c.title`,
+    `with me as (
+       select s.id, s.first_name, s.last_seen_at, c.title
+         from public.study_students s join public.study_classes c on c.id = s.class_id where s.token_hash = $1),
+     seen as (
+       update public.study_students set last_seen_at = now()
+        where id in (select id from me where last_seen_at < now() - interval '1 hour'))
+     select id, first_name, title from me`,
     [hashToken(token)],
   );
   const r = rows[0];
   return r ? { id: r.id, firstName: r.first_name, classTitle: r.title } : null;
+}
+
+/** The student of a request, counted against the limit, or 404 `not_found`. */
+export async function requireStudent(request: Request, limit: Limit): Promise<Student> {
+  const student = found(await studentOf(request));
+  await enforce(`student:${student.id}`, limit);
+  return student;
 }
 
 export interface PracticeOutcome {
@@ -176,8 +187,7 @@ export async function classMastery(ownerId: string, code: string) {
       [c.id],
     ),
   ]);
-  const byStudent = new Map<string, MasteryRow[]>();
-  for (const r of mastery.rows) byStudent.set(r.student_id, [...(byStudent.get(r.student_id) ?? []), r]);
+  const byStudent = Map.groupBy(mastery.rows, (r) => r.student_id);
   const list = students.rows.map((s) => {
     const topics = topicSummaries(progressByTopic(byStudent.get(s.id) ?? []));
     return {

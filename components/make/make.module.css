@@ -1,0 +1,333 @@
+/* The Make pages (Equation, Photo, Page lesson, Audio book): calm paper, the form first, the result
+   after it, nothing that moves except the short cue when a real result arrives. */
+.compose {
+  display: grid;
+  gap: 32px;
+  max-width: 44rem;
+  margin-top: 32px;
+}
+.group {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group legend {
+  margin-bottom: 8px;
+}
+.equation {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+/* Make diagram, valid result ready (Motion Guide F0-15): the rule under each accepted equation reaches
+   16 px into the margin (F4), the figure appears in its true shape (F10), the line sample settles (F15). */
+.equation[data-made]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: -12px;
+  bottom: -6px;
+  border-top: 2px solid var(--link);
+  transform-origin: left;
+  animation: reach 100ms ease-out 67ms both;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+  animation: settle 83ms ease-out 250ms both;
+}
+.sample {
+  width: 40px;
+  height: 8px;
+  overflow: visible;
+}
+.sample path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sample[data-pattern="dashed"] path {
+  stroke-dasharray: 6 5;
+}
+.sample[data-pattern="dotted"] path {
+  stroke-dasharray: 0.5 5;
+}
+.fieldError {
+  padding-left: 10px;
+  border-left: 2px solid var(--error-mark);
+  color: var(--fg);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 22px;
+}
+.ranges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.jump,
+.jumpBack {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.staleNote {
+  padding-left: 12px;
+  border-left: 2px solid var(--warm);
+}
+/* The previous result stays readable but steps back until the diagram is made again. */
+.section {
+  scroll-margin-top: 16px;
+}
+.section[data-stale] .figure {
+  opacity: 0.55;
+}
+/* The result: the still figure beside its words on a wide screen, above them on a phone. */
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px 40px;
+  align-items: start;
+}
+.figure {
+  animation: settle 83ms ease-out 167ms both;
+}
+.resultText {
+  display: grid;
+  gap: 12px;
+}
+@keyframes reach {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 767px) {
+  .result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 359px) {
+  .ranges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Source picker */
+.picker {
+  display: grid;
+  gap: 12px;
+}
+.tip {
+  max-width: 40rem;
+  color: var(--fg-muted);
+}
+.choose,
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.budget {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border-left: 2px solid var(--warm);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+/* The review: source and reconstruction on one baseline, stacked on a phone. */
+.review {
+  gap: 16px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: end;
+}
+.side {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+.source {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.source img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+}
+/* Once, after a confirmed result: a band of light crosses the photo while the line is drawn on the
+   reconstruction, the ink lifting off the page (F5-F11, 300 ms in all). Never while waiting. */
+.source::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    color-mix(in srgb, #ffffff 55%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: sweep 200ms ease-in-out 83ms both;
+  pointer-events: none;
+}
+.reconstructed {
+  animation: settle 117ms ease-out 183ms both;
+}
+.mismatches {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 767px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Page lesson: the current part with Previous, Repeat and Next under it; the parts in reading order
+   with a margin index and a rule that follows the part in view (it never marks reading progress). */
+/* In the flow, never fixed over the text (Design Plan, "Page composition"). */
+.reader {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+}
+.current {
+  max-width: 44rem;
+  font-size: 19px;
+  line-height: 30px;
+  text-decoration: underline;
+  text-decoration-color: var(--link);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.parts {
+  display: grid;
+  gap: 18px;
+  max-width: 44rem;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: part;
+}
+.parts > li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: part;
+  scroll-margin-top: 24px;
+}
+.parts > li::before {
+  content: counter(part, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  color: var(--fg-muted);
+  font: 400 14px/24px var(--font-mono);
+}
+.parts > li::after {
+  content: "";
+  position: absolute;
+  left: 32px;
+  top: 4px;
+  bottom: 4px;
+  border-left: 2px solid var(--link);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 133ms ease-out;
+}
+.parts > li[data-seen]::after {
+  transform: none;
+}
+.parts > li[aria-current] > p:first-child,
+.parts > li[aria-current] > h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--link);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.figureBox {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* Convert this diagram (Motion Guide F0-12): a small bracket presses into the margin beside it. */
+.figureBox[data-converting]::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  border: 2px solid var(--link);
+  border-right: 0;
+  animation: settle 133ms ease-out both;
+}
+
+/* Audio book: one processing line, the pages as an index; a page that becomes ready gets a 2 px
+   page edge (Motion Guide F0-10), nothing else moves. */
+.progress {
+  font: 400 17px/26px var(--font-mono);
+}
+.pages {
+  display: grid;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pages li {
+  padding: 12px 0 12px 14px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 2px solid transparent;
+}
+.pages li[data-status="done"] {
+  border-left-color: var(--rule);
+  animation: edge 167ms ease-out both;
+}
+.pages li[aria-current] {
+  border-left-color: var(--link);
+}
+.downloads {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+@keyframes edge {
+  from {
+    border-left-color: transparent;
+    box-shadow: inset 0 2px 0 var(--rule);
+  }
+}

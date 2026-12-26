@@ -1,7 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { PROGRESS_KEY, createProgressStore, type ProgressStore, type TopicProgress } from "@unseen/curriculum/mastery";
+import {
+  PROGRESS_KEY,
+  createProgressStore,
+  type ProgressStore,
+  type TopicProgress,
+} from "@unseen/curriculum/mastery";
 
 /**
  * The learner's state in this browser (F39, F40): curriculum progress (the package's own store)
@@ -10,7 +15,10 @@ import { PROGRESS_KEY, createProgressStore, type ProgressStore, type TopicProgre
  */
 
 const CHANGED = "unseen-learner-changed";
-const EMPTY: Record<string, TopicProgress> = Object.freeze({}) as Record<string, TopicProgress>;
+const EMPTY: Record<string, TopicProgress> = Object.freeze({}) as Record<
+  string,
+  TopicProgress
+>;
 
 let rawProgress: string | null | undefined;
 let progressSnap: Record<string, TopicProgress> = EMPTY;
@@ -57,7 +65,8 @@ export function progressStore(): ProgressStore {
     get: store.get,
     all: store.all,
     studied: (id) => tell(store.studied(id)),
-    attempt: (id, pid, score, hints) => tell(store.attempt(id, pid, score, hints)),
+    attempt: (id, pid, score, hints) =>
+      tell(store.attempt(id, pid, score, hints)),
     clear: () => tell(store.clear()),
   };
 }
@@ -79,8 +88,18 @@ let classSnap: ClassMembership | null = null;
 export function cleanMembership(v: unknown): ClassMembership | null {
   const m = v as ClassMembership | null;
   if (!m || typeof m !== "object") return null;
-  const ok = [m.token, m.studentId, m.firstName, m.classTitle, m.code].every((s) => typeof s === "string" && s.length > 0 && s.length <= 200);
-  return ok ? { token: m.token, studentId: m.studentId, firstName: m.firstName, classTitle: m.classTitle, code: m.code } : null;
+  const ok = [m.token, m.studentId, m.firstName, m.classTitle, m.code].every(
+    (s) => typeof s === "string" && s.length > 0 && s.length <= 200,
+  );
+  return ok
+    ? {
+        token: m.token,
+        studentId: m.studentId,
+        firstName: m.firstName,
+        classTitle: m.classTitle,
+        code: m.code,
+      }
+    : null;
 }
 
 function readClass(): ClassMembership | null {

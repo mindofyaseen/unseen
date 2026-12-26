@@ -1,10 +1,24 @@
 "use client";
 
-import SaveLevel from "@/components/offline/SaveLevel";
-import { useMemo, useState } from "react";
+import { MathText } from "@/components/ui/MathText";
+import { PAGES } from "@/components/page/pages";
 import Link from "next/link";
-import { nextStep, stageOf, type Stage } from "@unseen/curriculum/mastery";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { nextStep, stageOf } from "@unseen/curriculum/mastery";
 import { useMembership, useProgress } from "@/components/learn/learner";
+import { SaveLevel } from "@/components/learn/SaveLevel";
+import { STAGE_TEXT, TopicRow } from "@/components/learn/Rows";
+import { useSpeaker } from "@/components/learn/useSpeaker";
+import { useVoiceSettings } from "@/components/settings/voice";
+import {
+  ENDING_TEXT,
+  listen,
+  useCanListen,
+  type Listening,
+} from "@/components/speak/recognition";
+import { Icon } from "@/components/ui/Icon";
+import s from "@/components/page/paper.module.css";
 
 export interface LearnTopic {
   id: string;
@@ -18,162 +32,295 @@ export interface LearnLevel {
   subjects: { id: string; title: string; topics: LearnTopic[] }[];
 }
 
-const STAGE_TEXT: Record<Stage, string> = { new: "Not started", studied: "Studied", practising: "Practising", mastered: "Mastered" };
-
 /**
- * The curriculum (F39): every topic by level and subject, with this browser's progress, a search
- * that understands phrases like "grade 11 hyperbola", and the topic to continue with.
+ * Learn (design plan, "09 Learn"): the place the learner left off first, then Level, Subject and
+ * Search in one strip, the count said once, and a plain list of topics, each with its stage in words
+ * and one action. The filters live in the URL, so Back restores them.
  */
-export default function LearnClient({ levels }: { levels: LearnLevel[] }) {
+export function LearnClient({ levels }: { levels: LearnLevel[] }) {
+  const router = useRouter();
+  const query = useSearchParams();
   const progress = useProgress();
   const membership = useMembership();
-  const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ query: string; ids: string[] } | null>(null);
-  const byId = useMemo(() => new Map(levels.flatMap((l) => l.subjects.flatMap((s) => s.topics)).map((t) => [t.id, t])), [levels]);
-  const subjectCounts = useMemo(() => {
-    const counts = new Map<string, { title: string; count: number }>();
-    for (const l of levels) for (const s of l.subjects) counts.set(s.id, { title: s.title, count: (counts.get(s.id)?.count ?? 0) + s.topics.length });
-    return [...counts.entries()].map(([id, v]) => ({ id, ...v }));
-  }, [levels]);
-  const topicCount = byId.size;
+  const settings = useVoiceSettings();
+  const { regions, settle } = useSpeaker();
+  const level = query.get("level") ?? "";
+  const subject = query.get("subject") ?? "";
+  const q = query.get("q") ?? "";
+  const [text, setText] = useState(q);
+  const [found, setFound] = useState<{ q: string; ids: string[] } | null>(null);
+  const canListen = useCanListen();
+  const [listening, setListening] = useState(false);
+  /** Why nothing was heard, beside the button that asked. */
+  const [unheard, setUnheard] = useState("");
+  const microphone = useRef<Listening | null>(null);
 
-  // The matcher needs the whole curriculum, so it loads with the first search, not with the page.
-  async function search(q: string) {
-    setQuery(q);
-    if (!q.trim()) return setFound(null);
-    const { matchTopics } = await import("@unseen/curriculum");
-    setFound({ query: q, ids: matchTopics(q, 8).map((m) => m.topic.id) });
+  const all = levels.flatMap((l) =>
+    l.subjects.flatMap((sub) =>
+      sub.topics.map((t) => ({ ...t, level: l.id, subject: sub.id })),
+    ),
+  );
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const subjects = [
+    ...new Map(
+      levels.flatMap((l) =>
+        l.subjects.map((sub) => [sub.id, sub.title] as const),
+      ),
+    ).entries(),
+  ];
+
+  /** Change one filter in the URL; the list and the count follow. */
+  function set(key: "level" | "subject" | "q", value: string) {
+    const next = new URLSearchParams(query.toString());
+    if (value) next.set(key, value);
+    else next.delete(key);
+    router.replace(`/learn${next.size ? `?${next}` : ""}`, { scroll: false });
   }
-  const results = query.trim() && found?.query === query ? found.ids.map((id) => byId.get(id)!).filter(Boolean) : null;
 
-  // Continue: the first topic started but not mastered, in curriculum order.
-  const resume = (() => {
-    for (const level of levels)
-      for (const subject of level.subjects)
-        for (const topic of subject.topics) {
-          const stage = stageOf(topic, progress[topic.id]);
-          if (stage === "studied" || stage === "practising") return { topic, step: nextStep(topic, progress[topic.id]) };
-        }
-    return null;
-  })();
-  const mastered = [...byId.values()].filter((t) => stageOf(t, progress[t.id]) === "mastered").length;
+  // The matcher needs the whole curriculum, so it loads with the first search (typed, spoken or Urdu).
+  async function search(phrase: string) {
+    setText(phrase);
+    set("q", phrase.trim());
+    if (!phrase.trim()) return setFound(null);
+    const { matchTopics } = await import("@unseen/curriculum");
+    setFound({
+      q: phrase.trim(),
+      ids: matchTopics(phrase, 12).map((m) => m.topic.id),
+    });
+  }
 
-  const card = (s: LearnTopic) => {
-    const stage = stageOf(s, progress[s.id]);
-    const n = s.practice.length;
-    return (
-      <li key={s.id} className={`topic-card stage-${stage}`}>
-        <Link href={`/learn/${s.id}`}>
-          <span className="topic-title">{s.title}</span>
-          <span className="topic-summary">{s.summary}</span>
-          <span className="topic-meta">
-            {STAGE_TEXT[stage]}, {n} practice task{n === 1 ? "" : "s"}
-          </span>
-        </Link>
-      </li>
+  function speakSearch() {
+    if (microphone.current) return microphone.current.stop();
+    setUnheard("");
+    microphone.current = listen({
+      language: settings.speechLanguage,
+      onLive: () => setListening(true),
+      onWords: setText,
+      onEnd: (ending) => {
+        microphone.current = null;
+        setListening(false);
+        if (ending.kind === "heard") void search(ending.guesses[0]!);
+        else if (ending.kind !== "stopped")
+          setUnheard(ENDING_TEXT[ending.kind]);
+      },
+    });
+  }
+
+  // A search phrase from the URL (Back, a shared link) runs once the matcher has loaded.
+  useEffect(() => {
+    if (!q || found?.q === q) return;
+    let live = true;
+    void import("@unseen/curriculum").then(({ matchTopics }) => {
+      if (live) setFound({ q, ids: matchTopics(q, 12).map((m) => m.topic.id) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [q, found?.q]);
+
+  const searched =
+    q && found?.q === q
+      ? found.ids.map((id) => byId.get(id)).filter((t) => t !== undefined)
+      : null;
+  const visible = (searched ?? all).filter(
+    (t) => (!level || t.level === level) && (!subject || t.subject === subject),
+  );
+
+  // The number of matching topics is said once, after the filters settle (not on arrival).
+  const filterKey = `${level}|${subject}|${searched ? q : ""}`;
+  const counted = useRef(filterKey);
+  useEffect(() => {
+    if (counted.current === filterKey) return;
+    counted.current = filterKey;
+    const n = visible.length;
+    settle(
+      n
+        ? `${n} topic${n === 1 ? "" : "s"}.`
+        : "No topic matches. Try another word, or clear the filters.",
     );
-  };
+  }, [filterKey, visible.length, settle]);
+
+  // Continue: the first topic started and not yet mastered, in curriculum order.
+  const resume = all.find((t) =>
+    ["studied", "practising"].includes(stageOf(t, progress[t.id])),
+  );
+  const step = resume ? nextStep(resume, progress[resume.id]) : null;
+  const first = all[0];
+
+  const row = (t: (typeof all)[number]) => (
+    <TopicRow
+      key={t.id}
+      id={t.id}
+      title={t.title}
+      stage={stageOf(t, progress[t.id])}
+      detail={`${t.practice.length} practice task${t.practice.length === 1 ? "" : "s"}`}
+    />
+  );
 
   return (
-    <main id="main" className="learn-main">
-      <div className="learn-top">
-        <section className="learn-hero" aria-labelledby="learn-title">
-          <p className="eyebrow">
-            <span aria-hidden="true">[02]</span> Curriculum, grade 9 to university
-          </p>
-          <h1 id="learn-title" className="display">
-            <span className="line">
-              <span>Learn STEM</span>
-            </span>{" "}
-            <span className="line">
-              <span>by ear.</span>
-            </span>
-          </h1>
-          <p className="lede">
-            {topicCount} topics written by hand with exact diagrams. Study each one by ear, explore its diagram as sound, then practise with tasks the engine grades. Your progress
-            stays in this browser.
-          </p>
-          <dl className="home-facts">
-            <div>
-              <dt>Topics</dt>
-              <dd>{topicCount}</dd>
-            </div>
-            <div>
-              <dt>Mastered here</dt>
-              <dd>{mastered}</dd>
-            </div>
-            <div>
-              <dt>Class</dt>
-              <dd>{membership ? membership.classTitle : <Link href="/learn/class">Join a class</Link>}</dd>
-            </div>
-          </dl>
-        </section>
-        <ul className="learn-subjects" aria-label="Topics by subject">
-          {subjectCounts.map((s, i) => (
-            <li key={s.id}>
-              <span className="learn-subjects-index" aria-hidden="true">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <span className="learn-subjects-name">{s.title}</span>
-              <span className="learn-subjects-count">
-                {s.count} <span className="sr-only">topics</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <main id="main" className={s.main}>
+      {regions}
+      <h1 className={s.title}>{PAGES.learn.title}</h1>
+      <p className={s.lede}>
+        {all.length} topics from grade 9 to first-year university. Listen to the
+        idea, explore its diagram, then practise.
+      </p>
 
-      {resume && (
-        <section className="learn-resume" aria-labelledby="resume-title">
-          <h2 id="resume-title" className="eyebrow">
-            Continue where you left off
+      {resume && step ? (
+        <section className={s.resume} aria-labelledby="resume-h">
+          <h2 id="resume-h" className={s.h3}>
+            Continue where I left off
           </h2>
           <p>
-            <Link href={`/learn/${resume.topic.id}${resume.step.kind === "practice" ? "#practice" : "#study"}`} className="btn btn-primary" data-magnetic>
-              {resume.topic.title}: {resume.step.kind === "practice" ? `practice task ${resume.step.index + 1}` : "study"}
+            <MathText text={resume.title} />:{" "}
+            {STAGE_TEXT[stageOf(resume, progress[resume.id])]}
+            {step.kind === "practice"
+              ? `, practice task ${step.index + 1} of ${resume.practice.length}`
+              : ""}
+            .
+          </p>
+          <p className={s.row}>
+            <Link
+              href={`/learn/${resume.id}${step.kind === "practice" ? "#practice" : "#study"}`}
+              className="btn btn-primary"
+            >
+              <Icon name="play" />
+              Continue <MathText text={resume.title} />
             </Link>
           </p>
         </section>
+      ) : (
+        first && (
+          <section className={s.resume} aria-labelledby="resume-h">
+            <h2 id="resume-h" className={s.h3}>
+              Choose your level
+            </h2>
+            <p>
+              New here? Choose a level below, or begin with{" "}
+              <MathText text={first.title} />.
+            </p>
+            <p className={s.row}>
+              <Link href={`/learn/${first.id}`} className="btn btn-primary">
+                <Icon name="play" />
+                Start <MathText text={first.title} />
+              </Link>
+            </p>
+          </section>
+        )
+      )}
+      {membership && (
+        <p className={s.muted} style={{ marginTop: 12 }}>
+          Your class: <Link href="/learn/class">{membership.classTitle}</Link>
+        </p>
       )}
 
-      <search className="learn-search">
-        <label htmlFor="topic-search" className="eyebrow">
-          Find a topic
+      <search className={s.filters} aria-label="Find a topic">
+        <label className={s.field}>
+          Level
+          <select value={level} onChange={(e) => set("level", e.target.value)}>
+            <option value="">All levels</option>
+            {levels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.title}
+              </option>
+            ))}
+          </select>
         </label>
-        <input
-          id="topic-search"
-          type="search"
-          value={query}
-          onChange={(e) => void search(e.target.value)}
-          placeholder="For example: grade 11 hyperbola, Ohm's law, binary search"
-          autoComplete="off"
-          aria-describedby="search-count"
-        />
-        <p id="search-count" className="learn-count" aria-live="polite">
-          {results ? (results.length ? `${results.length} topic${results.length === 1 ? "" : "s"} found.` : "No topic matches. Try another word.") : ""}
-        </p>
+        <label className={s.field}>
+          Subject
+          <select
+            value={subject}
+            onChange={(e) => set("subject", e.target.value)}
+          >
+            <option value="">All subjects</option>
+            {subjects.map(([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className={s.field}>
+          <label htmlFor="topic-search">Search topics</label>
+          <div className={s.searchRow}>
+            <input
+              id="topic-search"
+              type="search"
+              value={text}
+              onChange={(e) => void search(e.target.value)}
+              autoComplete="off"
+              placeholder="grade 11 hyperbola, Ohm's law"
+            />
+            {canListen && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={speakSearch}
+                aria-pressed={listening}
+                aria-label={
+                  listening ? "Listening for a topic" : "Search by voice"
+                }
+              >
+                <Icon name="mic" />
+              </button>
+            )}
+          </div>
+        </div>
       </search>
+      {unheard && (
+        <p className={s.muted} role="status">
+          {unheard}
+        </p>
+      )}
+      <p className={s.count}>
+        {visible.length} topic{visible.length === 1 ? "" : "s"}
+        {q ? ` for "${q}"` : ""}
+        {(level || subject || q) && (
+          <>
+            {" "}
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => {
+                setText("");
+                setFound(null);
+                router.replace("/learn", { scroll: false });
+              }}
+            >
+              Clear filters
+            </button>
+          </>
+        )}
+      </p>
 
-      {results ? (
-        <section aria-label="Search results">
-          <ol className="topic-grid">{results.map(card)}</ol>
-        </section>
+      {searched || level || subject ? (
+        <ol className={s.rows} aria-label="Topics">
+          {visible.map(row)}
+        </ol>
       ) : (
-        levels.map((level, li) => (
-          <section key={level.id} className="learn-level" aria-labelledby={`level-${level.id}`}>
-            <h2 id={`level-${level.id}`} className="display-2">
-              <span className="learn-level-index" aria-hidden="true">
-                {String(li + 1).padStart(2, "0")}
-              </span>
-              {level.title}
-            </h2>
-            <SaveLevel levelTitle={level.title} topicIds={level.subjects.flatMap((sub) => sub.topics.map((t) => t.id))} />
-            {level.subjects.map((subject) => (
-              <div key={subject.id} className="learn-subject">
-                <h3>
-                  {subject.title} <span className="learn-subject-count">({subject.topics.length})</span>
-                </h3>
-                <ol className="topic-grid">{subject.topics.map(card)}</ol>
+        levels.map((l) => (
+          <section
+            key={l.id}
+            className={`${s.section} ${s.ruled}`}
+            aria-labelledby={`level-${l.id}`}
+          >
+            <div className={s.levelHead}>
+              <h2 id={`level-${l.id}`} className={s.h2}>
+                {l.title}
+              </h2>
+              <SaveLevel
+                levelTitle={l.title}
+                topics={l.subjects.flatMap((sub) => sub.topics)}
+              />
+            </div>
+            {l.subjects.map((sub) => (
+              <div key={sub.id}>
+                <h3 className={s.subjectHead}>{sub.title}</h3>
+                <ol className={s.rows}>
+                  {sub.topics.map((t) =>
+                    row({ ...t, level: l.id, subject: sub.id }),
+                  )}
+                </ol>
               </div>
             ))}
           </section>

@@ -1,273 +1,407 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import { focusSoon } from "@/components/ui/focus";
+import { PAGES } from "@/components/page/pages";
+import { printMath } from "@/components/lab/format";
+import { MathText } from "@/components/ui/MathText";
+import { named } from "@/components/ui/named";
 import Link from "next/link";
-import { hintFor } from "@unseen/curriculum/hints";
-import { isMastered, nextStep, speakProgress, stageOf } from "@unseen/curriculum/mastery";
+import { useEffect, useRef, useState } from "react";
+import { hintFor, type HintRung } from "@unseen/curriculum/hints";
+import {
+  isMastered,
+  nextStep,
+  speakProgress,
+  stageOf,
+} from "@unseen/curriculum/mastery";
 import type { Topic } from "@unseen/curriculum/types";
-import { SpeechBridge, type ToneFrame } from "@unseen/engine";
-import StageView from "@/components/stage/StageView";
-import { useStage } from "@/components/stage/Stage";
-import PlateFallback from "@/components/stage/PlateFallback";
-import StageHud from "@/components/hud/StageHud";
-import TaskRunner from "@/components/learn/TaskRunner";
-import { progressStore, studentToken, useMembership, useProgress } from "@/components/learn/learner";
-import { slopeOf } from "@/scenes/world/acoustics";
-import type { Telemetry } from "@/scenes/world/World";
+import {
+  DiagramLab,
+  type NextMove,
+  type Submission,
+  type SubmitResult,
+} from "@/components/lab/DiagramLab";
+import { exploreSuggestion } from "@/components/learn/explore";
+import {
+  progressStore,
+  studentToken,
+  useMembership,
+  useProgress,
+} from "@/components/learn/learner";
+import { usePracticeMemory } from "@/components/learn/practiceMemory";
+import { StageMark } from "@/components/learn/Rows";
+import { useSpeaker } from "@/components/learn/useSpeaker";
+import { rememberLesson } from "@/components/settings/memory";
+import { Icon } from "@/components/ui/Icon";
+import s from "@/components/page/paper.module.css";
 
-const TouchLightPlate = dynamic(() => import("@/scenes/world/TouchLightPlate"), { ssr: false });
+type TopicLink = { id: string; title: string } | null;
+const RUNGS: HintRung[] = [1, 2, 3];
 
 /**
- * One curriculum topic (F39, F40): what the student will be able to do, the study script (read on
- * screen or aloud), the diagram as a 3D printable relief that lights up where the cursor is, and
- * the practice tasks, graded by the engine. Progress stays in this browser; a student in a study
- * class also sends each result to the server, which grades it again and keeps the best for the
- * teacher.
+ * One topic (design plan, "10 Learn a topic"): the breadcrumb, progress in words with Say my
+ * progress, what you will be able to do, the study script (Read it aloud marks the paragraph being
+ * read, Stop reading, Mark as studied), then the Lab with one change to try. Practice opens a task in
+ * the same Lab: the Lab shows the task and its answer row, this page adds Hint 1 to 3 in order and
+ * the next move. The open task and its hints come back after a visit elsewhere, and the learner's own
+ * explore values come back after practice.
  */
-type TopicLink = { id: string; title: string } | null;
-
-export default function TopicClient({
+export function TopicClient({
   topic,
-  index,
   levelTitle,
   subjectTitle,
   prev,
   next,
 }: {
   topic: Topic;
-  /** Place of the topic within its subject, from 0. */
-  index: number;
   levelTitle: string;
   subjectTitle: string;
   prev: TopicLink;
   next: TopicLink;
 }) {
-  const id = topic.id;
-  const { reducedMotion } = useStage();
   const all = useProgress();
-  const progress = all[id];
+  const progress = all[topic.id];
   const membership = useMembership();
-  const stage = stageOf(topic, progress);
+  const [memory, saveMemory] = usePracticeMemory(topic.id);
+  const { regions, say, read, stop } = useSpeaker();
+  const [reading, setReading] = useState<number | null>(null);
+  /** The learner's own values in the explore Lab, given back when they return from practice. */
+  const [mine, setMine] = useState<Readonly<Record<string, number>> | null>(
+    null,
+  );
+  const practiceHead = useRef<HTMLHeadingElement>(null);
+  const openIndex = topic.practice.findIndex((p) => p.id === memory.open);
+  const task = openIndex >= 0 ? topic.practice[openIndex]! : null;
+  const rung = task ? Math.min(3, memory.hints[task.id] ?? 0) : 0;
+  const hints = task
+    ? RUNGS.slice(0, rung).map((r) => ({
+        rung: r,
+        text: hintFor(topic, task, r).text,
+      }))
+    : [];
   const step = nextStep(topic, progress);
-  const [current, setCurrent] = useState<number | null>(null);
-  const [reading, setReading] = useState(false);
-  const [cursor, setCursor] = useState<[number, number] | null>(null);
-  const level = useRef(0);
-  const tone = useRef<ToneFrame | null>(null);
-  const reader = useRef<SpeechBridge | null>(null);
-  const readout = useRef<((t: Telemetry) => void) | null>(null);
-  const motion = useRef<{ last: [number, number] | null; slope: number }>({ last: null, slope: 0 });
-  const register = useCallback((write: ((t: Telemetry) => void) | null) => {
-    readout.current = write;
-  }, []);
+  const suggestion = exploreSuggestion(topic.doc);
+  const changedValues =
+    mine &&
+    topic.doc.params.some(
+      (p) => mine[p.id] !== undefined && mine[p.id] !== p.value,
+    );
 
-  useEffect(() => () => reader.current?.detach(), []);
+  useEffect(() => rememberLesson(topic.id), [topic.id]);
 
-
-  async function readAloud() {
-    if (reading) {
-      reader.current?.detach();
-      reader.current = null;
-      setReading(false);
+  async function toggleRead() {
+    if (reading !== null) {
+      stop();
+      setReading(null);
       return;
     }
-    const bridge = new SpeechBridge({ mode: "voice" });
-    reader.current = bridge;
-    setReading(true);
-    for (const paragraph of topic.study) {
-      if (reader.current !== bridge) return;
-      await bridge.speak(paragraph, "polite");
-    }
-    if (reader.current === bridge) {
-      setReading(false);
-      progressStore().studied(id);
-    }
+    await read(topic.study, setReading);
   }
 
-  const onCursor = useCallback(
-    (p: [number, number] | null) => {
-      setCursor(p);
-      const m = motion.current;
-      if (p && m.last) m.slope = slopeOf(m.last, p, topic.doc.space) ?? m.slope;
-      m.last = p;
-    },
-    [topic.doc.space],
-  );
-  const onTone = useCallback((t: ToneFrame | null, gain: number) => {
-    tone.current = t;
-    level.current = gain;
-    const m = motion.current;
-    if (t && m.last) readout.current?.({ hz: t.hz, x: m.last[0], y: m.last[1], slope: m.slope });
-  }, []);
+  function open(id: string | null) {
+    saveMemory({ ...memory, open: id });
+    focusSoon(() => practiceHead.current);
+  }
+
+  function askHint() {
+    if (!task || rung >= 3) return;
+    const r = (rung + 1) as HintRung;
+    saveMemory({
+      ...memory,
+      hints: { ...memory.hints, [task.id]: r },
+    });
+    say(`Hint ${r}. ${hintFor(topic, task, r).text}`);
+  }
+
+  /** The next move after a result: the next task, or the next topic once this one is done. */
+  function nextMoves(index: number): NextMove[] {
+    const after = topic.practice[index + 1];
+    if (after) return [{ label: "Next task", onClick: () => open(after.id) }];
+    return next
+      ? [
+          {
+            label: `Next topic: ${printMath(next.title)}`,
+            href: `/learn/${next.id}`,
+          },
+        ]
+      : [{ label: "All topics", href: "/learn" }];
+  }
+
+  /**
+   * Graded here by the engine and kept on this device; in a study class the server grades it again
+   * and keeps it, and only its confirmation counts as saved.
+   */
+  async function submit(sub: Submission): Promise<SubmitResult> {
+    if (!task) return null;
+    let grade = sub.grade;
+    const token = studentToken();
+    if (token) {
+      const res = await fetch(
+        `/api/curriculum/${topic.id}/practice/${task.id}`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-student-token": token,
+          },
+          body: JSON.stringify({ answer: sub.answer, hintsUsed: rung }),
+        },
+      ).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as {
+        grade?: typeof grade;
+      } | null;
+      if (!res?.ok || !body?.grade) return null;
+      grade = body.grade;
+    }
+    const after = progressStore().attempt(topic.id, task.id, grade.score, rung);
+    const mastered = isMastered(after.practice[task.id]);
+    return {
+      label: token ? "Saved" : "Saved on this device",
+      grade,
+      say: `${grade.summary}${rung ? ` You used ${rung} hint${rung === 1 ? "" : "s"}, so this attempt does not count toward mastery.` : ""}${mastered ? " Task mastered." : ""}`,
+      next: nextMoves(openIndex),
+    };
+  }
 
   return (
-    <main id="main" className="topic-main">
-      <nav aria-label="Breadcrumb" className="crumbs">
+    <main id="main" className={s.main}>
+      {regions}
+      <nav aria-label="Breadcrumb" className={s.crumbs}>
         <ol>
           <li>
-            <Link href="/learn">Learn</Link>
+            <Link href={PAGES.learn.href}>{PAGES.learn.title}</Link>
           </li>
           <li>
             {levelTitle}, {subjectTitle}
           </li>
         </ol>
       </nav>
+      <h1 className={s.title}>
+        <MathText text={topic.title} />
+      </h1>
+      <p className={s.lede}>{topic.doc.narration?.summary}</p>
+      <p className={s.rowMeta} style={{ marginTop: 12 }}>
+        <StageMark stage={stageOf(topic, progress)} />
+        <button
+          type="button"
+          className="btn-link"
+          onClick={() => say(speakProgress(topic, progress))}
+        >
+          <Icon name="sound" />
+          Say my progress
+        </button>
+      </p>
 
-      <section className="topic-hero" aria-labelledby="topic-title">
-        <p className="eyebrow">
-          <span aria-hidden="true">[{String(index + 1).padStart(2, "0")}]</span> {subjectTitle}
-        </p>
-        <h1 id="topic-title" className="display">
-          {topic.title}
-        </h1>
-        <p className="lede">{topic.doc.narration?.summary}</p>
-        <p className="topic-status">
-          {speakProgress(topic, progress)}
-        </p>
-        <p className="home-actions">
-          <a href={step.kind === "practice" ? "#practice" : "#study"} className="btn btn-primary" data-magnetic>
-            {step.kind === "study" ? "Start with the study script" : step.kind === "practice" ? `Go to practice task ${step.index + 1}` : "Practise again"}
-          </a>
-          <Link href={`/reference/explore?topic=${topic.id}`} className="btn btn-ghost" data-magnetic>
-            Open the diagram in the full lab
-          </Link>
+      <section className={s.section} aria-labelledby="goals-h">
+        <h2 id="goals-h" className={s.h2}>
+          What you will be able to do
+        </h2>
+        <ul className={s.goals}>
+          {topic.objectives.map((o) => (
+            <li key={o}>{o}</li>
+          ))}
+        </ul>
+      </section>
+
+      <section
+        id="study"
+        className={s.section}
+        aria-labelledby="study-h"
+        tabIndex={-1}
+      >
+        <h2 id="study-h" className={s.h2}>
+          Study
+        </h2>
+        {/* The margin index numbers each paragraph; while reading aloud it marks the one being read. */}
+        <ol className={s.study}>
+          {topic.study.map((p, i) => (
+            <li key={p} aria-current={reading === i ? "true" : undefined}>
+              {p}
+            </li>
+          ))}
+        </ol>
+        <p className={s.row}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void toggleRead()}
+            aria-pressed={reading !== null}
+          >
+            <Icon name={reading !== null ? "stop" : "sound"} />
+            {reading !== null ? "Stop reading" : "Read it aloud"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={!!progress?.studied}
+            onClick={() => {
+              progressStore().studied(topic.id);
+              say("Marked as studied.");
+            }}
+          >
+            {progress?.studied ? (
+              <span className="confirmed">
+                <Icon name="check" />
+                Studied
+              </span>
+            ) : (
+              "Mark as studied"
+            )}
+          </button>
         </p>
       </section>
 
-      <div className="world-plate-wrap topic-plate">
-        <StageView className="world-plate" fallback={<PlateFallback doc={topic.doc} />}>
-          <TouchLightPlate doc={topic.doc} cursor={cursor} level={level} tone={tone} reducedMotion={reducedMotion} />
-        </StageView>
-        <StageHud active={null} titles={[]} label={`Relief plate / ${subjectTitle}`} title={topic.title} register={register} />
-      </div>
-
-      <div className="topic-body">
-        <section className="topic-section" aria-labelledby="goals-title">
-          <h2 id="goals-title">
-            <span className="section-index" aria-hidden="true">
-              01
-            </span>
-            What you will be able to do
-          </h2>
-          <ul className="topic-goals">
-            {topic.objectives.map((o) => (
-              <li key={o}>{o}</li>
-            ))}
-          </ul>
-        </section>
-
-        <section id="study" className="topic-section" aria-labelledby="study-title" tabIndex={-1}>
-          <h2 id="study-title">
-            <span className="section-index" aria-hidden="true">
-              02
-            </span>
-            Study
-          </h2>
-          <ol className="topic-study">
-            {topic.study.map((p, i) => (
-              <li key={i}>{p}</li>
-            ))}
-          </ol>
-          <p className="runner-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => void readAloud()} aria-pressed={reading} data-magnetic>
-              {reading ? "Stop reading" : "Read it aloud"}
+      <section
+        id="practice"
+        className={s.section}
+        aria-labelledby="practice-h"
+        tabIndex={-1}
+      >
+        <h2 id="practice-h" ref={practiceHead} className={s.h2} tabIndex={-1}>
+          {task ? "Practice" : "Explore the diagram"}
+        </h2>
+        {task ? (
+          <p className={s.row}>
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => open(null)}
+            >
+              Back to exploring
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => progressStore().studied(id)} disabled={!!progress?.studied}>
-              {progress?.studied ? "Studied" : "Mark as studied"}
-            </button>
+            {changedValues && (
+              <span className={s.muted}>
+                Practice uses the lesson&apos;s own values. Yours come back when
+                you return to exploring.
+              </span>
+            )}
           </p>
-        </section>
+        ) : (
+          suggestion && <p className={s.suggest}>{suggestion}</p>
+        )}
+        <DiagramLab
+          key={task ? task.id : "explore"}
+          doc={topic.doc}
+          source={{ kind: "topic", id: topic.id }}
+          embed={{ topic: topic.id }}
+          task={task?.task}
+          taskLabel={
+            task
+              ? `Practice task ${openIndex + 1} of ${topic.practice.length}`
+              : undefined
+          }
+          practice={task ? { id: task.id, rung } : undefined}
+          onSubmit={task ? submit : undefined}
+          initialValues={task ? undefined : (mine ?? undefined)}
+          onValues={task ? undefined : setMine}
+          actions={
+            task && (
+              <div className={s.hintBox}>
+                {rung < 3 ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={askHint}
+                  >
+                    Hint {rung + 1}
+                  </button>
+                ) : (
+                  <span className={s.muted}>All three hints asked.</span>
+                )}
+                {hints.length > 0 && (
+                  <ol className={s.hints} aria-label="Hints you asked for">
+                    {hints.map((h) => (
+                      <li key={h.rung}>
+                        <strong>Hint {h.rung}:</strong> {h.text}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )
+          }
+        />
 
-        <section id="practice" className="topic-section" aria-labelledby="practice-title" tabIndex={-1}>
-          <h2 id="practice-title">
-            <span className="section-index" aria-hidden="true">
-              03
-            </span>
-            Practice
-          </h2>
-          <p className="topic-note">
-            Each task is graded by the engine. A task is mastered at 80 or more without hints.{" "}
-            {membership ? `Your results also go to your class, ${membership.classTitle}.` : "Your results stay in this browser."}
+        <h3 className={s.h3} style={{ marginTop: 32 }}>
+          Practice tasks
+        </h3>
+        <p className={s.muted}>
+          A task is mastered at 80 or more without hints.{" "}
+          {membership
+            ? `Your results also go to your class, ${membership.classTitle}.`
+            : "Your results stay on this device."}
+        </p>
+        <ol className={s.rows}>
+          {topic.practice.map((p, i) => {
+            const record = progress?.practice[p.id];
+            const here = step.kind === "practice" && step.index === i;
+            return (
+              <li
+                key={p.id}
+                className={s.task}
+                data-open={task?.id === p.id || undefined}
+              >
+                <p className={s.rowTitle}>
+                  {i + 1}. {p.task.prompt}
+                  {here && <span className={s.marker}>Continue here</span>}
+                </p>
+                <p className={s.rowMeta}>
+                  {record
+                    ? `Best ${record.best}, without hints ${record.bestUnaided}, ${record.attempts} attempt${record.attempts === 1 ? "" : "s"}.`
+                    : "Not tried yet."}{" "}
+                  {isMastered(record) ? "Mastered." : ""}
+                </p>
+                <p className={s.row}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => open(p.id)}
+                    {...named(
+                      record ? "Practise again" : "Practise",
+                      `task ${i + 1}`,
+                    )}
+                  />
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+        {topic.practice.length === 0 && (
+          <p className={s.muted}>
+            This topic has no practice yet. Keep the study notes, then try{" "}
+            {next ? (
+              <Link href={`/learn/${next.id}`}>
+                <MathText text={next.title} />
+              </Link>
+            ) : (
+              <Link href="/learn">another topic</Link>
+            )}
+            .
           </p>
-          <ol className="practice-list">
-            {topic.practice.map((p, i) => {
-              const record = progress?.practice[p.id];
-              const label = `Practice task ${i + 1} of ${topic.practice.length}`;
-              return (
-                <li key={p.id} className={current === i ? "practice-item is-open" : "practice-item"}>
-                  <h3>
-                    <span className="section-index" aria-hidden="true">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    {p.task.prompt}
-                  </h3>
-                  <p className="practice-record">
-                    {record ? `Best ${record.best}, without hints ${record.bestUnaided}, ${record.attempts} attempt${record.attempts === 1 ? "" : "s"}.` : "Not tried yet."}{" "}
-                    {isMastered(record) ? "Mastered." : ""}
-                  </p>
-                  {current === i ? (
-                    <TaskRunner
-                      key={p.id}
-                      doc={topic.doc}
-                      task={p.task}
-                      label={label}
-                      hint={(rung) => hintFor(topic, p, rung).text}
-                      onCursor={onCursor}
-                      onTone={onTone}
-                      onSubmit={async ({ answer, grade, hintsUsed }) => {
-                        let result = grade;
-                        const token = studentToken();
-                        if (token) {
-                          const res = await fetch(`/api/curriculum/${topic.id}/practice/${p.id}`, {
-                            method: "POST",
-                            headers: { "content-type": "application/json", "x-student-token": token },
-                            body: JSON.stringify({ answer, hintsUsed }),
-                          }).catch(() => null);
-                          const body = (await res?.json().catch(() => null)) as { grade?: typeof grade } | null;
-                          if (res?.ok && body?.grade) result = body.grade;
-                        }
-                        const after = progressStore().attempt(topic.id, p.id, result.score, hintsUsed);
-                        const mastered = isMastered(after.practice[p.id]);
-                        return {
-                          say: `${result.summary}${hintsUsed ? ` You used ${hintsUsed} hint${hintsUsed === 1 ? "" : "s"}, so this attempt does not count toward mastery.` : ""}${mastered ? " Task mastered." : ""}`,
-                          grade: result,
-                        };
-                      }}
-                    />
-                  ) : (
-                    <p className="runner-actions">
-                      <button type="button" className="btn btn-ghost" onClick={() => setCurrent(i)} data-magnetic>
-                        {record ? "Practise again" : "Practise"}
-                      </button>
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {stage === "mastered" && <p className="topic-note">Every task here is mastered. Well done.</p>}
-        </section>
+        )}
+      </section>
 
-        <nav className="topic-pager" aria-label="Topics in this subject">
-          {prev ? (
-            <Link href={`/learn/${prev.id}`} rel="prev">
-              <span className="eyebrow">Previous</span> {prev.title}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next ? (
-            <Link href={`/learn/${next.id}`} rel="next">
-              <span className="eyebrow">Next</span> {next.title}
-            </Link>
-          ) : (
-            <Link href="/learn">
-              <span className="eyebrow">Back</span> All topics
-            </Link>
-          )}
-        </nav>
-      </div>
+      <nav className={s.pager} aria-label="Topics in this subject">
+        {prev ? (
+          <Link href={`/learn/${prev.id}`} rel="prev">
+            <small>Previous topic</small>
+            <MathText text={prev.title} />
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next ? (
+          <Link href={`/learn/${next.id}`} rel="next">
+            <small>Next topic</small>
+            <MathText text={next.title} />
+          </Link>
+        ) : (
+          <Link href="/learn">
+            <small>Back</small>
+            All topics
+          </Link>
+        )}
+      </nav>
     </main>
   );
 }

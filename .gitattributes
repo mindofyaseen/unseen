@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.pdf binary
 *.stl binary
+# A database remembers the exact bytes of every migration it has applied and refuses a deploy when one
+# changes, line endings included. So git stores and checks these files out exactly as they are.
+migrations/*.sql -text

@@ -79,22 +79,20 @@ export const LETTERS: Record<string, string> = {
   z: cell("1356"),
 };
 
-/** Greek letters by English name, as the Latin letter written after a Greek indicator. */
-export const GREEK: Record<string, string> = {
-  alpha: "a",
-  beta: "b",
-  gamma: "g",
-  delta: "d",
-  epsilon: "e",
-  theta: "?",
-  lambda: "l",
-  mu: "m",
-  pi: "p",
-  rho: "r",
-  sigma: "s",
-  tau: "t",
-  phi: "f",
-  omega: "w",
-};
-/** Theta has its own cell (dots 1456) in both UEB and Nemeth. */
-export const THETA = cell("1456");
+/** Greek letters: name, print letter and the cell after a Greek indicator, the same in UEB and Nemeth. */
+const GREEK_ALPHABET = (
+  "alpha \u03B1 1, beta \u03B2 12, gamma \u03B3 1245, delta \u03B4 145, epsilon \u03B5 15, zeta \u03B6 1356, eta \u03B7 156, theta \u03B8 1456, iota \u03B9 24, kappa \u03BA 13, " +
+  "lambda \u03BB 123, mu \u03BC 134, nu \u03BD 1345, xi \u03BE 1346, omicron \u03BF 135, pi \u03C0 1234, rho \u03C1 1235, sigma \u03C3 234, tau \u03C4 2345, upsilon \u03C5 136, " +
+  "phi \u03C6 124, chi \u03C7 12346, psi \u03C8 13456, omega \u03C9 2456, mu \u00B5 134, sigma \u03C2 234, phi \u03D5 124, theta \u03D1 1456, epsilon \u03F5 15"
+).split(", ");
+
+/** The cell of a Greek letter, by its name ("theta") or its small print letter. */
+export const GREEK: ReadonlyMap<string, string> = new Map(
+  GREEK_ALPHABET.flatMap((entry) => {
+    const [name, letter, dots] = entry.split(" ") as [string, string, string];
+    return [
+      [name, cell(dots)] as const,
+      [letter, cell(dots)] as const,
+    ];
+  }),
+);

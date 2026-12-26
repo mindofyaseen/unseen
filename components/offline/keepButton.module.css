@@ -1,0 +1,9 @@
+/* It cannot be pressed now: quieter, and still easy to read. */
+.keep[aria-disabled="true"] {
+  opacity: 0.75;
+  cursor: default;
+}
+/* As a link among text, a name that wraps starts where the text around it starts. */
+.keep:global(.btn-link) {
+  text-align: left;
+}

@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+
+/**
+ * Every page of the site: its address, its name and what you do there (PLAN 5b, "One list of names").
+ * The header, the menu, the list at the end of Home, the tab titles, the headings and Offline all take
+ * the names from here, so what you press is what the page is called.
+ */
+export interface PageInfo {
+  href: string;
+  /** What a link to the page says, and what the page itself is called. */
+  title: string;
+  /** What you do there, in a few plain words: under the name in the menu. */
+  hint: string;
+  /** The same in a full sentence, for Offline and for search engines. */
+  purpose: string;
+}
+
+export const PAGES = {
+  explore: {
+    href: "/explore",
+    title: "Hear a graph",
+    hint: "Follow a line with the arrow keys.",
+    purpose:
+      "Choose a graph or a diagram and follow its line by sound, touch or keyboard.",
+  },
+  surface: {
+    href: "/surface",
+    title: "3D surfaces",
+    hint: "Walk over hills and valleys by ear.",
+    purpose:
+      "Walk over a 3D surface by sound: a higher place has a higher sound.",
+  },
+  library: {
+    href: "/library",
+    title: "Diagram library",
+    hint: "Diagrams that teachers shared.",
+    purpose:
+      "Search the diagrams that teachers have shared and open one to hear it.",
+  },
+  equation: {
+    href: "/equation",
+    title: "Make a graph",
+    hint: "Type an equation and hear it.",
+    purpose:
+      "Type an equation. Unseen draws the graph, and you can hear it and print it.",
+  },
+  photo: {
+    href: "/photo",
+    title: "Photo of a graph",
+    hint: "Unseen turns it into sound.",
+    purpose:
+      "Take a photo of a graph in a book. Unseen turns it into a graph you can hear.",
+  },
+  pageLesson: {
+    href: "/page-lesson",
+    title: "Photo of a book page",
+    hint: "Unseen reads the page to you.",
+    purpose:
+      "Take a photo of a textbook page. Unseen reads it to you, with its equations and diagrams.",
+  },
+  book: {
+    href: "/book",
+    title: "PDF to audio book",
+    hint: "Choose the pages and listen.",
+    purpose: "Open a textbook PDF and choose the pages you want to hear.",
+  },
+  learn: {
+    href: "/learn",
+    title: "Lessons",
+    hint: "60 topics in maths and science.",
+    purpose:
+      "60 lessons you can hear, in maths and science, from grade 9 to first-year university.",
+  },
+  topic: {
+    href: "/learn",
+    title: "Lesson",
+    hint: "",
+    purpose: "Listen to the idea, explore its diagram, then practise.",
+  },
+  challenge: {
+    href: "/challenge",
+    title: "Listening game",
+    hint: "Find a hidden point by ear.",
+    purpose: "The graph is hidden. Find a point on it by ear.",
+  },
+  join: {
+    href: "/join",
+    title: "Join a class",
+    hint: "Type the code from your teacher.",
+    purpose:
+      "Type the code from your teacher and follow the lesson on your own device.",
+  },
+  studyClass: {
+    href: "/learn/class",
+    title: "My study class",
+    hint: "Your topics and tests.",
+    purpose: "The topics and tests from your teacher, in one place.",
+  },
+  test: {
+    href: "/learn/class",
+    title: "Test",
+    hint: "",
+    purpose: "Know what is left, then hand in when you are ready.",
+  },
+  homework: {
+    href: "/homework",
+    title: "Homework",
+    hint: "Open it with a code.",
+    purpose: "Open your homework with the code from your teacher.",
+  },
+  teacher: {
+    href: "/teacher",
+    title: "For teachers",
+    hint: "Homework, classes and tests.",
+    purpose:
+      "Prepare diagrams, set homework, teach a live class and give tests.",
+  },
+  embed: {
+    href: "/embed",
+    title: "Player for your website",
+    hint: "Put a graph in any web page.",
+    purpose: "A small player that puts a graph you can hear in any web page.",
+  },
+  impact: {
+    href: "/impact",
+    title: "Usage numbers",
+    hint: "What has been used so far.",
+    purpose: "What has been used so far, and what each number means.",
+  },
+  voice: {
+    href: "/voice",
+    title: "Voice settings",
+    hint: "Choose who speaks and how fast.",
+    purpose: "Choose who speaks, how fast and in which language.",
+  },
+  offline: {
+    href: "/offline",
+    title: "Use without internet",
+    hint: "Save lessons on this device.",
+    purpose:
+      "What works without internet, and lessons you can save on this device.",
+  },
+  privacy: {
+    href: "/privacy",
+    title: "Privacy",
+    hint: "What happens to your work.",
+    purpose: "What happens to your work, in short answers.",
+  },
+} satisfies Record<string, PageInfo>;
+
+export const pageMetadata = (page: PageInfo): Metadata => ({
+  title: `${page.title}: Unseen`,
+  description: page.purpose,
+});

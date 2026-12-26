@@ -1,9 +1,14 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Unseen account security (WA-8): one multi-region CloudTrail trail of management events into an
-  encrypted, private bucket kept for one year, and a GuardDuty detector. Account wide, so deploy it
-  once (stack name unseen-security), and only after the account owner agrees: GuardDuty is billed
-  after its 30 day trial and the trail bucket costs a little storage.
+  Unseen account security (WA-8): one multi-region CloudTrail trail of management events and database
+  sign-ins into an encrypted, private bucket kept for one year, a GuardDuty detector, an IAM Access
+  Analyzer that finds anything shared outside the account and the notices of AWS Health. Account wide,
+  so deploy it once (stack name unseen-security), and only after the account owner agrees: GuardDuty is
+  billed after its 30 day trial and the trail costs a little storage.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 
 Parameters:
   AppName:
@@ -12,7 +17,7 @@ Parameters:
   AlertTopicArn:
     Type: String
     Default: ""
-    Description: Optional SNS topic (for example unseen-production-alerts) for high severity GuardDuty findings.
+    Description: Optional SNS topic (for example unseen-production-alerts) for security findings and AWS Health notices.
 
 Conditions:
   HasTopic: !Not [!Equals [!Ref AlertTopicArn, ""]]
@@ -83,12 +88,50 @@ Resources:
       IsMultiRegionTrail: true
       IncludeGlobalServiceEvents: true
       EnableLogFileValidation: true
+      # Who connected to a database is a data event: a trail leaves it out unless its type is named.
+      AdvancedEventSelectors:
+        - Name: Management events
+          FieldSelectors:
+            - { Field: eventCategory, Equals: [Management] }
+        - Name: Sign-ins to the databases
+          FieldSelectors:
+            - { Field: eventCategory, Equals: [Data] }
+            - { Field: resources.type, Equals: ["AWS::AmplifyGen3::Branch"] }
 
   Detector:
     Type: AWS::GuardDuty::Detector
     Properties:
       Enable: true
       FindingPublishingFrequency: SIX_HOURS
+
+  # Reports a bucket, role or topic that someone outside the account can use.
+  ExternalAccessAnalyzer:
+    Type: AWS::AccessAnalyzer::Analyzer
+    Properties:
+      Type: ACCOUNT
+
+  # The rule publishes with a role of its own: EventBridge does not support a condition in a topic's
+  # policy, and without one any rule in any account could send alerts.
+  FindingPublisherRole:
+    Type: AWS::IAM::Role
+    Condition: HasTopic
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: publish-findings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertTopicArn
 
   HighFindingRule:
     Type: AWS::Events::Rule
@@ -103,6 +146,38 @@ Resources:
       Targets:
         - Id: alerts
           Arn: !Ref AlertTopicArn
+          RoleArn: !GetAtt FindingPublisherRole.Arn
+
+  ExternalAccessRule:
+    Type: AWS::Events::Rule
+    Condition: HasTopic
+    Properties:
+      Description: Something in the account became usable from outside it.
+      EventPattern:
+        source: [aws.access-analyzer]
+        detail-type: [Access Analyzer Finding]
+        detail:
+          status: [ACTIVE]
+      Targets:
+        - Id: alerts
+          Arn: !Ref AlertTopicArn
+          RoleArn: !GetAtt FindingPublisherRole.Arn
+
+  # An AWS fault or a planned change that touches this account. Public notices about every service in
+  # the region stay out, or the topic would be read by nobody.
+  HealthNoticeRule:
+    Type: AWS::Events::Rule
+    Condition: HasTopic
+    Properties:
+      Description: AWS Health notices about this account go to the alert topic.
+      EventPattern:
+        source: [aws.health]
+        detail:
+          eventScopeCode: [ACCOUNT_SPECIFIC]
+      Targets:
+        - Id: alerts
+          Arn: !Ref AlertTopicArn
+          RoleArn: !GetAtt FindingPublisherRole.Arn
 
 Outputs:
   TrailBucketName:

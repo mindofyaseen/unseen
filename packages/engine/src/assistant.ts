@@ -92,4 +92,5 @@ export const ASSISTANT_LINES = {
   noMemory: "I do not remember a lesson yet in this browser. Say teach me and a topic, for example teach me hyperbolas.",
   noDiagram: "I can answer that once a diagram is open. Say teach me and a topic, or open the library to find a diagram.",
   pickingUp: "Picking up where you left off.",
+  noBudget: "I cannot answer questions right now, please try again later. Commands like next point still work.",
 } as const;

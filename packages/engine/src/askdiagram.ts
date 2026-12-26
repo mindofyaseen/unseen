@@ -1,7 +1,8 @@
 import type { TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { findExtrema, findIntersections, findRoots, functionOf, paramScope, roundTo, speakNumber, speakPoint, type Fn1 } from "./analysis";
+import { curvesOf, pointGroups, roundTo, speakNumber, speakOn, speakPlace, type Curve, type Fn1 } from "./analysis";
 import { solveCircuit, speakQuantity } from "./circuit";
-import { measurePolygon } from "./shapes";
+import { withDigits } from "./numbers";
+import { letterName, measurePolygon, withArticle } from "./shapes";
 
 /**
  * Ask the diagram (ADR-029): exact answers to common questions, computed by the engine from the
@@ -26,19 +27,11 @@ export interface AskOptions {
   cursor?: Vec2 | null;
 }
 
-const WORD_NUMBERS: Record<string, number> = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, half: 0.5,
-};
-
 /** Lower case, number words to digits, "minus 2" and "negative 2" to "-2", "x = 2" to "x equals 2". */
 export function normalizeQuestion(text: string): string {
-  let q = ` ${text.toLowerCase().replace(/[?!,;]/g, " ")} `;
-  q = q.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g, (w) => String(WORD_NUMBERS[w]));
-  q = q.replace(/\bpoint (\d)/g, ".$1").replace(/(\d) \.(\d)/g, "$1.$2");
-  q = q.replace(/\b(minus|negative)\s+(?=\d|\.\d)/g, "-");
-  q = q.replace(/\s*=\s*/g, " equals ");
-  return q.replace(/\s+/g, " ").trim();
+  return withDigits(text.toLowerCase().replace(/[?!;]|,(?!\d{3})/g, " ").replace(/=/g, " equals "))
+    .replace(/\b(minus|negative)\s+(?=\d)/g, "-")
+    .trim();
 }
 
 const has = (q: string, re: RegExp) => re.test(q);
@@ -57,25 +50,8 @@ function askedX(q: string, cursor?: Vec2 | null): number | null {
 
 // ------------------------------------------------------------------ functions
 
-interface Fn {
-  id: string;
-  label: string;
-  f: Fn1;
-  a: number;
-  b: number;
-}
-
-function functionsOf(doc: TactileDoc, params: Readonly<Record<string, number>>): Fn[] {
-  const scope = paramScope(doc.params, params);
-  return doc.elements.flatMap((el) => {
-    if (el.type !== "function") return [];
-    const [a, b] = el.domain ?? [doc.space.x.min, doc.space.x.max];
-    return [{ id: el.id, label: el.label ?? "the curve", f: functionOf(el.expr, scope), a: Math.max(a, doc.space.x.min), b: Math.min(b, doc.space.x.max) }];
-  });
-}
-
 /** The function the question names by a word of its label ("the tangent line"), else the first. */
-function pickFunction(fns: Fn[], q: string): Fn {
+function pickFunction(fns: Curve[], q: string): Curve {
   const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !["curve", "equals", "with", "slope", "line"].includes(w));
   return fns.find((fn) => words(fn.label).some((w) => q.includes(w))) ?? fns[0]!;
 }
@@ -88,67 +64,87 @@ function slopeAt(f: Fn1, x: number, span: number): number {
 const list = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 function answerFunction(doc: TactileDoc, q: string, opts: AskOptions): ExactAnswer | null {
-  const fns = functionsOf(doc, opts.params ?? {});
-  if (!fns.length) return null;
+  const { space } = doc;
+  const fns = curvesOf(doc, opts.params);
+  // With a curve the engine cannot read, "the curve" may be that one: the tutor answers.
+  if (!fns.length || fns.length < doc.elements.filter((e) => e.type === "function").length) return null;
   const fn = pickFunction(fns, q);
-  const span = doc.space.x.max - doc.space.x.min;
-  const yScale = doc.space.y.max - doc.space.y.min;
+  const across = (v: number) => speakOn(v, space.x);
+  const up = (v: number) => speakOn(v, space.y);
   const point = (id: string, at: Vec2) => ({ id, at: [roundTo(at[0], 6), roundTo(at[1], 6)] as Vec2 });
+  /** The key points of some kinds on this curve, the same ones L visits. */
+  const found = (on: string | null, ...kinds: string[]) => pointGroups(doc, opts.params).filter((g) => kinds.includes(g.points[0]!.kind) && (on === null || g.points[0]!.on!.includes(on)));
+  /** A few places by name, of many the first and the last. */
+  const places = (names: string[]) => (names.length <= 8 ? list(names) : `${names[0]} first and at ${names.at(-1)} last`);
   const x = askedX(q, opts.cursor);
 
   if (has(q, /\b(slope|gradient|steep|steepness|rate of change|derivative)\b/)) {
     if (x === null) return null;
-    const m = slopeAt(fn.f, x, span);
-    if (!Number.isFinite(m)) return { say: `The slope is not defined at x equals ${speakNumber(x)}.`, focus: null, kind: "function.slope" };
+    const m = slopeAt(fn.f, x, space.x.max - space.x.min);
+    if (!Number.isFinite(m)) return { say: `The slope is not defined at x equals ${across(x)}.`, focus: null, kind: "function.slope" };
     const trend = Math.abs(m) < 1e-9 ? "It is flat there." : m > 0 ? "The curve is going up there." : "The curve is going down there.";
-    return { say: `The slope at x equals ${speakNumber(x)} is ${speakNumber(m)}. ${trend}`, focus: point(`${fn.id}-at`, [x, fn.f(x)]), kind: "function.slope" };
+    return { say: `The slope at x equals ${across(x)} is ${speakNumber(m)}. ${trend}`, focus: point(`${fn.id}-at`, [x, fn.f(x)]), kind: "function.slope" };
   }
 
   if (fns.length > 1 && has(q, /\b(meet|meets|intersect|intersection|intersections|cross each other|touch)\b/)) {
-    const [p, r] = [fns[0]!, fns[1]!];
-    const pts = findIntersections(p.f, r.f, Math.max(p.a, r.a), Math.min(p.b, r.b), { yScale });
-    if (!pts.length) return { say: `${p.label} and ${r.label} do not meet in this view.`, focus: null, kind: "function.intersections" };
-    return { say: `They meet at ${list(pts.map((pt) => speakPoint(pt)))}.`, focus: point(`${p.id}-${r.id}-x1`, pts[0]!), kind: "function.intersections" };
+    const groups = found(null, "intersection");
+    if (!groups.length) return { say: `${fns.length === 2 ? `${fns[0]!.label} and ${fns[1]!.label}` : "The curves"} do not meet in this view.`, focus: null, kind: "function.intersections" };
+    const first = groups[0]!.points[0]!;
+    const plain = fns.length === 2 && !groups[0]!.stretch;
+    const say = plain ? `They meet at ${places(groups[0]!.points.map((p) => speakPlace(p.at, space)))}.` : `${groups.flatMap((g) => g.points.map((p) => p.say)).slice(0, 8).join(". ")}.`;
+    return { say, focus: point(first.id, first.at), kind: "function.intersections" };
   }
 
   if (has(q, /\b(y intercept|y-intercept|cross(es)? the y axis|crosses y|meet(s)? the y axis)\b/)) {
     if (fn.a > 0 || fn.b < 0 || !Number.isFinite(fn.f(0))) return { say: "The curve does not cross the y axis in this view.", focus: null, kind: "function.yintercept" };
     const y0 = fn.f(0);
-    return { say: `It crosses the y axis at y equals ${speakNumber(y0)}.`, focus: point(`${fn.id}-yint`, [0, y0]), kind: "function.yintercept" };
+    return { say: `It crosses the y axis at y equals ${up(y0)}.`, focus: point(`${fn.id}-yint`, [0, y0]), kind: "function.yintercept" };
   }
 
   if (has(q, /\b(roots?|zeros?|zeroes|x intercepts?|x-intercepts?|cross(es)? the x axis|crosses zero|cross zero|equal to 0|equals 0|solutions?)\b/)) {
-    const roots = findRoots(fn.f, fn.a, fn.b, { yScale });
-    if (!roots.length) return { say: "The curve does not cross the x axis in this view.", focus: null, kind: "function.roots" };
-    const say = roots.length === 1 ? `It crosses the x axis once, at x equals ${speakNumber(roots[0]!)}.` : `It crosses the x axis ${roots.length} times, at x equals ${list(roots.map((r) => speakNumber(r)))}.`;
-    return { say, focus: point(`${fn.id}-root1`, [roots[0]!, 0]), kind: "function.roots" };
+    const [group] = found(fn.id, "root");
+    if (!group) return { say: "The curve does not cross the x axis in this view.", focus: null, kind: "function.roots" };
+    const { points, stretch } = group;
+    const times = points.length === 1 ? "once" : `${points.length} times`;
+    const say = stretch ? `${points.map((p) => p.say).join(". ")}.` : `It crosses the x axis ${times}, at x equals ${places(points.map((p) => across(p.at[0])))}.`;
+    return { say, focus: point(points[0]!.id, points[0]!.at), kind: "function.roots" };
   }
 
   const wantMax = has(q, /\b(highest|maximum|max|peak|top)\b/);
   const wantMin = has(q, /\b(lowest|minimum|min|bottom)\b/);
   const wantVertex = has(q, /\b(vertex|turning points?|stationary points?)\b/);
   if (wantMax || wantMin || wantVertex) {
-    const extrema = findExtrema(fn.f, fn.a, fn.b, { yScale });
-    const pick = extrema.filter((e) => (wantMax && !wantMin ? e.kind === "max" : wantMin && !wantMax ? e.kind === "min" : true));
+    const extrema = found(fn.id, "vertex", "min", "max").flatMap((g) => g.points);
+    /** A vertex is a peak when the curve is lower on both sides of it. */
+    const isPeak = (p: (typeof extrema)[number]) => (p.kind === "vertex" ? fn.f(p.at[0] - (fn.b - fn.a) * 1e-3) < p.at[1] : p.kind === "max");
+    const pick = extrema.filter((p) => wantMax === wantMin || isPeak(p) === wantMax);
     const what = wantMax && !wantMin ? "highest point" : wantMin && !wantMax ? "lowest point" : "turning point";
     if (!pick.length) return { say: `The curve has no ${what} in this view; it keeps going toward the edge.`, focus: null, kind: "function.extrema" };
-    const name = (e: (typeof pick)[number]) => (e.kind === "max" ? "a peak" : "a lowest point");
     const say =
       pick.length === 1
-        ? `The ${extrema.length === 1 ? "vertex, the " : ""}${what} is at ${speakPoint(pick[0]!.at)}.`
-        : `There are ${pick.length}: ${list(pick.map((e) => `${name(e)} at ${speakPoint(e.at)}`))}.`;
-    return { say, focus: point(`${fn.id}-extremum`, pick[0]!.at), kind: "function.extrema" };
+        ? `The ${extrema.length === 1 ? "vertex, the " : ""}${what} is at ${speakPlace(pick[0]!.at, space)}.`
+        : pick.length <= 8
+          ? `There are ${pick.length}: ${list(pick.map((p) => `${isPeak(p) ? "a peak" : "a lowest point"} at ${speakPlace(p.at, space)}`))}.`
+          : `There are ${pick.length}, at ${places(pick.map((p) => speakPlace(p.at, space)))}.`;
+    return { say, focus: point(pick[0]!.id, pick[0]!.at), kind: "function.extrema" };
   }
 
   if (x !== null && has(q, /\b(value|what is y|y equals|y is|how high|height|f\s*\(|y\s*\(|output|equal)\b/)) {
     const y = fn.f(x);
-    if (!Number.isFinite(y)) return { say: `The curve is not defined at x equals ${speakNumber(x)}.`, focus: null, kind: "function.value" };
-    return { say: `At x equals ${speakNumber(x)}, y is ${speakNumber(y)}.`, focus: point(`${fn.id}-at`, [x, y]), kind: "function.value" };
+    if (!Number.isFinite(y)) return { say: `The curve is not defined at x equals ${across(x)}.`, focus: null, kind: "function.value" };
+    return { say: `At x equals ${across(x)}, y is ${up(y)}.`, focus: point(`${fn.id}-at`, [x, y]), kind: "function.value" };
   }
   return null;
 }
 
 // ------------------------------------------------------------------- circuits
+
+/** Where a name ends in a question, the last time it stands there as a word of its own; -1 when it does not. "A" is not in "what". */
+function lastNamed(q: string, name: string): number {
+  const word = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const last = word ? [...q.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "gu"))].pop() : undefined;
+  return last ? last.index + last[0].length : -1;
+}
 
 const speakWatts = (w: number) => (Math.abs(w) < 1 && w !== 0 ? `${speakNumber(w * 1000)} milliwatts` : `${speakNumber(w)} watts`);
 
@@ -170,9 +166,9 @@ function answerCircuit(doc: TactileDoc, q: string): ExactAnswer | null {
   // A component the question names: by id or label ("R2", "resistor 2", "the bulb").
   const named = solution.components.find((c) => {
     const el = doc.elements.find((e) => e.id === c.id);
-    const names = [c.id, el?.label ?? ""].map((s) => s.toLowerCase()).filter(Boolean);
     const spoken = q.replace(/\bresistor (\d+)\b/g, "r$1").replace(/\br (\d+)\b/g, "r$1");
-    return names.some((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(spoken)) || (c.component !== "wire" && c.component !== "battery" && new RegExp(`\\bthe ${c.component}\\b`).test(q) && solution.components.filter((d) => d.component === c.component).length === 1);
+    const isOnly = solution.components.filter((d) => d.component === c.component).length === 1;
+    return [c.id, el?.label ?? ""].some((n) => lastNamed(spoken, n) >= 0) || (c.component !== "wire" && c.component !== "battery" && isOnly && lastNamed(q, `the ${c.component}`) >= 0);
   });
   const nameOf = (id: string) => {
     const el = doc.elements.find((e) => e.id === id);
@@ -201,9 +197,13 @@ function answerCircuit(doc: TactileDoc, q: string): ExactAnswer | null {
   }
   if (has(q, /\b(voltage|volts?|potential difference|pd)\b/)) {
     if (named) return { say: `The voltage across ${nameOf(named.id)} is ${speakQuantity(Math.abs(named.volts), "volt")}.`, focus: focusOn(named.id), kind: "circuit.voltage" };
-    const node = doc.elements.find((e) => e.type === "node" && ((e.label && q.includes(e.label.toLowerCase())) || new RegExp(`\\b${e.id.toLowerCase()}\\b`).test(q)));
-    if (node && node.type === "node") {
-      return { say: `${node.label ?? node.id} is at ${speakQuantity(solution.nodeVolts[node.id]!, "volt")}, measured from the battery's negative side.`, focus: { id: `${node.id}-v`, at: node.at }, kind: "circuit.node" };
+    // The place comes last: "what is a voltage at b" asks about B.
+    const at = (e: { id: string; label?: string }) => Math.max(lastNamed(q, e.label ?? ""), lastNamed(q, e.id));
+    const node = doc.elements.flatMap((e) => (e.type === "node" && at(e) >= 0 ? [e] : [])).sort((e, f) => at(f) - at(e) || (f.label ?? "").length - (e.label ?? "").length)[0];
+    if (node) {
+      const volts = solution.nodeVolts[node.id];
+      const where = volts === undefined ? "not connected to the battery." : `at ${speakQuantity(volts, "volt")}, measured from the battery's negative side.`;
+      return { say: `${node.label ?? node.id} is ${where}`, focus: { id: `${node.id}-v`, at: node.at }, kind: "circuit.node" };
     }
     return null;
   }
@@ -218,7 +218,6 @@ function answerShape(doc: TactileDoc, q: string): ExactAnswer | null {
   const pts = poly.points;
   const n = pts.length;
   const m = measurePolygon(pts);
-  const letter = (i: number) => String.fromCharCode(65 + i);
   const corner = (i: number) => ({ id: `${poly.id}-c${i + 1}`, at: pts[i]! });
   const deg = (a: number) => `${speakNumber(roundTo(a, 1))} degrees`;
   const len = (s: number) => speakNumber(roundTo(s, 2));
@@ -227,29 +226,29 @@ function answerShape(doc: TactileDoc, q: string): ExactAnswer | null {
   if (angle && has(q, /\bangle\b/)) {
     const i = angle[1]!.charCodeAt(0) - 97;
     if (i < 0 || i >= n) return null;
-    return { say: `Angle ${letter(i)} is ${deg(m.angles[i]!)}.`, focus: corner(i), kind: "shape.angle" };
+    return { say: `Angle ${letterName(i)} is ${deg(m.angles[i]!)}.`, focus: corner(i), kind: "shape.angle" };
   }
   if (has(q, /\bright angle\b/)) {
     const i = m.angles.findIndex((a) => Math.abs(a - 90) < 0.5);
-    return i < 0 ? { say: "There is no right angle in this shape.", focus: null, kind: "shape.rightangle" } : { say: `The right angle is at corner ${letter(i)}.`, focus: corner(i), kind: "shape.rightangle" };
+    return i < 0 ? { say: "There is no right angle in this shape.", focus: null, kind: "shape.rightangle" } : { say: `The right angle is at corner ${letterName(i)}.`, focus: corner(i), kind: "shape.rightangle" };
   }
   const side = q.match(/\b(?:side|length of|how long is)\s+([a-z])\s?([a-z])\b/);
   if (side) {
     const [i, j] = [side[1]!.charCodeAt(0) - 97, side[2]!.charCodeAt(0) - 97];
     const k = (i + 1) % n === j ? i : (j + 1) % n === i ? j : -1;
     if (k < 0) return null;
-    return { say: `Side ${letter(k)}${letter((k + 1) % n)} is ${len(m.sides[k]!)} long.`, focus: corner(k), kind: "shape.side" };
+    return { say: `Side ${letterName(k)}${letterName((k + 1) % n)} is ${len(m.sides[k]!)} long.`, focus: corner(k), kind: "shape.side" };
   }
   if (has(q, /\b(longest side|hypotenuse|shortest side)\b/)) {
     const longest = !has(q, /\bshortest\b/);
     const k = m.sides.reduce((best, s, i) => ((longest ? s > m.sides[best]! : s < m.sides[best]!) ? i : best), 0);
-    return { say: `The ${longest ? "longest" : "shortest"} side is ${letter(k)}${letter((k + 1) % n)}, ${len(m.sides[k]!)} long.`, focus: corner(k), kind: "shape.side" };
+    return { say: `The ${longest ? "longest" : "shortest"} side is ${letterName(k)}${letterName((k + 1) % n)}, ${len(m.sides[k]!)} long.`, focus: corner(k), kind: "shape.side" };
   }
   if (has(q, /\barea\b/)) return { say: `The area is ${len(m.area)} square units.`, focus: null, kind: "shape.area" };
   if (has(q, /\bperimeter\b/)) return { say: `The perimeter is ${len(m.perimeter)}.`, focus: null, kind: "shape.perimeter" };
   if (has(q, /\bhow many (sides|corners|angles|vertices)\b/)) return { say: `It has ${n} sides and ${n} corners.`, focus: null, kind: "shape.count" };
-  if (has(q, /\b(what|which) (kind of |type of )?shape\b|\bwhat is (this|it)\b/)) return { say: `It is a ${m.kind}.`, focus: null, kind: "shape.kind" };
-  if (has(q, /\b(all the )?angles\b/)) return { say: `The angles are ${list(m.angles.map((a, i) => `${letter(i)} ${deg(a)}`))}.`, focus: null, kind: "shape.angles" };
+  if (has(q, /\b(what|which) (kind of |type of )?shape\b|\bwhat is (this|it)\b/)) return { say: `It is ${withArticle(m.kind)}.`, focus: null, kind: "shape.kind" };
+  if (has(q, /\b(all the )?angles\b/)) return { say: `The angles are ${list(m.angles.map((a, i) => `${letterName(i)} ${deg(a)}`))}.`, focus: null, kind: "shape.angles" };
   return null;
 }
 

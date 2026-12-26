@@ -1,0 +1,1051 @@
+/* The Diagram Lab. The graph on the left stays in view on wide screens; on narrow ones it comes
+   first, then the reading, then the controls (design plan, "02 Explore STEM"). */
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 48px;
+  margin-top: var(--lab-top, 32px);
+  align-items: start;
+}
+/* The instrument: the graph, its reading, Start or Stop and the movement pad, together. On a wide
+   screen it stays in view while the controls beside it scroll. */
+.instrument {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  /* Room for the Speak strip when a command brings the graph into view. */
+  scroll-margin-top: 112px;
+}
+:global(:root[data-bar="over"]) .instrument {
+  top: calc(24px + var(--header));
+}
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* The plot box: the canvas draws the diagram into it from below; the HTML marks sit on top. */
+.plot {
+  margin: 0;
+}
+.box {
+  position: relative;
+  height: min(100 * var(--svh) - 320px, 560px);
+  min-height: 260px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* The plot is drawn in page millimetres and its lines are as wide as they say in screen pixels, by one
+   of two rules. A plain line keeps its width while the plot scales. A line that draws itself counts
+   its dash along its own length (pathLength), which that rule would break, so it says its width in
+   `--px`: one screen pixel in the plot's units, set by the plot. */
+.axes path,
+.lines path,
+.heard path,
+.focusCurve,
+.keyPoints circle,
+.ring,
+.locator .gap,
+.edgeCaret,
+.tick,
+.diamond,
+.diamondOpen,
+.connector,
+.search,
+.target circle,
+.refRing {
+  vector-effect: non-scaling-stroke;
+}
+.searchMask,
+.realCurve,
+.bracket,
+.leader,
+.whereRing {
+  fill: none;
+  stroke-dasharray: 1;
+}
+/* Words in the plot stand on a little paper of their own, so a line that passes under them stays clear
+   of the letters. */
+.svg text {
+  fill: var(--fg);
+  font-family: var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: calc(6 * var(--px));
+  stroke-linejoin: round;
+}
+.axes path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg) 34%, transparent);
+  stroke-width: 0.35;
+}
+/* The diagram's lines: pale cobalt on night, cobalt ink on paper. Where sound has been, the line
+   keeps a lighter memory; each sound sends one ring. */
+.lines path,
+.heard path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lines path {
+  stroke: color-mix(in srgb, var(--link) 62%, var(--bg));
+  stroke-width: 2.5;
+}
+.heard path {
+  stroke: var(--link);
+  stroke-width: 3.5;
+}
+:global(:root[data-world="dark"]) .heard path {
+  stroke: color-mix(in srgb, var(--link) 55%, #ffffff);
+}
+.lines path[data-pattern="dashed"],
+.heard path[data-pattern="dashed"] {
+  stroke-dasharray: 6 5;
+}
+.lines path[data-pattern="dotted"],
+.heard path[data-pattern="dotted"] {
+  stroke-dasharray: 0.5 5;
+  stroke-linecap: round;
+}
+.keyPoints circle {
+  fill: var(--bg);
+  stroke: var(--link);
+  stroke-width: 1.5;
+}
+.ring {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ring-out 1000ms ease-out;
+}
+@keyframes ring-out {
+  from {
+    opacity: 0.85;
+    transform: scale(0.12);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+/* The orange point, from the point tokens in globals.css. */
+.locator .gap {
+  fill: var(--point-gap);
+  stroke: var(--point-gap-line);
+  stroke-width: 1;
+}
+.locator .rim {
+  fill: var(--point-rim);
+}
+.locator .disc {
+  fill: var(--orange);
+}
+.locator {
+  filter: var(--point-cast);
+}
+/* While the film's camera lands on the box, and in the 3D relief view, the canvas draws instead. */
+:global(:root[data-canvas="handover"]) .svg,
+.plot[data-relief] .svg {
+  opacity: 0;
+}
+.svg {
+  transition: opacity 150ms ease-out;
+}
+
+/* A placed answer: a solid ink diamond, or an ink caret at the edge when it is off the plot, pressed in
+   over 100 ms. */
+.diamond {
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: press 100ms ease-out;
+}
+/* Learn from the change (Frame Atlas, "Compare a change"): the old key point as a hollow ring, a
+   bracket that grows between old and new (F4-9) and the signed difference (F9-12). */
+.refRing {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.bracket {
+  stroke: var(--fg);
+  stroke-width: calc(1.5 * var(--px));
+  animation: draw 83ms ease-out 67ms both;
+}
+.bracketLabel {
+  animation: fade-in 50ms ease-out 150ms both;
+}
+/* A first endpoint waiting for its second: outlined; it fills once the connection is made. */
+.diamondOpen {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+.connector,
+.search {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+}
+/* The reveal (Frame Atlas, "Reveal the result", 400 ms): the search is uncovered in the order it was made
+   over F0-6 (a mask along the curve, wide enough for the dashes beside it), the true curve left to right
+   over F6-15 with the diagram's own lines, and the target and gap settle over F15-24. */
+.lines[data-late] {
+  animation: fade-in 150ms ease-out 100ms both;
+}
+.searchMask {
+  stroke: #fff;
+  stroke-width: calc(28 * var(--px));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: draw 100ms linear both;
+}
+.realCurve {
+  stroke: var(--link);
+  stroke-width: calc(3 * var(--px));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: draw 150ms ease-out 100ms both;
+}
+.target {
+  animation: fade-in 150ms ease-out 250ms both;
+}
+.target circle {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+/* On a key point: a fine tick presses into the ruler under the plot (F0-2), then the leader reaches
+   18 px toward the value (F2-5). */
+.tick {
+  stroke: var(--fg);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: rise 33ms ease-out both;
+}
+.leader {
+  stroke: var(--fg);
+  stroke-width: calc(1.5 * var(--px));
+  animation: draw 50ms ease-out 33ms both;
+}
+.value {
+  animation: fade-in 50ms ease-out 83ms both;
+}
+/* The curve the point is on, when there is more than one: a little heavier; the emphasis moves in 100 ms. */
+.focusCurve {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: fade-in 100ms ease-out both;
+}
+/* Where am I: the ring around the point closes once, then fades. */
+.whereRing {
+  stroke: var(--link);
+  stroke-width: calc(2 * var(--px));
+  opacity: 0;
+  animation: close-ring 700ms ease-out;
+}
+/* The point above or below the plotted range: an orange caret at the edge, pointing out. */
+.edgeCaret {
+  fill: var(--orange);
+  stroke: var(--point-rim);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--orange) 60%, transparent)
+  );
+}
+.soundOff {
+  padding-left: 12px;
+  border-left: 2px solid var(--error-mark);
+  font-size: 16px;
+  line-height: 24px;
+}
+.said {
+  padding-left: 12px;
+  border-left: 2px solid var(--link);
+  font-size: 16px;
+  line-height: 24px;
+}
+.hiddenNote {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+@keyframes press {
+  from {
+    transform: scale(1.18);
+    opacity: 0.6;
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* The reading settles with a brief tint after a key point (F5-8). */
+@keyframes tint {
+  from {
+    background: color-mix(in srgb, var(--pale) 22%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+@keyframes close-ring {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* Above the graph: Describe and the mode, kept with the plot (Storyboards, phone Lab). */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  min-height: 48px;
+}
+.toolbar .modes {
+  gap: 20px;
+}
+.description {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px 14px;
+  border-left: 2px solid var(--link);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  font-size: 16px;
+  line-height: 25px;
+}
+.padNote {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* The reading under the graph: curve name, x and y, changed as one block. */
+.reading {
+  display: grid;
+  gap: 4px;
+  min-height: 52px;
+  align-content: start;
+}
+.reading p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.reading p[data-key] {
+  animation: tint 50ms ease-out 83ms both;
+}
+.readingName {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+.edge {
+  color: var(--fg-muted);
+}
+/* The change in words, under the reading: "Lowest point was 0, -4. Now 0, -1. Up 3." */
+.change {
+  padding-left: 12px;
+  border-left: 2px solid var(--link);
+  font-size: 16px;
+  line-height: 24px;
+}
+.readingMode {
+  color: var(--fg-muted);
+  font-family: var(--font-sans);
+  font-size: 15px;
+}
+
+/* Controls */
+.core {
+  display: grid;
+  gap: 20px;
+}
+.coreTitle {
+  font: 400 30px/36px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.facts div {
+  display: grid;
+}
+.facts dt {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.facts dd {
+  margin: 0;
+}
+.instruction {
+  max-width: 36rem;
+  color: var(--fg-muted);
+  font-size: 17px;
+  line-height: 26px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.startRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.startRow > :global(.btn) {
+  flex: 1 1 220px;
+}
+.app {
+  flex: 1 1 200px;
+  padding: 12px 14px;
+  border: 2px dashed color-mix(in srgb, var(--link) 70%, transparent);
+  border-radius: 12px;
+  color: var(--fg-muted);
+  font-size: 16px;
+}
+.app:focus-visible {
+  border-style: solid;
+}
+/* On a touch-only device the keys box is for a screen reader or a keyboard: hidden until focused. */
+.appQuiet:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  padding: 0;
+}
+/* The movement pad: a small controller, three across, icon over a short label, 56 px tall. */
+.pad6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.padBtn {
+  grid-column: span 2;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 6px 4px;
+  border: 1px solid color-mix(in srgb, var(--fg) 40%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fg);
+  font: 700 14px/18px var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.padBtn:hover:not([disabled]) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.padBtn:active:not([disabled]) {
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+}
+/* The second row: two key points share it half and half; a lone Next curve takes it whole. */
+.padHalf {
+  grid-column: span 3;
+}
+.padWide {
+  grid-column: 1 / -1;
+}
+.padBtn[disabled],
+.movesMore button[disabled],
+.mode[disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* Next key point: the arrow closes its gap to the dot by 2 px on hover. */
+:global(.icon-next-point) :global(.shaft),
+:global(.icon-prev-point) :global(.shaft) {
+  transition: transform 140ms ease;
+}
+.pointBtn:hover:not([disabled]) :global(.icon-next-point) :global(.shaft) {
+  transform: translateX(2px);
+}
+.pointBtn:hover:not([disabled]) :global(.icon-prev-point) :global(.shaft) {
+  transform: translateX(-2px);
+}
+/* Where am I: the 2 px break in the ring closes on hover. */
+:global(.icon-where) :global(.ring) {
+  stroke-dasharray: 92 8;
+  transition: stroke-dasharray 140ms ease;
+}
+.whereBtn:hover:not([disabled]) :global(.icon-where) :global(.ring) {
+  stroke-dasharray: 100 0;
+}
+.movesMore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+/* Mode: the selected one gains a 2 px underline in 100 ms and says it in text. */
+.modes {
+  display: flex;
+  gap: 24px;
+}
+.mode {
+  position: relative;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 700 16px/22px var(--font-sans);
+  cursor: pointer;
+}
+.mode::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  height: 2px;
+  background: var(--link);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 100ms ease-out;
+}
+.mode[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Values: slider, step buttons and typed entry share one reading. */
+.params {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.params legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.param {
+  display: grid;
+  gap: 6px;
+}
+.paramRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.paramRow :global(.btn) {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 20px;
+}
+.paramRow input[type="range"] {
+  flex: 1 1 140px;
+  min-height: 48px;
+  accent-color: var(--link);
+}
+.number {
+  width: 6.5em;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+}
+
+/* Touch pad: does nothing until switched on; the page scrolls over it until then. */
+.touch {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.pad {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 160px;
+  border: 2px dashed var(--rule);
+  border-radius: 12px;
+  color: var(--fg-muted);
+  font-size: 16px;
+  touch-action: auto;
+}
+.pad[data-capturing] {
+  border-style: solid;
+  border-color: var(--link);
+  color: var(--fg);
+  touch-action: none;
+}
+
+/* Answers (task contexts): the task's home, first in the controls column. */
+.answers {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0 20px 16px;
+  border-left: 2px solid var(--link);
+}
+.taskLabel {
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.taskPrompt {
+  font: 700 19px/28px var(--font-sans);
+}
+.connectBy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.connectBy legend {
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.connectBy label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 15px;
+}
+.connectBy select {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/24px var(--font-sans);
+}
+.next {
+  display: grid;
+  gap: 8px;
+}
+/* Values a teacher owns: read-only, and a short bracket beside one that just changed (Frame Atlas,
+   live update: in over F0-3, held until it settles, out over F8-12). */
+.locked {
+  display: grid;
+  gap: 8px;
+}
+.locked .facts div {
+  position: relative;
+  transition: box-shadow 67ms ease-out;
+}
+.locked .facts div[data-changed] {
+  box-shadow: -8px 0 0 -6px var(--link);
+  transition-duration: 50ms;
+}
+.grade {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grade li {
+  padding-left: 12px;
+  border-left: 2px solid var(--error-mark);
+}
+.grade li[data-ok] {
+  border-left-color: var(--ready-mark);
+}
+.answerList {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+/* Supporting tools, in the design plan's order, each folded under its heading until asked for. */
+.tools {
+  margin-top: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+.tool {
+  border-top: 1px solid var(--rule);
+}
+.toolHead {
+  margin: 0;
+}
+.toolButton {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.toolTitle {
+  font: 400 22px/28px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.toolHint {
+  grid-row: 2;
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-sans);
+}
+.chevron {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  transition: transform 140ms ease;
+}
+.toolButton[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+.toolBody {
+  padding: 4px 0 28px;
+}
+.toolContent {
+  display: grid;
+  gap: 14px;
+}
+.sub {
+  font: 400 24px/30px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.meaning {
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.caption {
+  font: 400 20px/28px var(--font-display);
+}
+.details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+.soundList {
+  display: grid;
+  gap: 4px 0;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.soundList li {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) 1fr;
+  gap: 0 16px;
+  align-items: baseline;
+}
+.choice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--link);
+}
+.profile {
+  font-size: 16px;
+  line-height: 24px;
+}
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.changes :global(.btn) {
+  min-height: 48px;
+  padding: 0 14px;
+}
+
+/* Guided tour: the spoken word on a pale ground with a short underline; focus never moves. */
+.transcript {
+  display: grid;
+  gap: 6px;
+}
+.stepCount {
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-mono);
+}
+.stepText {
+  font-size: 18px;
+  line-height: 30px;
+}
+.word,
+.sentence {
+  color: inherit;
+  background: none;
+}
+.word {
+  background: var(--pale);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--cobalt);
+  border-radius: 2px;
+}
+.stepText[data-sentence] .sentence {
+  background: color-mix(in srgb, var(--pale) 55%, transparent);
+  color: inherit;
+}
+:global(:root[data-world="dark"]) .stepText[data-sentence] .sentence {
+  background: color-mix(in srgb, var(--pale) 14%, transparent);
+}
+
+/* Ask about this diagram */
+.askForm {
+  display: grid;
+  gap: 10px;
+}
+.askForm label,
+.field {
+  font-weight: 700;
+}
+.askForm input,
+.field select,
+.field textarea,
+.inline select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: 400 18px/28px var(--font-sans);
+}
+.field textarea {
+  padding: 8px 12px;
+  font: 400 15px/22px var(--font-mono);
+}
+.field select option,
+.inline select option {
+  background: var(--bg);
+  color: var(--fg);
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.inline select {
+  width: auto;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.conversation {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.conversation li {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.conversation li[data-role="reply"] {
+  padding-left: 14px;
+  border-left: 2px solid var(--rule);
+}
+/* A new answer earns a short margin tick, not a typing performance. */
+.conversation li[data-newest] {
+  position: relative;
+}
+.conversation li[data-newest]::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 4px;
+  width: 2px;
+  height: 14px;
+  background: var(--link);
+  transform-origin: top;
+  animation: rise 100ms ease-out both;
+}
+.conversation li[data-pending] {
+  color: var(--fg-muted);
+}
+.conversation li[data-failed] {
+  border-left-color: var(--error-mark);
+}
+.speaker {
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-mono);
+}
+
+/* Braille line */
+.braille {
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Touch copy */
+.warn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-left: 12px;
+  border-left: 2px solid var(--error-mark);
+}
+.copyGrid {
+  display: grid;
+  gap: 20px;
+}
+.preview {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.preview img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: var(--paper);
+}
+.copyForm {
+  display: grid;
+  gap: 16px;
+}
+.key {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.key div {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) 1fr;
+  gap: 16px;
+}
+.key dt {
+  font-size: 22px;
+}
+.key dd {
+  margin: 0;
+}
+.embed {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+/* Copy embed code: the two sheets align over 100 ms on press. */
+.sheetsBtn :global(.back) {
+  transition: transform 100ms ease-out;
+}
+.sheetsBtn:active :global(.back) {
+  transform: translate(-4px, 4px);
+}
+
+@media (max-width: 999px) {
+  .lab {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .instrument {
+    position: static;
+  }
+  .box {
+    /* A set width, so the height limits change the shape and never the width. */
+    width: 100%;
+    height: auto;
+    min-height: 180px;
+    aspect-ratio: 4 / 3;
+    max-height: var(--plot-height, calc(62 * var(--svh)));
+  }
+}
+@media (max-width: 420px) {
+  .soundList li {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,280 @@
+/* Impact: final totals at once, then charts read three ways. Only the value being heard is marked. */
+.about {
+  display: grid;
+  gap: 4px;
+  max-width: 44rem;
+  margin-top: 12px;
+}
+.totals {
+  display: grid;
+  /* Three across at most, and never narrower than a short sentence. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, 240px), (100% - 48px) / 3), 1fr)
+  );
+  gap: 24px;
+  margin: 32px 0 0;
+}
+.totals div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.totals dt {
+  font-weight: 700;
+}
+.totals dd {
+  margin: 0;
+}
+.totals dd:global(.mono) {
+  font-size: 30px;
+  line-height: 38px;
+}
+.period {
+  font-size: 16px;
+  line-height: 24px;
+}
+.note {
+  max-width: 44rem;
+}
+.chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.finding {
+  max-width: 44rem;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+/* The drawing takes the width it gets; the words on its axes keep their size at every width. */
+.figure {
+  container-type: inline-size;
+  max-width: 720px;
+  margin-top: 4px;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+  /* The tokens are system colours there (globals.css), so the marks keep their roles. */
+  forced-color-adjust: none;
+}
+.days {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+}
+.unit {
+  color: var(--fg);
+}
+.days .unit {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+.scale,
+.labels,
+.barScale,
+.value {
+  font-family: var(--font-mono);
+}
+/* Each number of the scale stands level with its line. */
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-block: -11px;
+  text-align: right;
+}
+.plot {
+  position: relative;
+  height: 180px;
+  border-block: 1px solid var(--rule);
+  border-bottom-color: var(--fg-muted);
+}
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plot path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--link);
+}
+/* The orange point: the disc, its ink rim and a paper gap, on the value being heard. */
+.dot[data-heard],
+.bar[data-heard]::after {
+  z-index: 1;
+  background: var(--orange);
+  box-shadow:
+    0 0 0 2px var(--point-rim),
+    0 0 0 4px var(--bg);
+}
+/* Physical sides here: the word itself runs down, so its own block sides are left and right. */
+.gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  translate: -50%;
+  writing-mode: vertical-rl;
+  text-align: center;
+}
+.labels {
+  position: relative;
+  grid-column: 2;
+  height: 22px;
+}
+.labels span {
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}
+.labels span:not(:nth-child(2n + 1)) {
+  display: none;
+}
+.axisName {
+  grid-column: 2;
+  color: var(--fg);
+  text-align: right;
+}
+@container (max-width: 459px) {
+  .labels span:not(:nth-child(4n + 1)) {
+    display: none;
+  }
+}
+
+/* A bar beside each name. The space after the scale is for the number at the end of the longest bar. */
+.bars {
+  --end: 64px;
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+.name {
+  color: var(--fg);
+}
+.track {
+  margin-right: var(--end);
+}
+/* Real data only: the bars are raised a little, like the relief they stand for. */
+.bar {
+  position: relative;
+  display: block;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--link);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 25%, transparent);
+}
+.bar[data-heard]::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.value {
+  position: absolute;
+  left: calc(100% + 14px);
+  color: var(--fg);
+}
+.barScale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  grid-column: 2;
+  margin-right: var(--end);
+  padding-top: 4px;
+  border-top: 1px solid var(--fg-muted);
+}
+/* The unit stands under the end of its scale, like the name of the days' axis. */
+.barScale .unit {
+  flex-basis: 100%;
+  font-family: var(--font-sans);
+  text-align: right;
+}
+
+/* Stop stands exactly where Hear this chart stood, and the line beside it never moves the table. */
+.player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.hear {
+  min-width: 184px;
+}
+.line {
+  display: grid;
+  flex: 1 1 240px;
+  align-items: center;
+  max-width: 44rem;
+  font-size: 16px;
+  line-height: 24px;
+}
+.line > * {
+  grid-area: 1 / 1;
+}
+.line [data-told] {
+  color: var(--fg);
+}
+.line p:first-child:not([data-told]) {
+  color: var(--fg-muted);
+}
+.line [data-away] {
+  visibility: hidden;
+}
+
+.table {
+  width: 100%;
+  max-width: 28rem;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.table th,
+.table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.table td {
+  font-family: var(--font-mono);
+}
+.table tr {
+  transition: background-color 100ms ease;
+}
+.table tr:has([aria-current]) {
+  background: color-mix(in srgb, var(--link) 16%, var(--bg));
+}
+/* The tick in the margin of the row being heard. */
+.table tbody th {
+  position: relative;
+}
+.table [aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--orange);
+  forced-color-adjust: none;
+}

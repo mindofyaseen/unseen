@@ -2,7 +2,9 @@ import "server-only";
 import { Sha256 } from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { SignatureV4 } from "@smithy/signature-v4";
+import type { ClassEvent, EventsConnection, TeacherEvent } from "@/lib/classroomProtocol";
 import { region } from "./aws";
+import { describe } from "./errors";
 
 /**
  * AppSync Events publisher for the Live Classroom (ADR-002, WA-1).
@@ -10,64 +12,46 @@ import { region } from "./aws";
  * Browsers subscribe with the public API key; the namespace onSubscribe handler is the channel lock.
  */
 
-export const NAMESPACE = "class";
-/** AppSync Events accepts at most 5 events per publish request. */
-const MAX_BATCH = 5;
+/** Students listen on the class's channel, its teacher on another one. Both names are random. */
+const channelPath = (channel: string) => `/class/${channel}`;
 
-export interface EventsConfig {
-  httpDomain: string;
-  realtimeDomain: string;
-  apiKey: string;
-}
-
-/** What a browser needs to subscribe. Null when realtime is not configured (clients then poll). */
-export function eventsConfig(): EventsConfig | null {
+/** What a browser needs to listen to one channel. Null when realtime is not configured: clients then poll. */
+export function connectionFor(channel: string): EventsConnection | null {
   const httpDomain = process.env.UNSEEN_EVENTS_HTTP;
   const realtimeDomain = process.env.UNSEEN_EVENTS_REALTIME;
   const apiKey = process.env.UNSEEN_EVENTS_API_KEY;
   if (!httpDomain || !realtimeDomain || !apiKey) return null;
-  return { httpDomain, realtimeDomain, apiKey };
+  return { httpDomain, realtimeDomain, apiKey, channel: channelPath(channel) };
 }
-
-export const channelPath = (channel: string) => `/${NAMESPACE}/${channel}`;
 
 let signer: SignatureV4 | undefined;
 
-/**
- * Publish events to one channel. Best effort: returns false instead of throwing, because the
- * snapshot in Postgres is the source of truth and clients fall back to polling it.
- */
-export async function publish(channel: string, events: unknown[], lap: (name: string) => void = () => {}): Promise<boolean> {
-  const cfg = eventsConfig();
-  if (!cfg || events.length === 0) return false;
+/** One try. Null when it worked, otherwise what went wrong and whether another try can help. */
+async function send(domain: string, body: string, lap: (name: string) => void): Promise<{ again: boolean; status?: number; error?: string } | null> {
   signer ??= new SignatureV4({ service: "appsync", region: region(), credentials: defaultProvider(), sha256: Sha256 });
-  let ok = true;
-  for (let i = 0; i < events.length; i += MAX_BATCH) {
-    const body = JSON.stringify({ channel: channelPath(channel), events: events.slice(i, i + MAX_BATCH).map((e) => JSON.stringify(e)) });
-    try {
-      const signed = await signer.sign({
-        method: "POST",
-        protocol: "https:",
-        hostname: cfg.httpDomain,
-        path: "/event",
-        headers: { host: cfg.httpDomain, "content-type": "application/json" },
-        body,
-      });
-      lap("sign");
-      const res = await fetch(`https://${cfg.httpDomain}/event`, {
-        method: "POST",
-        headers: signed.headers as Record<string, string>,
-        body,
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!res.ok) {
-        ok = false;
-        console.error(JSON.stringify({ msg: "events publish failed", status: res.status, body: (await res.text()).slice(0, 300) }));
-      }
-    } catch (error) {
-      ok = false;
-      console.error(JSON.stringify({ msg: "events publish error", error: String(error) }));
-    }
+  try {
+    const signed = await signer.sign({ method: "POST", protocol: "https:", hostname: domain, path: "/event", headers: { host: domain, "content-type": "application/json" }, body });
+    lap("sign");
+    const res = await fetch(`https://${domain}/event`, { method: "POST", headers: signed.headers as Record<string, string>, body, signal: AbortSignal.timeout(2_000) });
+    if (res.ok) return null;
+    return { again: res.status === 429 || res.status >= 500, status: res.status, error: (await res.text()).slice(0, 300) };
+  } catch (error) {
+    return { again: true, ...describe(error) };
   }
-  return ok;
+}
+
+/**
+ * Publishes one event to one channel, with a second try when the first one failed: a class that listens
+ * does not ask by itself, so it would miss the change until the next one. An event that arrives twice
+ * does no harm, because events carry a version or an id. Never throws: the state in Postgres is the
+ * truth, and clients read it when they connect.
+ */
+export async function publish(channel: string, event: ClassEvent | TeacherEvent, lap: (name: string) => void = () => {}): Promise<void> {
+  const to = connectionFor(channel);
+  if (!to) return;
+  const body = JSON.stringify({ channel: to.channel, events: [JSON.stringify(event)] });
+  let failed = await send(to.httpDomain, body, lap);
+  if (failed?.again) failed = await send(to.httpDomain, body, lap);
+  lap("publish");
+  if (failed) console.error(JSON.stringify({ msg: "class event lost", type: event.type, status: failed.status, error: failed.error }));
 }

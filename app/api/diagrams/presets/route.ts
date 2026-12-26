@@ -5,6 +5,11 @@ export const dynamic = "force-static";
 
 export function GET() {
   return Response.json({
-    categories: PRESET_CATEGORIES.map((c) => ({ ...c, docs: presets().filter((p) => p.category === c.id).map((p) => p.doc) })),
+    categories: PRESET_CATEGORIES.map((c) => ({
+      ...c,
+      docs: presets()
+        .filter((p) => p.category === c.id)
+        .map((p) => p.doc),
+    })),
   });
 }

@@ -1,44 +1,64 @@
 import "server-only";
+import { average } from "./challenge";
 import { query } from "./db";
-import { hit, type Limit } from "./guard";
+import { ApiError, describe } from "./errors";
 
 /**
  * Impact Dashboard numbers (F17). Aggregates only: no names, no ids, no per person rows.
- * One database round trip, cached for 60 seconds per server instance.
+ *
+ * What happened is read from public.impact_daily (ADR-065): one row for each day and metric, counted
+ * when it happened and never deleted. What exists now is counted from its own table.
  */
 
 export const TOUCH_FORMATS = ["pdf", "svg", "stl"] as const;
 export type TouchFormat = (typeof TOUCH_FORMATS)[number];
 
-/** Global counters live in usage_counters under subject "global", one row per day. */
-const counter = (bucket: string): Limit => ({ bucket, max: Number.MAX_SAFE_INTEGER, windowSec: 86_400 });
-const touchBucket = (f: TouchFormat) => `touch_copy_${f}`;
+/** Events that leave no row of their own. The database counts every other one itself. `ai_answer` adds up the cost of the tutor, the assistant and the page reader. */
+export type CountedHere = "narration_requested" | "narration_made" | "ai_answer" | `touch_copy_${TouchFormat}`;
 
-export async function countTouchCopy(format: TouchFormat): Promise<void> {
-  await hit("global", counter(touchBucket(format)));
+/** Adds one event to the totals. What it counts is already done for the visitor, so a lost count is only logged. */
+export async function countImpact(metric: CountedHere, total = 0): Promise<void> {
+  try {
+    await query("select public.impact_add($1, 1, $2)", [metric, total]);
+  } catch (error) {
+    // Without a backend there is nothing to count into, and saying so for each request helps nobody.
+    if (!(error instanceof ApiError)) console.warn(JSON.stringify({ msg: "impact count lost", metric, ...describe(error) }));
+  }
 }
 
 export interface ImpactStats {
   generatedAt: string;
-  challenge: { runs: number; averageScore: number | null; perfectRuns: number; medianSeconds: number | null };
+  /** The first day the totals cover, "YYYY-MM-DD" in UTC. Null before the first event. */
+  since: string | null;
+  challenge: { runs: number; averageScore: number | null; perfectRuns: number };
   diagrams: {
     photoConverted: number;
     photoHigh: number;
     photoMedium: number;
     photoLow: number;
+    /** In the Library now, like the two below. */
     published: number;
     teacherVerified: number;
     bySubject: { subject: string; count: number }[];
   };
-  teaching: { teachers: number; schools: number; assignments: number; submissions: number; averageHomeworkScore: number | null; liveClasses: number; studentsJoined: number; foundIt: number; helpRequests: number };
+  teaching: {
+    /** Accounts there are now, like `schools`. */
+    teachers: number;
+    schools: number;
+    assignments: number;
+    submissions: number;
+    averageHomeworkScore: number | null;
+    liveClasses: number;
+    studentsJoined: number;
+    foundIt: number;
+    helpRequests: number;
+  };
   audio: { tourPlays: number; narratedSteps: number };
   touchCopies: Record<TouchFormat, number>;
   cost: { aiMicros: number; perPhotoMicros: number | null };
   /** Learning activity per day for the last 14 days (UTC): challenge runs, homework, live class joins and converted photos. */
   activity: { day: string; count: number }[];
 }
-
-type Row = Record<string, string | number | null>;
 
 const SUBJECT_NAMES: Record<string, string> = {
   math: "Math",
@@ -51,89 +71,81 @@ const SUBJECT_NAMES: Record<string, string> = {
   electronics: "Electronics",
 };
 
-let cache: { at: number; stats: ImpactStats } | undefined;
-const TTL_MS = 60_000;
+interface Row extends Record<string, unknown> {
+  since: string | null;
+  totals: Record<string, [events: number, total: number]> | null;
+  activity: { day: string; count: number }[];
+  subjects: { subject: string; count: number }[];
+  verified: number;
+  teachers: number;
+  schools: number;
+}
 
-const num = (v: unknown) => (v == null ? 0 : Number(v));
-const numOrNull = (v: unknown) => (v == null ? null : Number(v));
-
-export async function impactStats(now = Date.now()): Promise<ImpactStats> {
-  if (cache && now - cache.at < TTL_MS) return cache.stats;
-  const { rows } = await query<Row & { by_subject: unknown; activity: unknown }>(`
-    with
-    c as (select count(*) runs, round(avg(score)::numeric, 1) avg, count(*) filter (where score >= 95) perfect,
-                 round((percentile_cont(0.5) within group (order by duration_ms) / 1000)::numeric, 1) median_s
-          from public.challenge_runs),
-    j as (select count(*) filter (where status = 'done') done,
-                 count(*) filter (where status = 'done' and confidence = 'high') high,
-                 count(*) filter (where status = 'done' and confidence = 'medium') medium,
-                 count(*) filter (where status = 'done' and confidence = 'low') low,
-                 coalesce(sum(cost_micros), 0) cost
-          from public.ai_jobs),
-    d as (select count(*) filter (where status = 'published') published,
-                 count(*) filter (where status = 'published' and verification = 'teacher_verified') verified
-          from public.diagrams),
-    s as (select coalesce(json_agg(json_build_object('subject', subject, 'count', n) order by n desc, subject), '[]') by_subject
-          from (select split_part(subject, '.', 1) subject, count(*) n from public.diagrams where status = 'published' group by 1) x),
-    t as (select count(*) teachers, count(distinct nullif(lower(trim(school)), '')) schools from public.teachers),
-    h as (select (select count(*) from public.assignments) assignments, count(*) submissions, round(avg(score)::numeric, 1) avg
-          from public.submissions),
-    l as (select (select count(*) from public.classrooms) classes,
-                 count(*) filter (where kind = 'joined') joined,
-                 count(*) filter (where kind = 'found') found,
-                 count(*) filter (where kind = 'help') help
-          from public.classroom_signals),
-    u as (select coalesce(sum(count) filter (where bucket = 'tour_request'), 0) tours,
-                 coalesce(sum(count) filter (where subject = 'global' and bucket = 'polly_daily'), 0) narrated,
-                 coalesce(sum(count) filter (where subject = 'global' and bucket = 'touch_copy_pdf'), 0) pdf,
-                 coalesce(sum(count) filter (where subject = 'global' and bucket = 'touch_copy_svg'), 0) svg,
-                 coalesce(sum(count) filter (where subject = 'global' and bucket = 'touch_copy_stl'), 0) stl
-          from public.usage_counters
-          where bucket in ('tour_request', 'polly_daily', 'touch_copy_pdf', 'touch_copy_svg', 'touch_copy_stl')),
-    days as (select generate_series(date_trunc('day', now() at time zone 'utc') - interval '13 days',
-                                    date_trunc('day', now() at time zone 'utc'), interval '1 day') as dt),
-    events as (
-      select created_at from public.challenge_runs where created_at > now() - interval '15 days'
-      union all select created_at from public.submissions where created_at > now() - interval '15 days'
-      union all select created_at from public.classroom_signals where kind = 'joined' and created_at > now() - interval '15 days'
-      union all select created_at from public.ai_jobs where status = 'done' and created_at > now() - interval '15 days'),
-    a as (select json_agg(json_build_object('day', to_char(days.dt, 'YYYY-MM-DD'), 'count', coalesce(n, 0)) order by days.dt) activity
-          from days left join (select date_trunc('day', created_at at time zone 'utc') as dt, count(*) n from events group by 1) e using (dt))
-    select c.runs, c.avg c_avg, c.perfect, c.median_s, j.done, j.high, j.medium, j.low, j.cost,
-           d.published, d.verified, s.by_subject, t.teachers, t.schools, h.assignments, h.submissions, h.avg h_avg,
-           l.classes, l.joined, l.found, l.help, u.tours, u.narrated, u.pdf, u.svg, u.stl, a.activity
-    from c, j, d, s, t, h, l, u, a`);
+async function readStats(): Promise<ImpactStats> {
+  const { rows } = await query<Row>(`
+    with totals as (
+      select metric, sum(events) as events, sum(total) as total from public.impact_daily group by metric),
+    active as (
+      select day, sum(events) as events from public.impact_daily
+       where metric in ('challenge_run', 'homework_handed_in', 'class_joined', 'photo_high', 'photo_medium', 'photo_low')
+       group by day),
+    days as (
+      select generate_series((now() at time zone 'utc')::date - 13, (now() at time zone 'utc')::date, interval '1 day')::date as day),
+    subjects as (
+      select split_part(subject, '.', 1) as subject, count(*) as n from public.diagrams where status = 'published' group by 1)
+    select (select min(day)::text from public.impact_daily) as since,
+           (select json_object_agg(metric, json_build_array(events, total)) from totals) as totals,
+           (select json_agg(json_build_object('day', days.day, 'count', coalesce(active.events, 0)) order by days.day)
+              from days left join active on active.day = days.day) as activity,
+           (select coalesce(json_agg(json_build_object('subject', subject, 'count', n) order by n desc, subject), '[]') from subjects) as subjects,
+           (select count(*)::int from public.diagrams where status = 'published' and verification = 'teacher_verified') as verified,
+           (select count(*)::int from public.teachers) as teachers,
+           (select count(distinct nullif(lower(btrim(school)), ''))::int from public.teachers) as schools`);
   const r = rows[0]!;
-  const done = num(r.done);
-  const cost = num(r.cost);
-  const stats: ImpactStats = {
-    generatedAt: new Date(now).toISOString(),
-    challenge: { runs: num(r.runs), averageScore: numOrNull(r.c_avg), perfectRuns: num(r.perfect), medianSeconds: numOrNull(r.median_s) },
+  const events = (metric: string) => r.totals?.[metric]?.[0] ?? 0;
+  const total = (metric: string) => r.totals?.[metric]?.[1] ?? 0;
+  const mean = (metric: string) => (events(metric) ? average(total(metric), events(metric)) : null);
+  const converted = events("photo_high") + events("photo_medium") + events("photo_low");
+  const photoCost = total("photo_high") + total("photo_medium") + total("photo_low") + total("photo_failed");
+  return {
+    generatedAt: new Date().toISOString(),
+    since: r.since,
+    challenge: { runs: events("challenge_run"), averageScore: mean("challenge_run"), perfectRuns: events("challenge_perfect") },
     diagrams: {
-      photoConverted: done,
-      photoHigh: num(r.high),
-      photoMedium: num(r.medium),
-      photoLow: num(r.low),
-      published: num(r.published),
-      teacherVerified: num(r.verified),
-      bySubject: (r.by_subject as { subject: string; count: number }[]).map((x) => ({ subject: SUBJECT_NAMES[x.subject] ?? x.subject, count: Number(x.count) })),
+      photoConverted: converted,
+      photoHigh: events("photo_high"),
+      photoMedium: events("photo_medium"),
+      photoLow: events("photo_low"),
+      published: r.subjects.reduce((sum, s) => sum + s.count, 0),
+      teacherVerified: r.verified,
+      bySubject: r.subjects.map((s) => ({ subject: SUBJECT_NAMES[s.subject] ?? s.subject, count: s.count })),
     },
     teaching: {
-      teachers: num(r.teachers),
-      schools: num(r.schools),
-      assignments: num(r.assignments),
-      submissions: num(r.submissions),
-      averageHomeworkScore: numOrNull(r.h_avg),
-      liveClasses: num(r.classes),
-      studentsJoined: num(r.joined),
-      foundIt: num(r.found),
-      helpRequests: num(r.help),
+      teachers: r.teachers,
+      schools: r.schools,
+      assignments: events("homework_set"),
+      submissions: events("homework_handed_in"),
+      averageHomeworkScore: mean("homework_handed_in"),
+      liveClasses: events("class_started"),
+      studentsJoined: events("class_joined"),
+      foundIt: events("class_found"),
+      helpRequests: events("class_help"),
     },
-    audio: { tourPlays: num(r.tours), narratedSteps: num(r.narrated) },
-    touchCopies: { pdf: num(r.pdf), svg: num(r.svg), stl: num(r.stl) },
-    cost: { aiMicros: cost, perPhotoMicros: done ? Math.round(cost / done) : null },
-    activity: (r.activity as { day: string; count: number }[]).map((x) => ({ day: x.day, count: Number(x.count) })),
+    audio: { tourPlays: events("narration_requested"), narratedSteps: events("narration_made") },
+    touchCopies: { pdf: events("touch_copy_pdf"), svg: events("touch_copy_svg"), stl: events("touch_copy_stl") },
+    cost: { aiMicros: photoCost + total("ai_answer"), perPhotoMicros: converted ? Math.round(photoCost / converted) : null },
+    activity: r.activity,
   };
-  cache = { at: now, stats };
-  return stats;
+}
+
+const KEEP_MS = 60_000;
+let kept: { stats: Promise<ImpactStats>; until: number } | undefined;
+
+/** One database round trip a minute per server instance. Visitors who come together share it, and a failure is not kept. */
+export function impactStats(): Promise<ImpactStats> {
+  if (kept && kept.until > Date.now()) return kept.stats;
+  const entry = { stats: readStats(), until: Date.now() + KEEP_MS };
+  kept = entry;
+  entry.stats.catch(() => void (kept === entry && (kept = undefined)));
+  return entry.stats;
 }

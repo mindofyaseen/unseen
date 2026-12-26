@@ -4,6 +4,10 @@ Description: >
   the least-privilege IAM role the Amplify environment runs as and the private media bucket.
   See docs/ARCHITECTURE.md section 4.4 and ADR-003.
 
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+
 Parameters:
   AppName:
     Type: String
@@ -19,15 +23,11 @@ Parameters:
   EnvName:
     Type: String
     AllowedValues: [preview, production]
-  BedrockModelPrefixes:
-    Type: CommaDelimitedList
-    Description: Foundation model id prefixes the app may invoke.
-    Default: "anthropic.claude-sonnet-4-6,amazon.nova-2-lite,qwen.qwen3-vl"
   EventsApiKeyExpires:
     Type: Number
     Description: >
       Expiry of the public subscribe-only AppSync Events API key, in epoch seconds rounded down to the hour.
-      At most 365 days ahead; renew by redeploying with a later value.
+      At most 365 days ahead; renew by redeploying with a later value, then move KeyReminderAt in ops.yaml.
     Default: 1827619200 # 2027-12-01T00:00:00Z
 
 Conditions:
@@ -54,8 +54,11 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
+      # No versions (ADR-069). Every key is written once and narration can be made again, so there is
+      # nothing to bring back, and on a versioned bucket an "expired" photo stays as an old version
+      # long after the 30 days the Privacy page promises.
       VersioningConfiguration:
-        Status: !If [IsProduction, Enabled, Suspended]
+        Status: Suspended
       LifecycleConfiguration:
         Rules:
           - Id: expire-unpublished-uploads
@@ -66,17 +69,27 @@ Resources:
             Status: Enabled
             Prefix: tmp/
             ExpirationInDays: 1
-          - Id: abort-incomplete-multipart
+          # The longest life of any object, whatever its prefix. Narration is made again the next time
+          # someone asks for it.
+          - Id: expire-everything
             Status: Enabled
+            ExpirationInDays: 90
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+          # Clears what is left of the time when production kept versions.
+          - Id: clear-delete-markers
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
       CorsConfiguration:
         CorsRules:
-          - AllowedMethods: [GET, PUT, POST, HEAD]
+          # Uploads are presigned POST forms, everything else is read through presigned GET links.
+          - AllowedMethods: [GET, POST, HEAD]
             AllowedOrigins:
               - !Sub "https://${AppName}.amplify.app"
               - !Sub "https://*--${AppName}.amplify.app"
-              - "http://localhost:3000"
+              - !If [IsProduction, !Ref AWS::NoValue, "http://localhost:3000"]
             AllowedHeaders: ["*"]
             ExposedHeaders: [ETag]
             MaxAge: 3600
@@ -210,25 +223,22 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # The approved models. A model variable (UNSEEN_MODEL_*) can switch between these without a
+              # stack update; a new family is added here first.
               - Sid: BedrockInvokeApprovedModels
                 Effect: Allow
                 Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
                 Resource:
-                  - !Sub
-                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
-                    - Prefix: !Select [0, !Ref BedrockModelPrefixes]
-                  - !Sub
-                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
-                    - Prefix: !Select [1, !Ref BedrockModelPrefixes]
-                  - !Sub
-                    - "arn:aws:bedrock:*::foundation-model/${Prefix}*"
-                    - Prefix: !Select [2, !Ref BedrockModelPrefixes]
-                  - !Sub
-                    - "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.${Prefix}*"
-                    - Prefix: !Select [0, !Ref BedrockModelPrefixes]
-                  - !Sub
-                    - "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.${Prefix}*"
-                    - Prefix: !Select [1, !Ref BedrockModelPrefixes]
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/qwen.qwen3-vl*"
+                  # The US inference profiles and the three regions they run in.
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite*"
+                  - arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite*
+                  - arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite*
+                  - arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite*
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-sonnet-4-6*"
+                  - arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-6*
+                  - arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-6*
+                  - arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-6*
               - Sid: BedrockApplyGuardrails
                 Effect: Allow
                 Action: bedrock:ApplyGuardrail
@@ -239,10 +249,20 @@ Resources:
                     - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:guardrail/${Guardrail.GuardrailId}"
                     - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:guardrail-profile/us.guardrail.v1:0"
                   - !GetAtt Guardrail.GuardrailArn
+              # The three prefixes the server writes. Everything expires by the lifecycle rules, and the
+              # photos of a deleted account are deleted with it.
               - Sid: MediaObjects
                 Effect: Allow
-                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
-                Resource: !Sub "${MediaBucket.Arn}/*"
+                Action: [s3:GetObject, s3:PutObject]
+                Resource:
+                  - !Sub "${MediaBucket.Arn}/uploads/*"
+                  - !Sub "${MediaBucket.Arn}/speech/*"
+                  - !Sub "${MediaBucket.Arn}/tmp/*"
+              - Sid: MediaDeletePhotos
+                Effect: Allow
+                Action: s3:DeleteObject
+                Resource: !Sub "${MediaBucket.Arn}/uploads/*"
+              # Without it a missing object answers 403 and the server could not tell it from a refusal.
               - Sid: MediaList
                 Effect: Allow
                 Action: s3:ListBucket

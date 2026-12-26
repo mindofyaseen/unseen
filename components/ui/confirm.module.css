@@ -1,0 +1,32 @@
+/* A still dialog on paper: the safe choice first, nothing travels (Motion Guide, "Consequences"). */
+.dialog {
+  max-width: min(32rem, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.dialog::backdrop {
+  background: var(--scrim);
+}
+.title {
+  font: 400 22px/28px var(--font-display);
+}
+.body {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-top: 16px;
+}
+/* A confirmation that still needs something names it (Motion Guide, "Disabled controls name the unmet condition"). */
+.unmet {
+  margin-top: 8px;
+  color: var(--fg-muted);
+  font-size: 15px;
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import { ApplyGuardrailCommand, type GuardrailContentBlock } from "@aws-sdk/client-bedrock-runtime";
 import { bedrockClient } from "../aws";
+import { ApiError } from "../errors";
 
 /**
  * Amazon Bedrock Guardrails through the standalone ApplyGuardrail API (amazon-bedrock skill,
@@ -28,13 +29,25 @@ export interface GuardResult {
   relevance?: number;
 }
 
-type Applier = (input: { guardrailIdentifier: string; guardrailVersion: string; source: "INPUT" | "OUTPUT"; content: GuardrailContentBlock[] }) => Promise<{
+type Applier = (
+  input: { guardrailIdentifier: string; guardrailVersion: string; source: "INPUT" | "OUTPUT"; content: GuardrailContentBlock[] },
+  signal: AbortSignal,
+) => Promise<{
   action?: string;
   outputs?: { text?: string }[];
   assessments?: object[];
 }>;
 
-const defaultApply: Applier = (input) => bedrockClient().send(new ApplyGuardrailCommand(input));
+const defaultApply: Applier = (input, signal) => bedrockClient().send(new ApplyGuardrailCommand(input), { abortSignal: signal });
+
+export interface GuardOptions {
+  /** Epoch ms by which the caller needs the result. */
+  deadline?: number;
+  apply?: Applier;
+}
+
+/** Checks take 0.2 seconds, at most 1 on real logs. One that takes longer than this failed, and a failed check means no answer. */
+const CHECK_MS = 5_000;
 
 function reasonsOf(list: object[] | undefined): { reasons: string[]; grounding?: number; relevance?: number } {
   const reasons = new Set<string>();
@@ -58,27 +71,28 @@ function reasonsOf(list: object[] | undefined): { reasons: string[]; grounding?:
 }
 
 /** Check a student's own words before a model sees them. */
-export async function guardInput(text: string, step: string, apply: Applier = defaultApply): Promise<GuardResult> {
-  return run("INPUT", [{ text: { text } }], text, step, apply);
+export async function guardInput(text: string, step: string, options: GuardOptions = {}): Promise<GuardResult> {
+  return run("INPUT", [{ text: { text } }], text, step, options);
 }
 
 /**
  * Check a model answer. With `groundingSource` (the diagram facts) and `query` (the question),
  * contextual grounding blocks an answer that is not supported by the diagram or off the question.
  */
-export async function guardOutput(text: string, step: string, options: { groundingSource?: string; query?: string } = {}, apply: Applier = defaultApply): Promise<GuardResult> {
+export async function guardOutput(text: string, step: string, options: GuardOptions & { groundingSource?: string; query?: string } = {}): Promise<GuardResult> {
   const content: GuardrailContentBlock[] = [];
   if (options.groundingSource) content.push({ text: { text: options.groundingSource, qualifiers: ["grounding_source"] } });
   if (options.query) content.push({ text: { text: options.query, qualifiers: ["query"] } });
   content.push({ text: { text, qualifiers: ["guard_content"] } });
-  return run("OUTPUT", content, text, step, apply);
+  return run("OUTPUT", content, text, step, options);
 }
 
-async function run(source: "INPUT" | "OUTPUT", content: GuardrailContentBlock[], original: string, step: string, apply: Applier): Promise<GuardResult> {
+async function run(source: "INPUT" | "OUTPUT", content: GuardrailContentBlock[], original: string, step: string, { deadline = Infinity, apply = defaultApply }: GuardOptions): Promise<GuardResult> {
   const config = guardrailConfig();
-  if (!config) throw Object.assign(new Error("Guardrail is not configured"), { name: "GuardrailNotConfigured" });
+  if (!config) throw new ApiError(503, "unavailable");
   const t0 = Date.now();
-  const res = await apply({ guardrailIdentifier: config.id, guardrailVersion: config.version, source, content });
+  const signal = AbortSignal.timeout(Math.max(1, Math.floor(Math.min(CHECK_MS, deadline - t0))));
+  const res = await apply({ guardrailIdentifier: config.id, guardrailVersion: config.version, source, content }, signal);
   const intervened = res.action === "GUARDRAIL_INTERVENED";
   const info = reasonsOf(res.assessments);
   // One log line, never the text itself (students' words stay private).

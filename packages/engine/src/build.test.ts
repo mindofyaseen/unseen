@@ -21,6 +21,39 @@ describe("draw by ear", () => {
     expect(parseBuild("draw a right triangle with legs 6 and 8")).toEqual({ kind: "triangle", sides: [6, 10, 8] });
   });
 
+  it("reads numbers the way people say them", () => {
+    expect(parseBuild("build a circuit with a 9 volt battery and a one thousand ohm resistor")).toEqual({ kind: "circuit", volts: 9, ohms: [1000], layout: "series" });
+    expect(parseBuild("build a circuit with a 9 volt battery and one hundred and fifty ohm resistor")).toEqual({ kind: "circuit", volts: 9, ohms: [150], layout: "series" });
+    expect(parseBuild("build a circuit with a 9 volt battery and a 1,000 ohm resistor")).toEqual({ kind: "circuit", volts: 9, ohms: [1000], layout: "series" });
+    expect(parseBuild("plot y equals one thousand x")).toEqual({ kind: "function", expr: "1000x" });
+    expect(parseBuild("draw a triangle with sides 20, 5 and 18")).toEqual({ kind: "triangle", sides: [20, 5, 18] });
+    expect(parseBuild("draw a triangle with sides twenty, five and eighteen")).toEqual({ kind: "triangle", sides: [20, 5, 18] });
+  });
+
+  it("counts resistors apart from their values", () => {
+    const ohms = (said: string) => {
+      const spec = parseBuild(`build a circuit with a 9 volt battery and ${said}`);
+      return spec?.kind === "circuit" ? spec.ohms : null;
+    };
+    expect(ohms("two resistors of 50 ohms each")).toEqual([50, 50]);
+    expect(ohms("two resistors, 10 and 20 ohms")).toEqual([10, 20]);
+    expect(ohms("a 100 ohm resistor and two 50 ohm resistors")).toEqual([100, 50, 50]);
+    expect(ohms("one 100 ohm and one 200 ohm resistor")).toEqual([100, 200]);
+    expect(ohms("100, 200 and 300 ohm resistors")).toEqual([100, 200, 300]);
+    expect(ohms("100 200 and 300 ohm resistors")).toEqual([100, 200, 300]);
+    expect(ohms("a 4.7 kilo ohm resistor and a 330 ohm resistor")).toEqual([4700, 330]);
+  });
+
+  it("does not make up a value that was not said", () => {
+    for (const p of [
+      "build a circuit with a 9 volt battery and two resistors",
+      "build a circuit with a 9 volt battery and three resistors of 10 and 20 ohms",
+      "build a circuit with two 9 volt batteries and a 10 ohm resistor",
+      "build a circuit with a battery and a 10 ohm resistor",
+    ])
+      expect(parseBuild(p), p).toBeNull();
+  });
+
   it("leaves other phrases alone", () => {
     for (const p of ["next point", "open the library", "what is the slope at x equals 3", "draw a triangle", "build a circuit", "plot y equals banana", "teach me circuits"]) expect(parseBuild(p)).toBeNull();
   });

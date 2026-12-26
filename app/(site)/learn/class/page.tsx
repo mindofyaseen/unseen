@@ -1,11 +1,8 @@
-import type { Metadata } from "next";
-import ClassClient from "./ClassClient";
+import { PAGES, pageMetadata } from "@/components/page/pages";
+import { ClassClient } from "./ClassClient";
 
-export const metadata: Metadata = {
-  title: "My class: Unseen",
-  description: "Join your teacher's study class with a code and your first name, see your topics and take accessible tests with extra time.",
-};
+export const metadata = pageMetadata(PAGES.studyClass);
 
-export default function ClassPage() {
+export default function Page() {
   return <ClassClient />;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 
 vi.mock("server-only", () => ({}));
-const { findPlatform, ltiPlatforms, safeTarget, verifyLaunch } = await import("./lti");
+const { clearedCookie, findPlatform, ltiPlatforms, publicOrigin, readStateCookie, safeTarget, stateCookie, verifyLaunch } = await import("./lti");
 
 const ORIGIN = "https://unseen.example";
 const C = "https://purl.imsglobal.org/spec/lti/claim/";
@@ -18,7 +18,7 @@ async function setup() {
       [`${C}version`]: "1.3.0",
       [`${C}message_type`]: "LtiResourceLinkRequest",
       [`${C}deployment_id`]: "d1",
-      [`${C}target_link_uri`]: `${ORIGIN}/reference/explore?preset=parabola`,
+      [`${C}target_link_uri`]: `${ORIGIN}/explore?preset=parabola`,
       ...claims,
     })
       .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -33,7 +33,7 @@ async function setup() {
 describe("LTI launch (ADR-041)", () => {
   it("accepts a signed launch and opens the linked lesson", async () => {
     const { keys, sign } = await setup();
-    expect(await verifyLaunch(await sign({}), [platform], "n1", ORIGIN, keys)).toEqual({ ok: true, target: "/reference/explore?preset=parabola" });
+    expect(await verifyLaunch(await sign({}), [platform], "n1", ORIGIN, keys)).toEqual({ ok: true, target: "/explore?preset=parabola" });
   });
 
   it.each([
@@ -55,17 +55,55 @@ describe("LTI launch (ADR-041)", () => {
   });
 
   it("only ever sends the student to a page on this site", () => {
-    expect(safeTarget("https://evil.example/x", ORIGIN)).toBe("/reference");
-    expect(safeTarget("//evil.example/x", ORIGIN)).toBe("/reference");
-    expect(safeTarget(`${ORIGIN}/api/me`, ORIGIN)).toBe("/reference");
-    expect(safeTarget("/reference/surface", ORIGIN)).toBe("/reference/surface");
+    expect(safeTarget("https://evil.example/x", ORIGIN)).toBe("/learn");
+    expect(safeTarget("//evil.example/x", ORIGIN)).toBe("/learn");
+    expect(safeTarget(`${ORIGIN}/api/me`, ORIGIN)).toBe("/learn");
+    expect(safeTarget("/surface", ORIGIN)).toBe("/surface");
   });
 
   it("reads registered platforms and ignores bad entries", () => {
-    const list = ltiPlatforms(JSON.stringify([platform, { issuer: "x", clientId: "y", authUrl: "http://plain", jwksUrl: "https://k" }]));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const plain = { issuer: "x", clientId: "y", authUrl: "http://plain", jwksUrl: "https://k.example" };
+    // Text in place of a list would match any part of it.
+    const text = { ...platform, issuer: "z", deploymentIds: "d1" };
+    const list = ltiPlatforms(JSON.stringify([platform, plain, text]));
+    expect(log.mock.calls.map(([line]) => JSON.parse(line as string).fields)).toEqual([["authUrl"], ["deploymentIds"]]);
     expect(list).toHaveLength(1);
     expect(findPlatform(list, platform.issuer, null)).toEqual(platform);
     expect(findPlatform(list, platform.issuer, "zzz")).toBeNull();
     expect(ltiPlatforms("not json")).toEqual([]);
+    expect(ltiPlatforms("")).toEqual([]);
+    log.mockRestore();
+  });
+});
+
+describe("a refused launch says what kind of help it needs", () => {
+  it("tells an old token and an unreachable platform from a forged one", async () => {
+    const { keys, sign } = await setup();
+    const old = await new Promise<string>((resolve) => {
+      vi.useFakeTimers({ now: Date.now() - 3_600_000, toFake: ["Date"] });
+      void sign({}).then(resolve);
+    });
+    vi.useRealTimers();
+    expect(await verifyLaunch(old, [platform], "n1", ORIGIN, keys)).toEqual({ ok: false, reason: "expired" });
+    const unreachable = () => () => Promise.reject(new TypeError("fetch failed"));
+    expect(await verifyLaunch(await sign({}), [platform], "n1", ORIGIN, unreachable as never)).toEqual({ ok: false, reason: "keys_unreachable" });
+  });
+});
+
+describe("the way back", () => {
+  it("uses the address the visitor sees, not the one behind the proxy", () => {
+    const at = (headers: Record<string, string>) => publicOrigin(new Request("http://10.0.0.5:3000/api/lti/login", { headers }));
+    expect(at({ "x-forwarded-host": "unseen.example" })).toBe("https://unseen.example");
+    expect(publicOrigin(new Request("http://localhost:3007/api/lti/login", { headers: { "x-forwarded-host": "localhost:3007" } }))).toBe("http://localhost:3007");
+    expect(at({})).toBe("http://10.0.0.5:3000");
+  });
+
+  it("remembers the state and the nonce in a cookie only the server reads", () => {
+    const cookie = stateCookie("st-1", "no_2");
+    expect(cookie).toMatch(/HttpOnly; Secure; SameSite=None$/);
+    expect(readStateCookie(new Request("https://x/", { headers: { cookie: `a=b; ${cookie.split(";")[0]}` } }))).toEqual({ state: "st-1", nonce: "no_2" });
+    expect(readStateCookie(new Request("https://x/"))).toBeNull();
+    expect(clearedCookie).toContain("Max-Age=0");
   });
 });
