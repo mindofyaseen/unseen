@@ -184,7 +184,11 @@ export class AudioRenderer {
     voiceGain.gain.setTargetAtTime(t.active ? t.gain * 0.35 * balance * loudnessBalance(hz) : 0, now, this.glide);
   }
 
+  /** The tone sequence playing now. A newer one, or `silence()`, ends the one before it. */
+  private sequence = 0;
+
   silence(): void {
+    this.sequence++;
     if (this.ctx && this.voiceGain) this.voiceGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
   }
 
@@ -206,32 +210,46 @@ export class AudioRenderer {
     await wait(soundDuration(id) * 1000);
   }
 
+  /**
+   * Play `count` notes over `seconds`. Each hears how far along it is, 0 to 1. A newer sequence or
+   * `silence()` ends it at once, also one that came while the browser was still starting the sound.
+   */
+  private async notes(count: number, seconds: number, note: (along: number) => void): Promise<void> {
+    const me = ++this.sequence;
+    await this.start();
+    const began = performance.now();
+    for (let i = 0; i < count && this.sequence === me; i++) {
+      note(i / (count - 1));
+      // By the clock, not from the note before: timers are always a little late, and that would add up.
+      await wait(began + ((i + 1) * seconds * 1000) / count - performance.now());
+    }
+    if (this.sequence === me) this.silence();
+  }
+
   /** Play a sweep from (lowHz, pan) to (highHz, pan) over `seconds`. Used by the legend. */
   async sweep(fromHz: number, toHz: number, fromPan: number, toPan: number, seconds: number): Promise<void> {
-    await this.start();
-    const steps = Math.max(2, Math.round(seconds * 30));
-    for (let i = 0; i <= steps; i++) {
-      const f = i / steps;
-      this.setTone({ hz: fromHz * (toHz / fromHz) ** f, pan: fromPan + (toPan - fromPan) * f, gain: 1, active: true, timbre: "sine", clipped: false });
-      await wait((seconds * 1000) / steps);
-    }
-    this.silence();
+    await this.notes(Math.max(2, Math.round(seconds * 30)), seconds, (along) =>
+      this.setTone({ hz: fromHz * (toHz / fromHz) ** along, pan: fromPan + (toPan - fromPan) * along, gain: 1, active: true, timbre: "sine", clipped: false }),
+    );
   }
 
   /**
    * Play a path of tones over `seconds`, for example a challenge trail or the real curve in the
-   * Blindfold Reveal. Long paths are resampled so the whole path fits the time.
+   * Blindfold Reveal. Long paths are resampled so the whole path fits the time. `silence()` ends it at
+   * once. `onStep` hears how far along the path each note is, 0 to 1, so a picture can follow the sound.
    */
-  async playPath(tones: readonly { hz: number; pan: number }[], seconds: number, timbre: ToneFrame["timbre"] = "sine"): Promise<void> {
+  async playPath(
+    tones: readonly { hz: number; pan: number }[],
+    seconds: number,
+    timbre: ToneFrame["timbre"] = "sine",
+    onStep?: (along: number) => void,
+  ): Promise<void> {
     if (!tones.length) return;
-    await this.start();
-    const steps = Math.max(2, Math.min(tones.length, Math.round(seconds * 30)));
-    for (let i = 0; i < steps; i++) {
-      const t = tones[Math.round((i / (steps - 1)) * (tones.length - 1))]!;
-      this.setTone({ hz: t.hz, pan: t.pan, gain: 1, active: true, timbre, clipped: false });
-      await wait((seconds * 1000) / steps);
-    }
-    this.silence();
+    await this.notes(Math.max(2, Math.min(tones.length, Math.round(seconds * 30))), seconds, (along) => {
+      const { hz, pan } = tones[Math.round(along * (tones.length - 1))]!;
+      this.setTone({ hz, pan, gain: 1, active: true, timbre, clipped: false });
+      onStep?.(along);
+    });
   }
 
   /** Play a left then right tone so the user can confirm headphones are on the right way round. */

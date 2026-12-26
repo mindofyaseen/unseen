@@ -1,0 +1,47 @@
+/* The connection, and what the offline copies can do now. */
+.state {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--warm);
+  font-size: 18px;
+  line-height: 28px;
+}
+.state[data-online] {
+  border-left-color: var(--ready-mark);
+}
+/* The rows of Learn, with a column of its own for the status words and one for the actions. */
+.list > li {
+  grid-template-columns: minmax(0, 1fr) 7rem 12rem;
+}
+/* While a row says how its request goes, that stands in for the line about it. */
+.list [hidden] {
+  display: none;
+}
+/* Under the action: why it cannot work now. Under the text, apart from both: the way to remove the copy. */
+.list :global(.switch-why) {
+  grid-area: 2 / 3;
+  align-self: start;
+  text-align: center;
+}
+.remove {
+  grid-area: 2 / 1;
+  justify-self: start;
+  z-index: 1;
+}
+@media (max-width: 767px) {
+  .list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .list :global(.btn) {
+    justify-self: start;
+    min-width: 12rem;
+    margin-top: 4px;
+  }
+  .list :global(.switch-why),
+  .remove {
+    grid-area: auto;
+    text-align: left;
+  }
+}

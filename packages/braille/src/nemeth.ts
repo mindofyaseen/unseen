@@ -1,5 +1,5 @@
 import type { ExprNode } from "@unseen/engine";
-import { BLANK, GREEK, LETTERS, THETA, cell, cells } from "./cells";
+import { BLANK, GREEK, LETTERS, cell, cells } from "./cells";
 import { formatNumber, needsRightParens, prec, startsWithDigit } from "./mathcommon";
 
 /**
@@ -8,7 +8,8 @@ import { formatNumber, needsRightParens, prec, startsWithDigit } from "./mathcom
  *
  * Rules implemented (Nemeth Code 1972 with BANA updates):
  * - Digits are lower cells. The numeric indicator (dots 3456) comes before a numeral that starts
- *   a line or follows a space. The decimal point is dots 46.
+ *   a line or follows a space, also with a minus sign before it: -5 is 36 3456 26. The decimal
+ *   point is dots 46.
  * - Superscripts start with dots 45 (dots 45 45 one level deeper); the baseline indicator
  *   (dots 5) returns before the next symbol on the baseline. Level indicators are written lazily,
  *   only when a symbol actually changes level.
@@ -65,10 +66,10 @@ export const NEMETH_CLOSE = cells("456 156");
 
 class NemethMath {
   out = "";
-  /** Level the last symbol was written at: 0 baseline, 1 superscript, 2 superscript of a superscript. */
-  private written = 0;
+  /** Level the last symbol was written at, as its indicators: "" is the baseline, two superscripts are a superscript of a superscript. */
+  private written = "";
   /** Level the next symbol belongs to. */
-  level = 0;
+  level = "";
   private afterSpace: boolean;
 
   constructor(startOfLine = true) {
@@ -77,7 +78,7 @@ class NemethMath {
 
   private place() {
     if (this.level !== this.written) {
-      this.out += this.level === 0 ? N.baseline : N.superscript.repeat(this.level);
+      this.out += this.level || N.baseline;
       this.written = this.level;
     }
   }
@@ -85,6 +86,12 @@ class NemethMath {
     this.place();
     this.out += braille;
     this.afterSpace = false;
+  }
+  /** The sign of a negative number. A numeral after it is still the first one after the space. */
+  negative() {
+    const { afterSpace } = this;
+    this.symbol(N.minus);
+    this.afterSpace = afterSpace;
   }
   number(text: string) {
     this.place();
@@ -104,24 +111,18 @@ class NemethMath {
 }
 
 function name(b: NemethMath, id: string) {
-  const greek = GREEK[id.toLowerCase()];
-  if (greek) {
-    b.symbol(N.greek + (greek === "?" ? THETA : LETTERS[greek]));
-    return;
-  }
-  const [main, sub] = id.split("_", 2) as [string, string | undefined];
-  const m = /^([A-Za-z]+)(\d*)$/.exec(main);
-  if (m) {
-    for (const ch of m[1]!) b.letter(ch);
-    if (m[2]) b.subscriptDigits(m[2]);
-  } else for (const ch of main) b.letter(ch);
-  if (sub) {
-    if (/^\d+$/.test(sub)) b.subscriptDigits(sub);
-    else {
-      b.symbol(N.subscript);
-      for (const ch of sub) b.letter(ch);
-      b.symbol(N.baseline);
-    }
+  const cut = id.indexOf("_", 1);
+  const main = cut > 0 ? id.slice(0, cut) : id;
+  const sub = cut > 0 ? id.slice(cut + 1) : "";
+  const greek = GREEK.get(main.toLowerCase());
+  if (greek) b.symbol(N.greek + (main[0] !== main[0]!.toLowerCase() ? N.capital : "") + greek);
+  else for (const part of main.match(/\d+|[A-Za-z]/g) ?? []) if (/\d/.test(part)) b.subscriptDigits(part); else b.letter(part);
+  if (/^\d+$/.test(sub)) b.subscriptDigits(sub);
+  else if (sub) {
+    const outer = b.level;
+    b.level = outer + N.subscript;
+    for (const ch of sub.replace(/[^A-Za-z]/g, "")) b.letter(ch);
+    b.level = outer;
   }
 }
 
@@ -149,7 +150,7 @@ function render(b: NemethMath, node: ExprNode): void {
   };
   switch (node.t) {
     case "num":
-      if (node.name === "pi" || node.name === "tau") b.symbol(N.greek + LETTERS[node.name === "pi" ? "p" : "t"]);
+      if (node.name === "pi" || node.name === "tau") name(b, node.name);
       else if (node.name === "e") b.letter("e");
       else b.number(formatNumber(node.v));
       return;
@@ -157,7 +158,7 @@ function render(b: NemethMath, node: ExprNode): void {
       name(b, node.name);
       return;
     case "neg":
-      b.symbol(N.minus);
+      b.negative();
       group(node.a, prec(node.a) <= 1);
       return;
     case "call":
@@ -187,7 +188,7 @@ function render(b: NemethMath, node: ExprNode): void {
         case "^": {
           group(node.a, prec(node.a) < 5);
           const outer = b.level;
-          b.level = outer + 1;
+          b.level = outer + N.superscript;
           render(b, node.b);
           b.level = outer;
           return;
@@ -250,6 +251,6 @@ export function nemethEquation(lhs: string, node: ExprNode): string {
 
 /** A standalone number in Nemeth, for axis ends. A minus sign comes first, then the digits. */
 export function nemethNumber(v: number): string {
-  if (v < 0) return N.minus + nemeth({ t: "num", v: -v }, false);
-  return nemeth({ t: "num", v }, true);
+  const size: ExprNode = { t: "num", v: Math.abs(v) };
+  return nemeth(v < 0 ? { t: "neg", a: size } : size);
 }

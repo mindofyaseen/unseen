@@ -1,0 +1,86 @@
+/* The access tools: four small groups side by side, then under each other. */
+.panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+  margin-top: 16px;
+}
+.group {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 22px;
+}
+.field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px/24px var(--font-sans);
+}
+.note {
+  max-width: 34ch;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+/* Keyboard help: a still list, two columns on a wide screen. */
+.keys {
+  width: min(46rem, calc(100vw - 32px));
+  max-height: calc(100 * var(--svh) - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.keys::backdrop {
+  background: var(--scrim);
+}
+.keysGroup {
+  color: var(--fg-muted);
+  font: 400 15px/22px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.keysTitle {
+  font: 400 26px/32px var(--font-display);
+}
+.keys section {
+  margin-top: 20px;
+}
+.keyList {
+  display: grid;
+  margin: 6px 0 0;
+}
+.keyList div {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: 2px 20px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.keyList dd {
+  margin: 0;
+}
+.keys button {
+  margin-top: 20px;
+}
+@media (max-width: 559px) {
+  .keyList div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

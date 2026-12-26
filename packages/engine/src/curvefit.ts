@@ -7,8 +7,9 @@ import { tryCompileExpr } from "./expr";
  * an exponential or a sine wave) and the fitted numbers snap to simple values, the curve is replaced
  * by the exact expression, so the student hears a clean curve and exact key points.
  *
- * It never guesses: the simplest family that fits wins, the snapped expression is checked against
- * every traced point, and a curve that fits nothing closely is left as it was.
+ * It never guesses: the simplest family and the simplest numbers win only while nothing fits clearly
+ * better, the expression is checked against every traced point, and a curve that fits nothing closely
+ * is left as it was.
  */
 
 export type CurveFamily = "line" | "parabola" | "exponential" | "sine";
@@ -37,6 +38,8 @@ const snap = (v: number, g: number) => {
   const r = Math.round(v / g) * g;
   return Math.abs(r) < 1e-9 ? 0 : Math.round(r * 1e6) / 1e6;
 };
+/** A constant too small to be seen in a trace is 0: "5*10^x", not "5*10^x - 1". */
+const snapOffset = (v: number, g: number, height: number) => (Math.abs(v) < 0.002 * height ? 0 : snap(v, g));
 const fmt = (v: number) => String(Number(v.toFixed(4)));
 
 /** Join signed terms ("0.5*x^2", "-2*x", "1") into one readable expression. */
@@ -75,28 +78,43 @@ function leastSquares(rows: number[][], ys: number[]): number[] | null {
   return a.map((row, i) => row[k]! / row[i]!);
 }
 
-function errors(expr: string, pts: Vec2[], height: number): { rms: number; max: number } | null {
+/** Root mean square distance from the points, or null as soon as one of them is farther away than `most`. */
+function errorOf(expr: string, pts: readonly Vec2[], most: number): number | null {
   const c = tryCompileExpr(expr);
   if (!c.ok) return null;
   let sum = 0;
-  let max = 0;
   for (const [x, y] of pts) {
     const e = Math.abs(c.fn({ x }) - y);
-    if (!Number.isFinite(e)) return null;
+    if (!(e <= most)) return null;
     sum += e * e;
-    max = Math.max(max, e);
   }
-  return { rms: Math.sqrt(sum / pts.length) / height, max: max / height };
+  return Math.sqrt(sum / pts.length);
 }
 
-function polyCandidates(pts: Vec2[], degree: 1 | 2): string[] {
-  const rows = pts.map(([x]) => (degree === 1 ? [x, 1] : [x * x, x, 1]));
-  const c = leastSquares(rows, pts.map((p) => p[1]));
-  if (!c) return [];
-  return GRIDS.map((g) => {
-    const s = c.map((v) => snap(v, g));
-    return degree === 1 ? joinTerms([[s[0]!, "x"], [s[1]!, ""]]) : joinTerms([[s[0]!, "x^2"], [s[1]!, "x"], [s[2]!, ""]]);
+/** Least squares with the root mean square distance it leaves. */
+function fitted(rows: number[][], ys: number[]): { c: number[]; rms: number } | null {
+  const c = leastSquares(rows, ys);
+  if (!c || !c.every(Number.isFinite)) return null;
+  let sum = 0;
+  rows.forEach((row, n) => (sum += (row.reduce((s, v, i) => s + v * c[i]!, 0) - ys[n]!) ** 2));
+  return { c, rms: Math.sqrt(sum / ys.length) };
+}
+
+/** A family laid over the points: how close it comes with free numbers, and its expressions with simple ones, simplest first. */
+interface Family {
+  rms: number;
+  exprs: string[];
+}
+
+function polyFamily(pts: readonly Vec2[], degree: 1 | 2, height: number): Family | null {
+  const f = fitted(pts.map(([x]) => (degree === 1 ? [x, 1] : [x * x, x, 1])), pts.map((p) => p[1]));
+  if (!f) return null;
+  const exprs = GRIDS.map((g) => {
+    const s = f.c.map((v) => snap(v, g));
+    const offset = snapOffset(f.c[degree]!, g, height);
+    return degree === 1 ? joinTerms([[s[0]!, "x"], [offset, ""]]) : joinTerms([[s[0]!, "x^2"], [s[1]!, "x"], [offset, ""]]);
   });
+  return { rms: f.rms, exprs };
 }
 
 const BASES: [number, string][] = [
@@ -110,74 +128,54 @@ const BASES: [number, string][] = [
   [0.25, "0.25^x"],
 ];
 
-function expCandidates(pts: Vec2[], height: number): string[] {
+/** a * base^x + c is a straight fit for a and c once the base is known, so each base is tried. */
+function expFamily(pts: readonly Vec2[], height: number): Family | null {
   const ys = pts.map((p) => p[1]);
-  const lo = Math.min(...ys);
-  const hi = Math.max(...ys);
-  let best: { a: number; k: number; c: number; rms: number } | null = null;
-  // Try each horizontal asymptote c on a half step grid; fit ln|y - c| = ln|a| + k x.
-  for (let c = Math.floor(lo - height) * 2; c <= Math.ceil(hi + height) * 2; c++) {
-    const asym = c / 2;
-    const d = ys.map((y) => y - asym);
-    const sign = Math.sign(d[0]!);
-    if (sign === 0 || d.some((v) => Math.sign(v) !== sign || Math.abs(v) < 1e-9)) continue;
-    const fit = leastSquares(pts.map(([x]) => [x, 1]), d.map((v) => Math.log(Math.abs(v))));
-    if (!fit) continue;
-    const [k, lnA] = fit as [number, number];
-    const a = sign * Math.exp(lnA);
-    let sum = 0;
-    for (const [x, y] of pts) sum += (a * Math.exp(k * x) + asym - y) ** 2;
-    const rms = Math.sqrt(sum / pts.length);
-    if (!best || rms < best.rms) best = { a, k, c: asym, rms };
-  }
-  if (!best || Math.abs(best.k) < 1e-3) return [];
-  const near = BASES.filter(([b]) => Math.abs(Math.log(b) - best!.k) < 0.15 * Math.max(1, Math.abs(best!.k)));
-  const out: string[] = [];
-  for (const [, body] of near)
-    for (const g of GRIDS) out.push(joinTerms([[snap(best.a, g), body], [snap(best.c, g), ""]]));
-  return out;
+  const middle = pts[Math.floor(pts.length / 2)]![0]; // powers stay small when counted from the middle
+  const fits = BASES.flatMap(([base, body]) => {
+    const f = fitted(pts.map(([x]) => [base ** (x - middle), 1]), ys);
+    return f ? [{ body, a: f.c[0]! / base ** middle, c: f.c[1]!, rms: f.rms }] : [];
+  }).sort((p, q) => p.rms - q.rms);
+  if (!fits[0]) return null;
+  return { rms: fits[0].rms, exprs: fits.flatMap(({ body, a, c }) => GRIDS.filter((g) => snap(a, g) !== 0).map((g) => joinTerms([[snap(a, g), body], [snapOffset(c, g, height), ""]]))) };
 }
 
-function sineCandidates(pts: Vec2[]): string[] {
-  const xs = pts.map((p) => p[0]);
-  const span = Math.max(...xs) - Math.min(...xs);
+/** More waves than this in one picture cannot be traced. */
+const MAX_PERIODS = 20;
+
+function sineFamily(pts: readonly Vec2[], height: number): Family | null {
+  const span = pts[pts.length - 1]![0] - pts[0]![0];
   const ys = pts.map((p) => p[1]);
-  const fitAt = (w: number) => {
-    const c = leastSquares(pts.map(([x]) => [Math.sin(w * x), Math.cos(w * x), 1]), ys);
-    if (!c) return null;
-    let sum = 0;
-    pts.forEach(([x, y]) => (sum += (c[0]! * Math.sin(w * x) + c[1]! * Math.cos(w * x) + c[2]! - y) ** 2));
-    return { c, rms: Math.sqrt(sum / pts.length) };
+  /** The best wave with this many periods across the points. */
+  const fitAt = (periods: number) => {
+    const w = (2 * Math.PI * periods) / span;
+    return { w, ...(fitted(pts.map(([x]) => [Math.sin(w * x), Math.cos(w * x), 1]), ys) ?? { c: null, rms: Infinity }) };
   };
-  // At least three quarters of a period must be visible, or a parabola explains it as well.
-  const wMin = (1.5 * Math.PI) / span;
-  const wMax = (2 * Math.PI * pts.length) / (4 * span);
-  let bestW = 0;
-  let bestRms = Infinity;
-  for (let i = 0; i <= 300; i++) {
-    const w = wMin * (wMax / wMin) ** (i / 300);
-    const f = fitAt(w);
-    if (f && f.rms < bestRms) [bestW, bestRms] = [w, f.rms];
+  // At least three quarters of a period must be visible, or a parabola explains it as well. A quarter
+  // period apart, one of the tries is always close enough to the true wave to be led to it.
+  let best = 0;
+  let rms = Infinity;
+  for (let periods = 0.75; periods <= Math.min(MAX_PERIODS, pts.length / 4); periods += 0.25) {
+    const f = fitAt(periods);
+    if (f.rms < rms) [best, rms] = [periods, f.rms];
   }
-  if (!bestW) return [];
-  // Refine around the best scan value.
-  let [a, b] = [bestW * 0.97, bestW * 1.03];
+  if (!best) return null;
+  let [a, b] = [Math.max(0.75, best - 0.25), best + 0.25];
   for (let i = 0; i < 40; i++) {
     const m1 = a + (b - a) / 3;
     const m2 = b - (b - a) / 3;
-    if ((fitAt(m1)?.rms ?? Infinity) < (fitAt(m2)?.rms ?? Infinity)) b = m2;
+    if (fitAt(m1).rms < fitAt(m2).rms) b = m2;
     else a = m1;
   }
-  const w = (a + b) / 2;
-  const f = fitAt(w);
-  if (!f) return [];
-  const [s, c, d] = f.c as [number, number, number];
+  const { w, c: found, rms: closest } = fitAt((a + b) / 2);
+  if (!found) return null;
+  const [s, c, d] = found as [number, number, number];
   const amp = Math.hypot(s, c);
   const phase = Math.atan2(c, s);
   const out: string[] = [];
   for (const g of GRIDS) {
     const A = snap(amp, g);
-    const D = snap(d, g);
+    const D = snapOffset(d, g, height);
     const ws = [`${fmt(snap(w, g))}*x`, `${fmt(snap(w / Math.PI, g))}*pi*x`].map((t) => t.replace(/^1\*/, ""));
     const quarter = Math.round(phase / (Math.PI / 4));
     const ps = [quarter === 0 ? "" : ` ${quarter < 0 ? "-" : "+"} ${Math.abs(quarter) === 1 ? "" : `${Math.abs(quarter)}*`}pi/4`, phase === 0 ? "" : ` ${phase < 0 ? "-" : "+"} ${fmt(Math.abs(snap(phase, g)))}`];
@@ -187,7 +185,7 @@ function sineCandidates(pts: Vec2[]): string[] {
         out.push(joinTerms([[A, `sin(${wt}${pt.replace(/ [+-] 0$/, "")})`], [D, ""]]));
       }
   }
-  return out;
+  return { rms: closest, exprs: out };
 }
 
 /** Fit a traced curve to the simplest family that matches it, with snapped, simple numbers. */
@@ -203,17 +201,28 @@ export function fitCurve(points: readonly Vec2[], options: CurveFitOptions = {})
   const ys = pts.map((p) => p[1]);
   const height = Math.max(Math.max(...ys) - Math.min(...ys), xSpan * 0.05);
   const domain: [number, number] = [pts[0]![0], pts[pts.length - 1]![0]];
-  const families: [CurveFamily, () => string[]][] = [
-    ["line", () => polyCandidates(pts, 1)],
-    ["parabola", () => polyCandidates(pts, 2)],
-    ["exponential", () => expCandidates(pts, height)],
-    ["sine", () => sineCandidates(pts)],
-  ];
-  for (const [family, candidates] of families) {
-    for (const expr of candidates()) {
-      const e = errors(expr, pts, height);
-      if (e && e.rms <= rmsTol && e.max <= maxTol) return { family, expr, error: Number(e.rms.toFixed(4)), domain };
-    }
+  // A few hundred points show the shape; the result is checked against every one of them.
+  const every = Math.ceil(pts.length / 400);
+  const some = pts.filter((_, i) => i % every === 0 || i === pts.length - 1);
+  const families = (
+    [
+      ["line", polyFamily(some, 1, height)],
+      ["parabola", polyFamily(some, 2, height)],
+      ["exponential", expFamily(some, height)],
+      ["sine", sineFamily(some, height)],
+    ] as const
+  ).flatMap(([family, f]) => (f ? [{ family, ...f }] : []));
+  /** Simple is good enough while it is nearly as close as free: a trace is not more exact than 1 percent of the height. */
+  const isAsGood = (rms: number, free: number) => rms <= Math.max(1.25 * free, 0.01 * height);
+  const closest = Math.min(...families.map((f) => f.rms));
+  for (const { family, rms: free, exprs } of families) {
+    if (!isAsGood(free, closest)) continue;
+    const tried = [...new Set(exprs)].flatMap((expr) => {
+      const rms = errorOf(expr, pts, maxTol * height);
+      return rms !== null && rms <= rmsTol * height ? [{ expr, rms }] : [];
+    });
+    const pick = tried.find((t) => isAsGood(t.rms, free)) ?? tried.sort((p, q) => p.rms - q.rms)[0];
+    if (pick) return { family, expr: pick.expr, error: Number((pick.rms / height).toFixed(4)), domain };
   }
   return null;
 }

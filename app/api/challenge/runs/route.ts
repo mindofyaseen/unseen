@@ -1,36 +1,14 @@
 import { ChallengeRunInput, challengeStats, recordChallengeRun } from "@/server/challenge";
-import { hasBackend } from "@/server/db";
-import { LIMITS, clientIp, hit, subjectFor } from "@/server/guard";
+import { LIMITS, enforce, visitor } from "@/server/guard";
+import { json, readJson, route } from "@/server/http";
 
-export const dynamic = "force-dynamic";
+/** Record one anonymous Find by sound result. Fire-and-forget from the client. */
+export const POST = route("challenge.record", async (request) => {
+  const run = await readJson(request, ChallengeRunInput);
+  await enforce(visitor(request), LIMITS.challengeRun);
+  await recordChallengeRun(run);
+  return json({ ok: true }, 201);
+});
 
-const json = (body: unknown, status: number) =>
-  Response.json(body, { status, headers: { "cache-control": "no-store" } });
-
-/** Record one anonymous Blindfold Challenge result. Fire-and-forget from the client. */
-export async function POST(request: Request) {
-  if (!hasBackend()) return json({ error: "unavailable" }, 503);
-  const body = await request.json().catch(() => null);
-  const parsed = ChallengeRunInput.safeParse(body);
-  if (!parsed.success) return json({ error: "invalid_body" }, 400);
-  try {
-    const { allowed } = await hit(subjectFor(clientIp(request.headers)), LIMITS.challengeRun);
-    if (!allowed) return json({ error: "rate_limited" }, 429);
-    await recordChallengeRun(parsed.data);
-    return json({ ok: true }, 201);
-  } catch (error) {
-    console.error(JSON.stringify({ msg: "challenge run insert failed", error: String(error) }));
-    return json({ error: "unavailable" }, 503);
-  }
-}
-
-/** Public aggregate numbers for the impact dashboard. */
-export async function GET() {
-  if (!hasBackend()) return json({ error: "unavailable" }, 503);
-  try {
-    return json(await challengeStats(), 200);
-  } catch (error) {
-    console.error(JSON.stringify({ msg: "challenge stats failed", error: String(error) }));
-    return json({ error: "unavailable" }, 503);
-  }
-}
+/** Public totals of all rounds. */
+export const GET = route("challenge.stats", async () => json(await challengeStats()));

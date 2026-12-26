@@ -6,28 +6,30 @@ import { fromUrdu, urduTeachTopic } from "./urduvoice";
 /**
  * Voice commands (ADR-022). Push to talk: the browser turns speech into text, and this grammar maps
  * the text to one action from a fixed list. Phrases the grammar does not know can go to
- * `POST /api/voice-intent`, which may only answer with an action from the same list.
+ * `POST /api/assistant`, which may only answer with an action from the same list.
  * The browser runs only these actions, so a phrase can never do more than a key press can.
  */
 
 /** Pages a voice command can open. The id is what the model may choose; the href is fixed here. */
 export const VOICE_ROUTES = [
   { id: "home", href: "/", label: "home", words: ["home", "start page", "main page", "front page"] },
-  { id: "learn", href: "/learn", label: "Learn, the curriculum", words: ["learn", "learning", "curriculum", "lessons", "topics", "courses"] },
-  { id: "myclass", href: "/learn/class", label: "my study class and tests", words: ["my class", "study class", "test", "tests", "exam", "exams"] },
-  { id: "book", href: "/book", label: "Textbook to audio book", words: ["book", "audio book", "pdf", "whole book", "textbook pdf", "books"] },
-  { id: "challenge", href: "/reference/challenge", label: "the Blindfold Challenge", words: ["challenge", "blindfold", "game"] },
-  { id: "explore", href: "/reference/explore", label: "Explore STEM", words: ["explore", "explorer", "diagrams", "stem"] },
-  { id: "photo", href: "/reference/photo", label: "Photo", words: ["photo", "picture", "camera", "image"] },
-  { id: "page", href: "/reference/page-lesson", label: "Page to lesson", words: ["page", "pages", "page lesson", "page to lesson", "textbook", "textbook page", "whole page"] },
-  { id: "equation", href: "/reference/equation", label: "Equation", words: ["equation", "equations", "formula", "graph maker"] },
-  { id: "surface", href: "/reference/surface", label: "Surfaces", words: ["surface", "surfaces", "3d", "three d", "landscape"] },
-  { id: "library", href: "/reference/library", label: "the Library", words: ["library", "search"] },
-  { id: "teacher", href: "/reference/teacher", label: "Teacher", words: ["teacher", "teachers", "sign in", "log in"] },
-  { id: "join", href: "/reference/join", label: "Join a class", words: ["join", "class", "live class", "classroom"] },
-  { id: "homework", href: "/reference/homework", label: "Homework", words: ["homework", "assignment"] },
-  { id: "voice", href: "/reference/voice", label: "Voice settings", words: ["voice", "voices", "voice settings", "narrator"] },
-  { id: "impact", href: "/reference/impact", label: "the Impact Dashboard", words: ["impact", "dashboard", "statistics"] },
+  { id: "learn", href: "/learn", label: "Lessons", words: ["learn", "learning", "curriculum", "lessons", "topics", "courses"] },
+  { id: "myclass", href: "/learn/class", label: "My study class", words: ["my class", "study class", "my study class", "test", "tests", "exam", "exams"] },
+  { id: "book", href: "/book", label: "PDF to audio book", words: ["book", "audio book", "pdf", "pdf to audio book", "whole book", "textbook pdf", "books"] },
+  { id: "challenge", href: "/challenge", label: "Listening game", words: ["listening game", "challenge", "find by sound", "blindfold", "game"] },
+  { id: "explore", href: "/explore", label: "Hear a graph", words: ["hear a graph", "explore", "explorer", "diagrams", "stem"] },
+  { id: "photo", href: "/photo", label: "Photo of a graph", words: ["photo", "photo of a graph", "picture", "camera", "image"] },
+  { id: "page", href: "/page-lesson", label: "Photo of a book page", words: ["page", "pages", "book page", "photo of a book page", "photo of a book", "page lesson", "page to lesson", "textbook", "textbook page", "whole page"] },
+  { id: "equation", href: "/equation", label: "Make a graph", words: ["make a graph", "equation", "equations", "formula", "graph maker"] },
+  { id: "surface", href: "/surface", label: "3D surfaces", words: ["surface", "surfaces", "3d surfaces", "3d", "three d", "landscape"] },
+  { id: "library", href: "/library", label: "Diagram library", words: ["library", "diagram library", "search"] },
+  { id: "teacher", href: "/teacher", label: "For teachers", words: ["teacher", "teachers", "for teachers", "sign in", "log in"] },
+  { id: "join", href: "/join", label: "Join a class", words: ["join", "join a class", "class", "live class", "classroom"] },
+  { id: "homework", href: "/homework", label: "Homework", words: ["homework", "assignment"] },
+  { id: "voice", href: "/voice", label: "Voice settings", words: ["voice", "voices", "voice settings", "narrator"] },
+  { id: "impact", href: "/impact", label: "Usage numbers", words: ["usage numbers", "usage", "impact", "dashboard", "statistics"] },
+  { id: "offline", href: "/offline", label: "Use without internet", words: ["offline", "without internet", "use without internet", "saved lessons", "saved levels", "downloads"] },
+  { id: "privacy", href: "/privacy", label: "Privacy", words: ["privacy", "my data"] },
 ] as const;
 
 export type RouteId = (typeof VOICE_ROUTES)[number]["id"];
@@ -132,13 +134,38 @@ export function parseVoiceCommand(raw: string, options: VoiceOptions = {}): Voic
   return parseEnglish(english ?? raw, options);
 }
 
+const command = (c: Command): VoiceAction => ({ kind: "command", command: c });
+
+/** Whole phrases, by what they do. */
+const PHRASES: ReadonlyMap<string, VoiceAction> = new Map(
+  (
+    [
+      [command({ type: "nextLandmark" }), ["next"]],
+      [command({ type: "prevLandmark" }), ["previous", "back"]],
+      [command({ type: "whereAmI" }), ["where am i", "where am i now"]],
+      [command({ type: "describe" }), ["describe", "describe this", "describe the diagram", "what is this", "what am i listening to"]],
+      [command({ type: "home" }), ["go to the start", "go to the beginning", "beginning"]],
+      [command({ type: "end" }), ["go to the end", "end"]],
+      [command({ type: "setMode", mode: "trace" }), ["trace mode"]],
+      [command({ type: "setMode", mode: "free" }), ["free mode"]],
+      [command({ type: "setMode", mode: "walk" }), ["walk mode"]],
+      [command({ type: "toggleMode" }), ["switch mode", "change mode"]],
+      [{ kind: "lock" }, ["lock", "lock it", "lock my guess", "this one", "its here", "found it"]],
+      [{ kind: "repeat" }, ["repeat", "say again", "say that again", "what did you say"]],
+      [{ kind: "help" }, ["help", "what can i say", "commands"]],
+      [{ kind: "stop" }, ["stop", "quiet", "be quiet", "pause"]],
+      [{ kind: "start" }, ["start", "begin", "start exploring", "start the challenge", "start blindfolded", "play again"]],
+      [{ kind: "playTour" }, ["play the tour", "play tour", "start the tour", "guided tour"]],
+    ] satisfies [VoiceAction, string[]][]
+  ).flatMap(([action, phrases]) => phrases.map((p) => [p, action] as const)),
+);
+
 function parseEnglish(raw: string, options: VoiceOptions): VoiceAction | null {
   const t = normalizePhrase(raw);
   if (!t) return null;
   // "Plot y equals x squared", "build a circuit with a 9 volt battery and a 100 ohm resistor".
   const spec = parseBuild(raw);
   if (spec) return { kind: "build", spec };
-  const cmd = (command: Command): VoiceAction => ({ kind: "command", command });
   const topic = (phrase: string): VoiceAction | null => {
     const found = options.resolveTopic?.(phrase);
     return found ? { kind: "openTopic", topic: found.id, title: found.title } : null;
@@ -174,59 +201,10 @@ function parseEnglish(raw: string, options: VoiceOptions): VoiceAction | null {
     const coarse = Boolean(dir[2]?.startsWith("a lot") || dir[2]?.startsWith("far") || dir[5]?.includes("lot"));
     return move(dir[4] === "left" ? -1 : 1, fine ? "fine" : coarse ? "coarse" : "normal");
   }
-  if (/^(go |move )?(up|higher)$/.test(t)) return cmd({ type: "move", dy: 1 });
-  if (/^(go |move )?(down|lower)$/.test(t)) return cmd({ type: "move", dy: -1 });
+  if (/^(go |move )?(up|higher)$/.test(t)) return command({ type: "move", dy: 1 });
+  if (/^(go |move )?(down|lower)$/.test(t)) return command({ type: "move", dy: -1 });
 
-  const exact: Record<string, VoiceAction> = {
-    next: cmd({ type: "nextLandmark" }),
-    previous: cmd({ type: "prevLandmark" }),
-    back: cmd({ type: "prevLandmark" }),
-    "where am i": cmd({ type: "whereAmI" }),
-    "where am i now": cmd({ type: "whereAmI" }),
-    describe: cmd({ type: "describe" }),
-    "describe this": cmd({ type: "describe" }),
-    "describe the diagram": cmd({ type: "describe" }),
-    "what is this": cmd({ type: "describe" }),
-    "what am i listening to": cmd({ type: "describe" }),
-    "go to the start": cmd({ type: "home" }),
-    "go to the beginning": cmd({ type: "home" }),
-    beginning: cmd({ type: "home" }),
-    "go to the end": cmd({ type: "end" }),
-    end: cmd({ type: "end" }),
-    "trace mode": cmd({ type: "setMode", mode: "trace" }),
-    "free mode": cmd({ type: "setMode", mode: "free" }),
-    "walk mode": cmd({ type: "setMode", mode: "walk" }),
-    "switch mode": cmd({ type: "toggleMode" }),
-    "change mode": cmd({ type: "toggleMode" }),
-    lock: { kind: "lock" },
-    "lock it": { kind: "lock" },
-    "lock my guess": { kind: "lock" },
-    "this one": { kind: "lock" },
-    "its here": { kind: "lock" },
-    "found it": { kind: "lock" },
-    repeat: { kind: "repeat" },
-    "say again": { kind: "repeat" },
-    "say that again": { kind: "repeat" },
-    "what did you say": { kind: "repeat" },
-    help: { kind: "help" },
-    "what can i say": { kind: "help" },
-    commands: { kind: "help" },
-    stop: { kind: "stop" },
-    quiet: { kind: "stop" },
-    "be quiet": { kind: "stop" },
-    pause: { kind: "stop" },
-    start: { kind: "start" },
-    begin: { kind: "start" },
-    "start exploring": { kind: "start" },
-    "start the challenge": { kind: "start" },
-    "start blindfolded": { kind: "start" },
-    "play again": { kind: "start" },
-    "play the tour": { kind: "playTour" },
-    "play tour": { kind: "playTour" },
-    "start the tour": { kind: "playTour" },
-    "guided tour": { kind: "playTour" },
-  };
-  const hit = exact[t];
+  const hit = PHRASES.get(t);
   if (hit) return hit;
 
   const voice = voiceChange(t);
@@ -235,9 +213,9 @@ function parseEnglish(raw: string, options: VoiceOptions): VoiceAction | null {
   if (sound) return { kind: "setSound", change: sound };
 
   const point = /^(go to )?(the )?(next|previous|last) (key )?(point|landmark|one)$/.exec(t);
-  if (point) return cmd({ type: point[3] === "next" ? "nextLandmark" : "prevLandmark" });
+  if (point) return command({ type: point[3] === "next" ? "nextLandmark" : "prevLandmark" });
   const curve = /^(the )?(next|previous|other) (curve|line|function|element|shape)$/.exec(t);
-  if (curve) return cmd({ type: curve[2] === "previous" ? "prevElement" : "nextElement" });
+  if (curve) return command({ type: curve[2] === "previous" ? "prevElement" : "nextElement" });
 
   // A bare page name ("library") opens it.
   const route = routeFor(t);

@@ -1,0 +1,125 @@
+.main {
+  position: relative;
+  z-index: 1;
+  max-width: calc(var(--content) + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding: 40px var(--page-margin) 96px;
+}
+.eyebrow {
+  color: var(--link);
+  font: 400 15px/22px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+/* A compact chooser before the title (design plan, "First view"). */
+.chooser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 16px;
+}
+.chooser label {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 300px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 22px;
+}
+.chooser select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: 400 17px/24px var(--font-sans);
+}
+.chooser select option {
+  background: var(--bg);
+  color: var(--fg);
+}
+.title {
+  margin-top: 28px;
+  font: 400 48px/54px var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.summary {
+  max-width: 40rem;
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 28px;
+}
+.trust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin-top: 12px;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.trust a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+/* A jump link to the controls before the large figure; it shows when it has focus. */
+.jump {
+  position: absolute;
+  left: -9999px;
+}
+.jump:focus {
+  position: static;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.main > :global(.request) {
+  margin-top: 12px;
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 48px;
+}
+.next a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .main {
+    padding-top: 24px;
+  }
+  .title {
+    font-size: 34px;
+    line-height: 40px;
+  }
+}
+@media (max-width: 767px) {
+  /* Phones: the two choices side by side, so the graph comes sooner. */
+  .chooser {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .title {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 359px) {
+  .title {
+    font-size: 30px;
+    line-height: 36px;
+  }
+}

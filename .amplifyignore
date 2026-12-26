@@ -1,0 +1,14 @@
+# Documents, plans, tests and tools never leave this computer. A deploy goes out from the clean package that
+# tools/deploy/package.mjs makes; this list guards a deploy that somebody starts from the repo itself.
+*.md
+*.pdf
+*.test.ts
+*.test.tsx
+/.github/
+/docs/
+/infra/
+/tests/
+/tools/
+/eslint.config.mjs
+/playwright.config.ts
+/vitest.config.mts

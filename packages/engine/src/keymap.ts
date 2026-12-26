@@ -3,6 +3,8 @@ import type { Command, ExplorerMode, StepScale } from "./explorer";
 /** The subset of KeyboardEvent the keymap reads, so it works with DOM events and in tests. */
 export interface KeyInput {
   key: string;
+  /** The place of the key ("KeyL"), so a letter works while the keyboard writes Urdu, Arabic or Hindi. */
+  code?: string;
   shiftKey?: boolean;
   ctrlKey?: boolean;
   altKey?: boolean;
@@ -28,7 +30,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { keys: "Left / Right arrow", action: "move along x (Shift: fine, Ctrl: big steps)" },
   { keys: "Up / Down arrow", action: "free mode: move along y. Trace mode: switch curve" },
   { keys: "Home / End", action: "jump to the start or end" },
-  { keys: "L / Shift+L", action: "next or previous landmark" },
+  { keys: "L / Shift+L", action: "next or previous key point" },
   { keys: "T", action: "switch between trace, free and walk mode" },
   { keys: "Walk mode", action: "trees, graphs and flowcharts: Left and Right choose a way on, Down follows it, Up goes back, Home returns to the start, End reads the whole structure" },
   { keys: "W", action: "where am I" },
@@ -47,9 +49,27 @@ function scaleOf(e: KeyInput): StepScale {
   return "normal";
 }
 
+const LETTERS: ReadonlyMap<string, KeyAction> = new Map<string, KeyAction>([
+  ["t", { kind: "command", command: { type: "toggleMode" } }],
+  ["w", { kind: "command", command: { type: "whereAmI" } }],
+  ["d", { kind: "command", command: { type: "describe" } }],
+  ["r", { kind: "repeat" }],
+  ["m", { kind: "mark" }],
+  ["c", { kind: "connect" }],
+  ["u", { kind: "undo" }],
+  ["h", { kind: "help" }],
+]);
+
+/** The letter a key stands for: the one it writes, or on a keyboard that writes another script the one printed on its place. */
+function letterOf({ key, code }: KeyInput): string | null {
+  if (/^[a-z]$/i.test(key)) return key.toLowerCase();
+  return /^[^\u0000-\u024F]$/.test(key) ? (/^Key([A-Z])$/.exec(code ?? "")?.[1]?.toLowerCase() ?? null) : null;
+}
+
 /** Map a key press to an action. Returns null for keys the engine does not use, so they pass through. */
 export function keyToAction(e: KeyInput, mode: ExplorerMode): KeyAction | null {
-  if (e.altKey) return null; // leave Alt shortcuts to the browser and screen reader
+  // Alt, and Ctrl or Command with anything but an arrow, belong to the browser and the screen reader.
+  if (e.altKey || ((e.ctrlKey || e.metaKey) && !e.key.startsWith("Arrow"))) return null;
   const cmd = (command: Command): KeyAction => ({ kind: "command", command });
   const scale = scaleOf(e);
   switch (e.key) {
@@ -65,39 +85,17 @@ export function keyToAction(e: KeyInput, mode: ExplorerMode): KeyAction | null {
       return cmd({ type: "home" });
     case "End":
       return cmd({ type: "end" });
-    case "l":
-    case "L":
-      return cmd({ type: e.shiftKey ? "prevLandmark" : "nextLandmark" });
-    case "t":
-    case "T":
-      return cmd({ type: "toggleMode" });
-    case "w":
-    case "W":
-      return cmd({ type: "whereAmI" });
-    case "d":
-    case "D":
-      return cmd({ type: "describe" });
-    case "r":
-    case "R":
-      return { kind: "repeat" };
     case " ":
     case "Enter":
       return { kind: "lock" };
-    case "m":
-    case "M":
-      return { kind: "mark" };
-    case "c":
-    case "C":
-      return e.ctrlKey || e.metaKey ? null : { kind: "connect" }; // leave Ctrl+C to copy
-    case "u":
-    case "U":
     case "Backspace":
       return { kind: "undo" };
-    case "h":
-    case "H":
     case "?":
       return { kind: "help" };
-    default:
-      return null;
+    default: {
+      const letter = letterOf(e);
+      if (letter === "l") return cmd({ type: e.shiftKey ? "prevLandmark" : "nextLandmark" });
+      return letter ? (LETTERS.get(letter) ?? null) : null;
+    }
   }
 }

@@ -4,7 +4,8 @@ import type { ConverseCommandOutput } from "@aws-sdk/client-bedrock-runtime";
 vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn() }));
 
-const { converseWithFallback, isTransient, parseChain } = await import("./converse");
+const { converseWithFallback } = await import("./converse");
+const { parseChain } = await import("../aws");
 const { combineConfidence, reviewerChain } = await import("./crosscheck");
 type CallLog = import("./converse").CallLog;
 
@@ -64,10 +65,58 @@ describe("converseWithFallback (WA-3, WA-4)", () => {
     ).rejects.toMatchObject({ name: "TimeoutError" });
   });
 
-  it("classifies transient errors", () => {
-    expect(isTransient(named("ThrottlingException"))).toBe(true);
-    expect(isTransient(named("ModelTimeoutException"))).toBe(true);
-    expect(isTransient(named("AccessDeniedException"))).toBe(false);
+  it("leaves time for the next model when the first one hangs", async () => {
+    vi.useFakeTimers({ now: 0, toFake: ["Date", "setTimeout"] });
+    try {
+      const limits: number[] = [];
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        limits.push(ms);
+        return new AbortController().signal;
+      });
+      const send = vi.fn(async (input: { modelId?: string }) => {
+        if (input.modelId === "hangs") {
+          vi.setSystemTime(Date.now() + limits.at(-1)!);
+          throw named("AbortError");
+        }
+        return ok("second");
+      });
+      const r = await converseWithFallback({ step: "extract", chain: ["hangs", "b"], deadline: 50_000, minTimeMs: 8_000, build: (modelId) => ({ modelId, messages: [] }), send, log: () => {} });
+      expect(r.modelId).toBe("b");
+      expect(limits).toEqual([30_000, 20_000]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives a model all the time when the rest would be too short for the next one", async () => {
+    const limits = vi.spyOn(AbortSignal, "timeout");
+    await converseWithFallback({ step: "s", chain: ["a", "b"], deadline: Date.now() + 6_000, build: (modelId) => ({ modelId, messages: [] }), send: async () => ok("x"), log: () => {} });
+    expect(limits.mock.calls[0]![0]).toBeGreaterThan(5_900);
+    limits.mockRestore();
+  });
+
+  it("moves on when a model cannot form its answer or the network fails, and adds up what was paid", async () => {
+    const logs: CallLog[] = [];
+    const send = vi.fn(async (input: { modelId?: string }) => {
+      if (input.modelId === "a") return { ...ok(""), stopReason: "malformed_tool_use" } as ConverseCommandOutput;
+      if (input.modelId === "b") throw Object.assign(new Error("reset"), { code: "ECONNRESET" });
+      return { ...ok("c"), stopReason: "tool_use" } as ConverseCommandOutput;
+    });
+    const r = await converseWithFallback({ step: "s", chain: ["a", "b", "c"], deadline: Date.now() + 60_000, build: (modelId) => ({ modelId, messages: [] }), send, log: (l) => logs.push(l) });
+    expect(logs.map((l) => [l.outcome, l.stopReason])).toEqual([
+      ["malformed", "malformed_tool_use"],
+      ["transient_error", undefined],
+      ["ok", "tool_use"],
+    ]);
+    expect(r.costMicros).toBe(logs[0]!.costMicros + logs[2]!.costMicros);
+  });
+
+  it("says when an answer was cut off at the token limit", async () => {
+    const call = (stopReason: string) =>
+      converseWithFallback({ step: "s", chain: ["a"], deadline: Date.now() + 30_000, build: (modelId) => ({ modelId, messages: [] }), send: async () => ({ ...ok("x"), stopReason }) as ConverseCommandOutput, log: () => {} });
+    expect((await call("max_tokens")).truncated).toBe(true);
+    expect((await call("tool_use")).truncated).toBe(false);
   });
 });
 

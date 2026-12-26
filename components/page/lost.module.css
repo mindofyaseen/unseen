@@ -1,0 +1,52 @@
+/* A page that is missing or broke: the words, the curve that stops, then the ways on. */
+.lost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 32px 64px;
+  align-items: center;
+}
+.figure {
+  width: 100%;
+  overflow: visible;
+}
+.dots {
+  stroke-dasharray: 0 18;
+}
+.ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 32px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+/* The whole card leads there. */
+.ways li {
+  position: relative;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.ways a {
+  font: 400 24px/30px var(--font-display);
+}
+.ways a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.ways p {
+  margin-top: 6px;
+}
+@media (max-width: 859px) {
+  .lost,
+  .ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .figure {
+    max-width: 260px;
+  }
+  .ways {
+    gap: 20px;
+    margin-top: 40px;
+  }
+}

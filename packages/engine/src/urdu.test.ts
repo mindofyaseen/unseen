@@ -24,9 +24,9 @@ describe("toUrdu", () => {
 
   it("swaps math words in free text and keeps numbers and unknown words", () => {
     expect(toUrdu("y equals x squared minus 4.")).toBe("y برابر x مربع منفی 4۔");
-    expect(toUrdu("Ohm's law, 2.5 volts")).toBe("Ohm's law، 2.5 volts");
+    expect(toUrdu("Ohm's law, 2.5 volts")).toBe("Ohm's law, 2.5 volts");
     expect(toUrdu("A parabola that opens upward. x runs from minus 2 to 6, y from minus 2 to 8.")).toBe(
-      "A parabola that opens upward۔ x منفی 2 سے 6 تک، y منفی 2 سے 8 تک۔",
+      "A parabola that opens upward. x منفی 2 سے 6 تک، y منفی 2 سے 8 تک۔",
     );
   });
 
@@ -88,6 +88,53 @@ describe("more languages (F27)", () => {
   it("marks the live region with the language and keeps English for unknown text", () => {
     expect(speechFor("Vertex at 2, 1", "ar").code).toBe("ar");
     expect(speechFor("Ohm's law", "es").code).toBe("en");
+  });
+});
+
+describe("sentences no table translates", () => {
+  const plain = "The lowest note is 0, the highest is 42.";
+  it.each(["ur", "hi", "ar", "es", "fr"] as const)("stay English to the last comma, and are marked as English, in %s", (lang) => {
+    expect(translateSpeech(plain, lang)).toBe(plain);
+    expect(speechFor(plain, lang)).toMatchObject({ text: plain, code: "en", lang: "en-US" });
+  });
+
+  it("keep their own punctuation beside a translated sentence", () => {
+    expect(translateSpeech(`${plain} 3 key points. Press L to visit them.`, "ar")).toBe(`${plain} 3 نقاط مهمة. اضغط L لزيارتها.`);
+  });
+});
+
+describe("text that is already in the language", () => {
+  it("keeps its voice and its language", () => {
+    expect(speechFor("یہ ایک دائرہ ہے۔", "ur")).toMatchObject({ text: "یہ ایک دائرہ ہے۔", code: "ur", lang: "ur-PK" });
+  });
+
+  it("is translated around a label written in the language", () => {
+    expect(toUrdu("Now tracing پہلا خط")).toBe("اب پہلا خط پر چل رہے ہیں");
+    expect(toUrdu("On پہلا خط at x 2, y minus 1")).toBe("پہلا خط پر، x 2، y منفی 1");
+  });
+});
+
+describe("several sentences in one message", () => {
+  it("translates each sentence of a place with several facts", () => {
+    const text = "Root at x equals 0. Vertex at 0, 0. Crosses the y axis at minus 2.5.";
+    expect(toUrdu(text)).toBe("جذر، x برابر 0۔ راس، 0، 0 پر۔ y محور کو منفی 2.5 پر کاٹتا ہے۔");
+    expect(translateSpeech(text, "es")).toBe("Raíz en x igual a 0. Vértice en 0, 0. Corta el eje y en menos 2.5.");
+  });
+
+  it("tells how many points a long move passed, and speaks of one point as one", () => {
+    expect(translateSpeech("Passed 6 key points. Root at x equals 3.", "fr")).toBe("6 points clés passés. Racine en x égal 3.");
+    expect(translateSpeech("1 key point. Press L to visit it.", "es")).toBe("1 punto clave. Pulsa L para visitarlo.");
+  });
+
+  it("does not take a word of the code for a word of the language", () => {
+    for (const lang of ["ur", "hi", "ar", "es", "fr"] as const) expect(translateSpeech("constructor toString", lang)).toBe("constructor toString");
+  });
+
+  it("keeps sentences together that belong together", () => {
+    expect(translateSpeech("Trace mode needs a curve. This diagram has none.", "fr")).toBe("Le mode tracé a besoin d'une courbe. Ce schéma n'en a pas.");
+    expect(translateSpeech("Parabola. x runs from 0 to 6, y from 0 to 8. It has 1 function. 4 key points. Press L to visit them.", "es")).toBe(
+      "parábola. x va de 0 a 6, y de 0 a 8. It has 1 function. 4 puntos clave. Pulsa L para visitarlos.",
+    );
   });
 });
 

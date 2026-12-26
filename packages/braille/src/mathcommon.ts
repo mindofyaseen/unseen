@@ -2,11 +2,11 @@ import type { ExprNode } from "@unseen/engine";
 
 /** Shared helpers for the UEB and Nemeth math renderers. */
 
-/** A number as print digits: at most 6 significant digits, never exponent notation. */
+/** A number as print digits: whole numbers in full, others with at most 6 significant digits, never exponent notation. */
 export function formatNumber(v: number): string {
   if (!Number.isFinite(v)) return "0";
   const abs = Math.abs(v);
-  let s = Number(abs.toPrecision(6)).toString();
+  let s = Number.isInteger(abs) ? BigInt(abs).toString() : Number(abs.toPrecision(6)).toString();
   if (s.includes("e")) s = abs.toFixed(Math.min(10, Math.max(0, 6 - Math.floor(Math.log10(abs || 1)))));
   if (s.includes(".")) s = s.replace(/0+$/, "").replace(/\.$/, "");
   return s;

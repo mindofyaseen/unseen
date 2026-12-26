@@ -10,7 +10,6 @@ export {
   layoutTactile,
   mathBraille,
   pointOnPage,
-  sampleFunction,
   wrapBraille,
   type KeyEntry,
   type LayoutOptions,

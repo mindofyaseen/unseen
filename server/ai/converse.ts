@@ -1,28 +1,21 @@
 import "server-only";
 import { ConverseCommand, type ConverseCommandInput, type ConverseCommandOutput } from "@aws-sdk/client-bedrock-runtime";
 import { bedrockClient, costMicros } from "../aws";
-
-export { parseChain } from "../aws";
+import { isTemporary } from "../errors";
+import { spend } from "./budget";
 
 /**
  * Every Bedrock call goes through here (WA-3, WA-4).
  *
- * - Model chain: the step's models are tried in order. Only a transient failure (throttling, a
- *   model or service timeout, a temporary service fault, or our own deadline) moves to the next
- *   model; validation and access errors fail at once, because another model would not fix them.
- * - One JSON log line per call with jobId, step, modelId, latencyMs, tokens, cost, outcome and
- *   attempt, for CloudWatch Logs Insights (queries in docs/WELL_ARCHITECTED.md).
+ * - Model chain: the step's models are tried in order. A temporary fault (throttling, a timeout, the
+ *   network, the service) or an answer the model could not form moves to the next model. Validation and
+ *   access errors fail at once, because another model would not fix them.
+ * - Every paid call is added to the day's budget, also when what follows fails.
+ * - One JSON log line per call with jobId, step, modelId, latencyMs, tokens, cost, outcome, stopReason
+ *   and attempt, for CloudWatch Logs Insights (queries in docs/WELL_ARCHITECTED.md).
  */
 
-const TRANSIENT = ["AbortError", "TimeoutError", "ThrottlingException", "ModelTimeoutException", "ServiceUnavailableException", "InternalServerException", "ModelNotReadyException"];
-
-/** Errors worth retrying or falling back on (amazon-bedrock skill guidance). */
-export function isTransient(error: unknown): boolean {
-  const name = (error as { name?: string } | null)?.name ?? "";
-  return TRANSIENT.includes(name);
-}
-
-export type Outcome = "ok" | "transient_error" | "error";
+export type Outcome = "ok" | "malformed" | "transient_error" | "error";
 
 export interface CallLog {
   msg: "bedrock call";
@@ -35,6 +28,7 @@ export interface CallLog {
   outputTokens: number;
   costMicros: number;
   outcome: Outcome;
+  stopReason?: string;
   error?: string;
 }
 
@@ -49,11 +43,15 @@ export interface CallResult {
   chainIndex: number;
   inputTokens: number;
   outputTokens: number;
+  /** Of every paid call in the chain, not only the one that answered. */
   costMicros: number;
+  /** The answer stopped at `maxTokens`, so its end is missing. */
+  truncated: boolean;
 }
 
 export interface CallOptions {
   step: string;
+  /** The photo job this call belongs to. */
   jobId?: string | null;
   chain: string[];
   /** Builds the request for one model. */
@@ -68,44 +66,43 @@ export interface CallOptions {
   log?: (line: CallLog) => void;
 }
 
+/** While another model follows, a model gets this share of the time that is left. One that hangs must not use up the turn of the next. */
+const SHARE = 0.6;
+
 const defaultLog = (line: CallLog) => (line.outcome === "ok" ? console.log(JSON.stringify(line)) : console.error(JSON.stringify(line)));
 
+const named = (name: string, message: string) => Object.assign(new Error(message), { name });
+
 export async function converseWithFallback(options: CallOptions): Promise<CallResult> {
-  const send = options.send ?? defaultSend;
-  const log = options.log ?? defaultLog;
-  const minTime = options.minTimeMs ?? 5_000;
-  let lastError: unknown = new Error("No model in the chain");
-  for (let i = 0; i < options.chain.length; i++) {
-    const modelId = options.chain[i]!;
-    const remaining = options.deadline - Date.now();
-    if (remaining < minTime) {
-      const timeout = new Error("Out of time before the next model");
-      timeout.name = "TimeoutError";
-      throw i === 0 ? timeout : lastError;
-    }
-    const t0 = Date.now();
-    const base = { msg: "bedrock call" as const, jobId: options.jobId ?? null, step: options.step, modelId, attempt: options.attempt ?? 1 };
+  const { chain, send = defaultSend, log = defaultLog, minTimeMs = 5_000 } = options;
+  let paid = 0;
+  let failed: unknown = named("TimeoutError", "No time left for a model");
+  for (const [i, modelId] of chain.entries()) {
+    const left = options.deadline - Date.now();
+    if (left < minTimeMs) break;
+    const last = i === chain.length - 1;
+    const time = !last && left * (1 - SHARE) >= minTimeMs ? left * SHARE : left;
+    const started = Date.now();
+    const line = { msg: "bedrock call" as const, jobId: options.jobId ?? null, step: options.step, modelId, attempt: options.attempt ?? 1 };
     try {
-      const response = await send(options.build(modelId), AbortSignal.timeout(remaining));
+      const response = await send(options.build(modelId), AbortSignal.timeout(Math.floor(time)));
       const inputTokens = response.usage?.inputTokens ?? 0;
       const outputTokens = response.usage?.outputTokens ?? 0;
       const cost = costMicros(modelId, inputTokens, outputTokens);
-      log({ ...base, latencyMs: Date.now() - t0, inputTokens, outputTokens, costMicros: cost, outcome: "ok" });
-      return { response, modelId, chainIndex: i, inputTokens, outputTokens, costMicros: cost };
+      const stopReason = response.stopReason;
+      const malformed = !!stopReason?.startsWith("malformed");
+      log({ ...line, latencyMs: Date.now() - started, inputTokens, outputTokens, costMicros: cost, outcome: malformed ? "malformed" : "ok", stopReason });
+      await spend(cost, !!options.jobId);
+      paid += cost;
+      if (!malformed || last) return { response, modelId, chainIndex: i, inputTokens, outputTokens, costMicros: paid, truncated: stopReason === "max_tokens" };
+      failed = named("ModelErrorException", "The model could not form its answer");
     } catch (error) {
-      const transient = isTransient(error);
-      log({
-        ...base,
-        latencyMs: Date.now() - t0,
-        inputTokens: 0,
-        outputTokens: 0,
-        costMicros: 0,
-        outcome: transient ? "transient_error" : "error",
-        error: `${(error as { name?: string }).name ?? "Error"}: ${String((error as Error).message ?? error).slice(0, 200)}`,
-      });
-      if (!transient) throw error;
-      lastError = error;
+      const temporary = isTemporary(error);
+      const { name = "Error", message = "" } = error as Error;
+      log({ ...line, latencyMs: Date.now() - started, inputTokens: 0, outputTokens: 0, costMicros: 0, outcome: temporary ? "transient_error" : "error", error: `${name}: ${message.slice(0, 200)}` });
+      if (!temporary) throw error;
+      failed = error;
     }
   }
-  throw lastError;
+  throw failed;
 }

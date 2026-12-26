@@ -26,6 +26,8 @@ export interface SpeechBridgeOptions {
 export class SpeechBridge {
   private options: SpeechBridgeOptions;
   private last: Speech | null = null;
+  /** What waits to be written into a live region that was just cleared. */
+  private readonly waiting = new Map<HTMLElement, { texts: string[]; timer: ReturnType<typeof setTimeout> }>();
   private readonly unsubscribers: (() => void)[] = [];
 
   constructor(options: SpeechBridgeOptions) {
@@ -47,6 +49,8 @@ export class SpeechBridge {
 
   detach(): void {
     for (const off of this.unsubscribers.splice(0)) off();
+    for (const { timer } of this.waiting.values()) clearTimeout(timer);
+    this.waiting.clear();
     this.cancelVoice();
   }
 
@@ -59,18 +63,28 @@ export class SpeechBridge {
     this.last = speech;
     const out = this.localize(speech.text);
     const region = speech.priority === "assertive" ? this.options.assertiveRegion : this.options.politeRegion;
-    if (region) {
-      // Clearing first makes screen readers announce a repeated identical message.
-      region.textContent = "";
-      region.lang = out.regionLang;
-      setTimeout(() => {
-        region.textContent = out.text;
-      }, 30);
-    }
+    if (region) this.write(region, out.text, out.regionLang);
     if (this.options.mode === "voice" && typeof speechSynthesis !== "undefined") {
       if (speech.priority === "assertive") speechSynthesis.cancel();
       speechSynthesis.speak(this.utterance(out));
     }
+  }
+
+  /** Clearing first makes screen readers announce a repeated identical message. What comes meanwhile is read with it. */
+  private write(region: HTMLElement, text: string, lang: string): void {
+    const waiting = this.waiting.get(region);
+    region.lang = lang;
+    if (waiting) {
+      waiting.texts.push(text);
+      return;
+    }
+    const texts = [text];
+    region.textContent = "";
+    const timer = setTimeout(() => {
+      this.waiting.delete(region);
+      region.textContent = texts.join(" ");
+    }, 30);
+    this.waiting.set(region, { texts, timer });
   }
 
   /** The text for the live regions and the utterance settings, in the chosen language. */

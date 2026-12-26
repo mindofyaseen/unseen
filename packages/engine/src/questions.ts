@@ -1,5 +1,6 @@
 import type { TactileDoc } from "@unseen/tactile-schema";
-import { deriveFunctionLandmarks, functionOf, paramScope } from "./analysis";
+import { curvesOf, pointGroups, type PointGroup } from "./analysis";
+import { withDigits } from "./numbers";
 
 /**
  * Blind review questions (verification layer 3, ADR-005).
@@ -73,16 +74,26 @@ export function circuitComponents(doc: TactileDoc): CircuitComponent[] {
   return out;
 }
 
-export function relationOf(a: CircuitComponent, b: CircuitComponent, all: CircuitComponent[]): Relation {
-  const sa = new Set(a.nets);
-  const sb = new Set(b.nets);
-  if (sa.size === 2 && sb.size === 2 && [...sa].every((n) => sb.has(n))) return "parallel";
-  const shared = [...sa].filter((n) => sb.has(n));
-  if (shared.length === 1) {
-    const terminals = all.filter((c) => c.nets.includes(shared[0]!)).length;
-    if (terminals === 2) return "series";
+/** The components one current runs through: from each end of `start` on, as long as a place joins exactly two of them. */
+function chainOf(start: CircuitComponent, all: readonly CircuitComponent[]): Set<string> {
+  const chain = new Set([start.id]);
+  for (let net of start.nets) {
+    for (;;) {
+      const here = all.filter((c) => c.nets.includes(net));
+      const next = here.length === 2 ? here.find((c) => !chain.has(c.id)) : undefined;
+      if (!next) break;
+      chain.add(next.id);
+      net = next.nets[next.nets[0] === net ? 1 : 0];
+    }
   }
-  return "neither";
+  return chain;
+}
+
+export function relationOf(a: CircuitComponent, b: CircuitComponent, all: CircuitComponent[]): Relation {
+  const [p, q] = a.nets;
+  if (p !== q && (b.nets[0] === p ? b.nets[1] === q : b.nets[0] === q && b.nets[1] === p)) return "parallel";
+  // A voltmeter draws no current, so it splits nothing.
+  return chainOf(a, all.filter((c) => c.component !== "voltmeter" || c.id === a.id)).has(b.id) ? "series" : "neither";
 }
 
 /** Components whose two ends sit on the same net carry no current: almost always an extraction error. */
@@ -94,6 +105,8 @@ function describeComponent(c: CircuitComponent): string {
   return [c.value, c.component].filter(Boolean).join(" ") + (c.label && c.value && !c.label.includes(c.value) ? ` (${c.label})` : "");
 }
 
+const PLURALS: Record<string, string> = { battery: "batteries", switch: "switches" };
+
 function circuitQuestions(doc: TactileDoc): ReviewQuestion[] {
   const comps = circuitComponents(doc);
   if (comps.length === 0) return [];
@@ -102,7 +115,7 @@ function circuitQuestions(doc: TactileDoc): ReviewQuestion[] {
   const counts = new Map<string, number>();
   for (const c of comps) counts.set(c.component, (counts.get(c.component) ?? 0) + 1);
   for (const [component, n] of [...counts].slice(0, 3)) {
-    qs.push({ id: `count-${component}`, kind: "integer", text: `How many ${component}s are drawn in the diagram?`, expected: n });
+    qs.push({ id: `count-${component}`, kind: "integer", text: `How many ${PLURALS[component] ?? `${component}s`} are drawn in the diagram?`, expected: n });
   }
 
   const loads = comps.filter((c) => !SOURCES.has(c.component));
@@ -128,34 +141,37 @@ function circuitQuestions(doc: TactileDoc): ReviewQuestion[] {
 
 // ---------------------------------------------------------------- function graphs
 
+/** How many points there are, or null when nobody could count them: a whole stretch, or very many. */
+function countOf(groups: readonly PointGroup[]): number | null {
+  const n = groups.reduce((sum, g) => sum + g.points.length, 0);
+  return n > 20 || groups.some((g) => g.stretch) ? null : n;
+}
+
 function graphQuestions(doc: TactileDoc): ReviewQuestion[] {
-  const fns = doc.elements.filter((e) => e.type === "function");
-  if (fns.length === 0) return [];
-  let landmarks;
-  try {
-    landmarks = deriveFunctionLandmarks(doc);
-  } catch {
-    return [];
-  }
+  const curves = curvesOf(doc);
+  // A curve that cannot be read or seen leaves the rest of the graph in doubt too.
+  if (curves.length === 0 || curves.length < doc.elements.filter((e) => e.type === "function").length) return [];
+  const groups = pointGroups(doc);
+  const of = (...kinds: string[]) => groups.filter((g) => kinds.includes(g.points[0]!.kind));
   const qs: ReviewQuestion[] = [];
   const xRange = doc.space.x.max - doc.space.x.min;
 
-  if (fns.length === 1) {
-    const roots = landmarks.filter((l) => l.kind === "root").length;
-    qs.push({ id: "roots", kind: "integer", text: "Inside the plotted area, how many times does the curve cross or touch the x-axis (the line y = 0)?", expected: roots });
+  if (curves.length === 1) {
+    const roots = countOf(of("root"));
+    if (roots !== null) qs.push({ id: "roots", kind: "integer", text: "Inside the plotted area, how many times does the curve cross or touch the x-axis (the line y = 0)?", expected: roots });
 
-    const extrema = landmarks.filter((l) => l.kind === "vertex" || l.kind === "min" || l.kind === "max");
+    const extrema = of("vertex", "min", "max").flatMap((g) => g.points);
     if (extrema.length === 1) {
       const [x0, y0] = extrema[0]!.at;
-      const f = functionOf(fns[0]!.expr, paramScope(doc.params));
+      const { f } = curves[0]!;
       const h = xRange / 100;
       const isMin = f(x0 - h) > y0 && f(x0 + h) > y0;
       qs.push({ id: "turning-kind", kind: "choice", text: "The curve has one turning point. Is it the lowest point or the highest point of the curve?", choices: ["lowest", "highest"], expected: isMin ? "lowest" : "highest" });
       qs.push({ id: "turning-x", kind: "number", text: "What is the x coordinate of that turning point? Answer with a number.", expected: x0, tolerance: xRange * 0.05 });
     }
   } else {
-    const crossings = landmarks.filter((l) => l.kind === "intersection").length;
-    qs.push({ id: "intersections", kind: "integer", text: "Inside the plotted area, how many points are there where two of the curves cross each other?", expected: crossings });
+    const crossings = countOf(of("intersection"));
+    if (crossings !== null) qs.push({ id: "intersections", kind: "integer", text: "Inside the plotted area, how many points are there where two of the curves cross each other?", expected: crossings });
   }
   return qs;
 }
@@ -168,9 +184,11 @@ export function reviewQuestions(doc: TactileDoc): ReviewQuestion[] {
 
 const UNSURE = /^(unsure|unknown|not sure|cannot tell|can't tell|n\/a)$/i;
 
+/** The number in an answer such as "-3", "minus three" or "There are two."; null for none, or for more than one. */
 function parseNumber(s: string): number | null {
-  const m = /-?\d+(?:\.\d+)?/.exec(s.replace(/−/g, "-"));
-  return m ? Number(m[0]) : null;
+  const text = withDigits(s.toLowerCase().replace(/[.!?]?\s*$/, "").replace(/\b(?:minus|negative)\s+|\u2212\s*/g, " - ")).replace(/- (?=\d)/g, "-");
+  const found = text.match(/-?\d+(?:\.\d+)?/g) ?? [];
+  return found.length === 1 ? Number(found[0]) : null;
 }
 
 export function scoreReview(questions: ReviewQuestion[], answers: ReviewAnswer[]): ReviewOutcome {

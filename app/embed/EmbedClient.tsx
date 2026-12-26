@@ -1,175 +1,159 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { decodeDocFromUrl, type TactileDoc } from "@unseen/tactile-schema";
-import { topicById } from "@unseen/curriculum";
-import { AudioRenderer, Explorer, Haptics, KEY_BINDINGS, SpeechBridge, curvePoints, keyToAction, pathTones, presets, sonifyFor, sweepSeconds } from "@unseen/engine";
-import TouchPad from "../_preview/TouchPad";
-import { loadSoundProfile } from "../_preview/soundProfile";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import {
+  AudioRenderer,
+  curvePoints,
+  pathTones,
+  sonifyFor,
+  sweepSeconds,
+} from "@unseen/engine";
+import type { TactileDoc } from "@unseen/tactile-schema";
+import { onStopAllAudio, stopAllAudio } from "@/components/lab/audioBus";
+import { DiagramLab } from "@/components/lab/DiagramLab";
+import { useSharedDoc } from "@/components/lab/sharedDoc";
+import { loadSoundProfile } from "@/components/settings/sound";
+import { Icon } from "@/components/ui/Icon";
+import { MathText } from "@/components/ui/MathText";
+import { reducedMotion } from "@/components/ui/motion";
+import e from "./embed.module.css";
 
 /**
- * "Hear this diagram" (product review idea G, ADR-035). A small player another website puts in a
- * frame. It reads the diagram from the link only (#doc=, ?preset= or ?topic=), calls no API, stores
- * nothing and needs no account. Audio carries everything: play the curve, then explore it by keys.
+ * "Hear this diagram" (design plan, "19 Embed player"): the diagram's title, one line, Play the whole
+ * curve and the Lab itself (Explore with the keyboard, Stop exploring in the same place, the step
+ * buttons), with only the sound guide among the tools: no tour or tutor (no network), no sound
+ * settings (nothing stored). No sound on load. When exploring stops, the keys go back to the host.
  */
+export function EmbedClient({
+  doc: server,
+  full,
+  asked,
+}: {
+  /** A built-in example or a lesson's diagram, resolved by the server; a shared one is in the link. */
+  doc: TactileDoc | null;
+  full: string;
+  /** Whether the link named an example, which may no longer exist. */
+  asked: boolean;
+}) {
+  const shared = useSharedDoc();
+  const [playing, setPlaying] = useState(false);
+  /** Where the sound of the whole curve is: the point goes with it (PLAN 5b, "The whole curve"). */
+  const [heard, setHeard] = useState<[number, number] | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const audio = useRef<AudioRenderer | null>(null);
+  const play = useRef<HTMLButtonElement>(null);
 
-type Loaded = { doc: TactileDoc } | { error: string };
+  const stop = () => audio.current?.silence();
+  useEffect(() => onStopAllAudio(stop), []);
+  useEffect(() => () => void audio.current?.close(), []);
 
-function load(): Loaded {
-  const q = new URLSearchParams(window.location.search);
-  const hash = new URLSearchParams(window.location.hash.slice(1));
-  const text = hash.get("doc");
-  if (text) {
-    const r = decodeDocFromUrl(text);
-    return r.ok ? { doc: r.doc } : { error: r.issues[0]?.message ?? "The diagram in this link is damaged." };
-  }
-  const preset = q.get("preset");
-  const found = preset ? presets().find((p) => p.doc.id === preset) : undefined;
-  if (found) return { doc: found.doc };
-  const topic = topicById(q.get("topic") ?? "");
-  if (topic) return { doc: topic.doc };
-  return { error: "This link has no diagram in it." };
-}
-
-export default function EmbedClient() {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [active, setActive] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const politeRef = useRef<HTMLDivElement>(null);
-  const assertiveRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const explorerRef = useRef<Explorer | null>(null);
-  const audioRef = useRef<AudioRenderer | null>(null);
-  const speechRef = useRef<SpeechBridge | null>(null);
-  const hapticsRef = useRef<Haptics | null>(null);
-
-  useEffect(() => {
-    void Promise.resolve().then(() => setLoaded(load()));
-    const onHash = () => setLoaded(load());
-    window.addEventListener("hashchange", onHash);
-    return () => {
-      window.removeEventListener("hashchange", onHash);
-      explorerRef.current?.dispose();
-    };
-  }, []);
-
-  const doc = loaded && "doc" in loaded ? loaded.doc : null;
+  const doc = shared ? ("doc" in shared ? shared.doc : null) : server;
   const curve = doc ? curvePoints(doc) : [];
 
-  async function ready() {
-    const audio = (audioRef.current ??= new AudioRenderer());
-    await audio.start();
-    const speech = (speechRef.current ??= new SpeechBridge({ mode: "voice", politeRegion: politeRef.current, assertiveRegion: assertiveRef.current }));
-    return { audio, speech };
-  }
-
+  /** The whole curve from left to right, at the speed the learner hears curves everywhere else. */
   async function playCurve() {
-    if (!doc || busy) return;
-    setBusy(true);
-    try {
-      const { audio, speech } = await ready();
-      const profile = loadSoundProfile();
-      await speech.speak("Here is the whole curve, from left to right. High notes are high on the graph.");
-      await audio.playPath(pathTones(curve, doc.space, sonifyFor(profile)), sweepSeconds(2.5, profile));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function begin() {
     if (!doc) return;
-    const { audio, speech } = await ready();
-    const haptics = (hapticsRef.current ??= new Haptics());
-    explorerRef.current?.dispose();
-    audio.detach();
-    speech.detach();
-    haptics.detach();
-    const explorer = new Explorer(doc, { sonify: sonifyFor(loadSoundProfile()) });
-    explorerRef.current = explorer;
-    audio.attach(explorer);
-    speech.attach(explorer);
-    haptics.attach(explorer);
-    setActive(true);
-    explorer.command({ type: "describe" });
-    requestAnimationFrame(() => stageRef.current?.focus());
+    if (playing) return stop();
+    // One sound at a time: whatever the diagram was playing ends first.
+    stopAllAudio();
+    audio.current ??= new AudioRenderer();
+    const profile = loadSoundProfile();
+    const still = reducedMotion();
+    setBlocked(false);
+    setPlaying(true);
+    await audio.current
+      .playPath(
+        pathTones(curve, doc.space, sonifyFor(profile)),
+        sweepSeconds(2.5, profile),
+        "sine",
+        (along) => {
+          const p = curve[Math.round(along * (curve.length - 1))];
+          if (p && !still) setHeard([p[0], p[1]]);
+        },
+      )
+      .catch(() => setBlocked(true));
+    setHeard(null);
+    setPlaying(false);
   }
-
-  function stop() {
-    explorerRef.current?.dispose();
-    explorerRef.current = null;
-    audioRef.current?.detach();
-    speechRef.current?.detach();
-    hapticsRef.current?.detach();
-    setActive(false);
-  }
-
-  function onKeyDown(e: React.KeyboardEvent) {
-    const explorer = explorerRef.current;
-    if (!explorer) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      stop();
-      return;
-    }
-    const action = keyToAction(e, explorer.currentMode);
-    if (!action) return;
-    e.preventDefault();
-    if (action.kind === "command") explorer.command(action.command);
-    else if (action.kind === "repeat") speechRef.current?.repeat();
-    else if (action.kind === "help") speechRef.current?.say({ text: KEY_BINDINGS.slice(0, 7).map((b) => `${b.keys}: ${b.action}`).join(". "), priority: "assertive" });
-    else if (action.kind === "lock") explorer.command({ type: "whereAmI" });
-  }
-
-  const openUrl = typeof window === "undefined" ? "/reference/explore" : `${window.location.origin}/reference/explore`;
+  /** A key or a tap anywhere else is the learner taking over: the curve makes way at once. */
+  const takeOver = (ev: SyntheticEvent) => {
+    if (playing && !play.current?.contains(ev.target as Node)) stop();
+  };
 
   return (
-    <main id="main" style={{ padding: "1rem", maxWidth: 720, margin: "0 auto" }}>
-      <div ref={politeRef} aria-live="polite" className="sr-only" />
-      <div ref={assertiveRef} aria-live="assertive" className="sr-only" />
-      {!loaded ? (
-        <p role="status">Loading the diagram.</p>
-      ) : "error" in loaded ? (
-        <p role="alert">{loaded.error}</p>
+    <main
+      id="main"
+      className={e.main}
+      onKeyDownCapture={takeOver}
+      onPointerDownCapture={takeOver}
+    >
+      <a className="skip-link" href="#lab-instrument">
+        Skip to the diagram controls
+      </a>
+      {!doc ? (
+        shared === undefined ? (
+          <p role="status">Loading the diagram.</p>
+        ) : (
+          <div className={e.head}>
+            <h1 className={e.title}>Hear this diagram</h1>
+            <p role="alert">
+              {shared && "error" in shared
+                ? shared.error
+                : asked
+                  ? "This example is not available here any more."
+                  : "This link has no diagram in it."}
+            </p>
+            <p>
+              <a href="/explore" target="_blank" rel="noopener noreferrer">
+                Open the examples on Unseen (new tab)
+              </a>
+            </p>
+          </div>
+        )
       ) : (
         <>
-          <h1 style={{ fontSize: "1.3rem" }}>Hear this diagram: {loaded.doc.meta.title}</h1>
-          {loaded.doc.narration?.summary && <p>{loaded.doc.narration.summary}</p>}
-          <p style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <div className={e.head}>
+            <h1 className={e.title}>
+              <MathText text={doc.meta.title} />
+            </h1>
+            {doc.narration?.summary && (
+              <p className={e.lede}>{doc.narration.summary}</p>
+            )}
             {curve.length > 1 && (
-              <button type="button" onClick={() => void playCurve()} disabled={busy} aria-disabled={busy}>
-                {busy ? "Playing the curve" : "Play the whole curve"}
-              </button>
+              <p>
+                <button
+                  ref={play}
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void playCurve()}
+                >
+                  <Icon name={playing ? "stop" : "play"} />
+                  {playing ? "Stop the curve" : "Play the whole curve"}
+                </button>
+              </p>
             )}
-            {!active ? (
-              <button type="button" onClick={() => void begin()}>
-                Explore with the keyboard
-              </button>
-            ) : (
-              <button type="button" onClick={stop}>
-                Stop exploring
-              </button>
+            {blocked && (
+              <p role="status">
+                Sound could not start on this device. Check the volume, then try
+                again.
+              </p>
             )}
-          </p>
-          {active && (
-            <>
-              <div
-                ref={stageRef}
-                tabIndex={0}
-                role="application"
-                aria-roledescription="sound diagram"
-                aria-label={`${loaded.doc.meta.title}. Arrow keys to explore, L for the next key point, W for where am I, H for help, Escape to stop.`}
-                onKeyDown={onKeyDown}
-                style={{ border: "2px dashed #8ab4ff", borderRadius: 8, padding: "1.5rem 1rem", margin: "0.5rem 0" }}
-              >
-                <p aria-hidden="true">Focus here and use the arrow keys.</p>
-              </div>
-              <TouchPad doc={loaded.doc} explorer={() => explorerRef.current} />
-            </>
-          )}
-          <p style={{ fontSize: "0.9rem" }}>
-            Made with{" "}
-            <a href={openUrl} target="_blank" rel="noopener noreferrer">
-              Unseen, the STEM lab you can hear (opens in a new tab)
+          </div>
+          <DiagramLab
+            key={doc.id}
+            doc={doc}
+            source={null}
+            embed={null}
+            tools={["guide"]}
+            sweepAt={heard}
+          />
+          <p className={e.foot}>
+            <a
+              href={shared && "doc" in shared ? `/explore${shared.hash}` : full}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open full version on Unseen (new tab)
             </a>
             . Nothing about this diagram or you is stored.
           </p>

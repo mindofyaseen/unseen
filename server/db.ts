@@ -1,6 +1,7 @@
 import "server-only";
 import pg from "pg";
 import { createDatabaseConnector } from "@aws-amplifygen3/db-js";
+import { ApiError } from "./errors";
 
 /**
  * One shared node-postgres pool per server instance.
@@ -11,7 +12,7 @@ import { createDatabaseConnector } from "@aws-amplifygen3/db-js";
  */
 let poolPromise: Promise<pg.Pool> | undefined;
 
-export function getPool(): Promise<pg.Pool> {
+function getPool(): Promise<pg.Pool> {
   poolPromise ??= (async () => {
     const connector = createDatabaseConnector();
     const pool = new pg.Pool({
@@ -20,11 +21,12 @@ export function getPool(): Promise<pg.Pool> {
       max: 3,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 8_000,
+      // The database ends a slow query. If the connection itself is gone, only our own clock can.
       statement_timeout: 10_000,
+      query_timeout: 12_000,
     });
-    pool.on("error", () => {
-      // An idle client died (for example the backend scaled down). The pool replaces it.
-    });
+    // An idle client died (for example the backend scaled down). The pool replaces it.
+    pool.on("error", (error) => console.warn(JSON.stringify({ msg: "idle database connection lost", error: error.message })));
     return pool;
   })().catch((error: unknown) => {
     poolPromise = undefined; // let the next request retry instead of caching the failure
@@ -33,10 +35,12 @@ export function getPool(): Promise<pg.Pool> {
   return poolPromise;
 }
 
+/** Runs one statement. Without a backend it answers 503 `unavailable`, so callers do not each check. */
 export async function query<Row extends pg.QueryResultRow>(
   text: string,
   values: readonly unknown[] = [],
 ): Promise<pg.QueryResult<Row>> {
+  if (!hasBackend()) throw new ApiError(503, "unavailable");
   const pool = await getPool();
   return pool.query<Row>(text, values as unknown[]);
 }

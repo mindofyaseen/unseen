@@ -1,0 +1,154 @@
+/* The 3D surface figure: matte and pale with cobalt contours, the same orange point as everywhere. */
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62vh;
+  overflow: visible;
+}
+.cells path {
+  fill: color-mix(
+    in srgb,
+    var(--surface-lit) calc(var(--l) * 100%),
+    var(--surface-shade)
+  );
+  stroke: none;
+}
+.svg {
+  --surface-lit: #f4f0e6;
+  --surface-shade: #8d877b;
+}
+:global(:root[data-world="paper"]) .svg {
+  --surface-lit: #fffdf7;
+  --surface-shade: #c9c2b2;
+}
+.contours {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.lines path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--cobalt) 35%, transparent);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  transition: opacity 100ms ease-out;
+}
+/* A selected row or column (Motion Guide, "Play this row or column"): strengthened (F5), the rest thinned (F12). */
+.lines path[data-selected] {
+  stroke: var(--cobalt);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.svg[data-slice] .contours {
+  opacity: 0.35;
+  transition: opacity 117ms ease-out 83ms;
+}
+.svg[data-slice] .lines path:not([data-selected]) {
+  opacity: 0.4;
+}
+.rim {
+  fill: var(--point-gap);
+  stroke: var(--point-gap-line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.disc {
+  fill: var(--orange);
+  stroke: var(--point-rim);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+/* Arrival: rows sweep in from the front (450 ms), then columns from the left (450 ms), then the
+   contours; the shaded cells settle first. Explore this surface cancels it at once. */
+.svg[data-reveal] .cells {
+  animation: fade 200ms ease-out both;
+}
+.svg[data-reveal] .lines path {
+  animation: fade 80ms ease-out both;
+  animation-delay: calc(var(--k) * 370ms);
+}
+.svg[data-reveal] .lines path[data-column] {
+  animation-delay: calc(450ms + var(--k) * 370ms);
+}
+.svg[data-reveal] .contours {
+  animation: fade 150ms ease-out 900ms both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The page: the surface beside its controls on a wide screen; on a phone the reading, slice and pad lead. */
+.work {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px 40px;
+  margin-top: 32px;
+  align-items: start;
+}
+.picture {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.controls {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.slice {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  max-width: 720px;
+}
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 20px;
+  line-height: 28px;
+}
+.pad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "back back"
+    "left right"
+    "front front";
+  gap: 8px;
+  max-width: 360px;
+}
+.pad [data-dir="back"] {
+  grid-area: back;
+}
+.pad [data-dir="left"] {
+  grid-area: left;
+}
+.pad [data-dir="right"] {
+  grid-area: right;
+}
+.pad [data-dir="front"] {
+  grid-area: front;
+}
+.error {
+  padding-left: 10px;
+  border-left: 2px solid var(--error-mark);
+  color: var(--fg);
+  font-weight: 400;
+  font-size: 15px;
+}
+@media (max-width: 899px) {
+  .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls {
+    order: -1;
+  }
+  .slice {
+    order: 0;
+  }
+}

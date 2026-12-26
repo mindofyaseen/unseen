@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { assertTactileDoc } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
-import { BlindfoldChallenge, DEFAULT_CHALLENGES, TRAIL_LIMIT, describeTrail, pathTones, scoreFromError } from "./challenge";
+import { BlindfoldChallenge, DEFAULT_CHALLENGES, TRAIL_LIMIT, curvePoints, describeTrail, pathTones, scoreFromError } from "./challenge";
 import { keyToAction } from "./keymap";
 import { frequencyToY } from "./sonify";
+import { curveDoc } from "./testdocs";
 
 describe("scoreFromError", () => {
   it("is 100 when exact, 0 when far, and monotonic", () => {
@@ -43,7 +44,28 @@ describe("BlindfoldChallenge", () => {
     expect(r.score).toBe(100);
     expect(r.rating).toBe("perfect");
     expect(r.durationMs).toBe(12_500);
-    expect(r.summary).toContain("The vertex is at 2, minus 1");
+    expect(r.summary).toBe("Perfect. You found it without seeing anything. The lowest point is at 2, minus 1. You chose 2, minus 1.");
+  });
+
+  it("takes either meeting of two waves that meet twice, and shows the wave the guess was made on", () => {
+    const at = (x: number, turns = 0) => {
+      const c = new BlindfoldChallenge(assertTactileDoc(fixtures.sineCosine), DEFAULT_CHALLENGES["fixture-sine-cosine"]!);
+      c.start(0);
+      for (let i = 0; i < turns; i++) c.command({ type: "nextElement" });
+      c.command({ type: "moveTo", x });
+      return { r: c.lock(1), curve: c.targetCurve(3) };
+    };
+    const first = at(Math.PI / 4);
+    expect(first.r.score).toBe(100);
+    expect(first.r.target.at[0]).toBeCloseTo(0.785, 2);
+    const second = at((5 * Math.PI) / 4);
+    expect(second.r.score).toBe(100);
+    expect(second.r.target.at[0]).toBeCloseTo(3.927, 2);
+    expect(second.r.summary).toContain("The meeting point is at 3.93");
+    expect(at(3.5).r.target.at[0]).toBeCloseTo(3.927, 2);
+    // On the sine the curve starts at 0, on the cosine at 1.
+    expect(first.curve[0]![1]).toBeCloseTo(0);
+    expect(at(Math.PI / 4, 1).curve[0]![1]).toBeCloseTo(1);
   });
 
   it("scores a nearby guess lower and a far guess at zero", () => {
@@ -125,7 +147,7 @@ describe("BlindfoldChallenge", () => {
     expect(pathTones([[0, Number.NaN]], c.doc.space)).toEqual([]);
   });
 
-  it("refuses landmark jumps and the description, so the answer cannot be skipped to", () => {
+  it("refuses landmark jumps, the description and another mode, so the round stays a search by ear along the curve", () => {
     const c = make();
     const said: string[] = [];
     c.explorer.on("speech", (s) => said.push(s.text));
@@ -133,6 +155,8 @@ describe("BlindfoldChallenge", () => {
     const before = c.explorer.position;
     expect(c.command({ type: "nextLandmark" })).toBe(false);
     expect(c.command({ type: "describe" })).toBe(false);
+    expect(c.command({ type: "toggleMode" })).toBe(false);
+    expect(c.explorer.currentMode).toBe("trace");
     expect(c.explorer.position).toEqual(before);
     expect(said.join(" ")).toMatch(/Find it by listening/);
     expect(c.command({ type: "move", dx: 1 })).toBe(true);
@@ -144,6 +168,29 @@ describe("BlindfoldChallenge", () => {
     expect(describeTrail([[0, 0]])).toMatch(/did not move/);
     expect(describeTrail([[-2, 0], [0, 0], [1, 0]])).toMatch(/minus 2 to x equals 1, without turning back/);
     expect(describeTrail([[-2, 0], [1, 0], [0, 0], [2, 0]])).toMatch(/turned back 2 times/);
+  });
+
+  it("reveals the curve as it was played, with the slider values it was opened with", () => {
+    const doc = curveDoc("a*x^2 - 4", { params: [{ id: "a", label: "a", value: 1, min: -3, max: 3, step: 0.5 }] });
+    const c = new BlindfoldChallenge(doc, { target: "root", name: "crossing", prompt: "p", timeLimitSec: 30 }, { params: { a: 0.25 } });
+    c.start(0);
+    c.explorer.command({ type: "moveTo", x: 4 });
+    expect(c.lock(1).score).toBe(100);
+    for (const [x, y] of c.targetCurve()) expect(y).toBeCloseTo(0.25 * x * x - 4, 9);
+    // Without values it is the document's own curve.
+    for (const [x, y] of curvePoints(doc)) expect(y).toBeCloseTo(x * x - 4, 9);
+  });
+
+  it("scores by share of each axis when the units differ", () => {
+    const hill = curveDoc("900 - 9*(x - 10)^2", { x: [0, 20], y: [0, 1000] });
+    const at = (x: number) => {
+      const c = new BlindfoldChallenge(hill, { target: "vertex", name: "top", prompt: "p", timeLimitSec: 30 });
+      c.start(0);
+      c.explorer.command({ type: "moveTo", x });
+      return c.lock(1).score;
+    };
+    expect(at(10)).toBe(100);
+    expect(at(13)).toBeLessThan(50); // 81 lower, but 3 of 20 to the side
   });
 
   it("refuses a diagram without the target landmark", () => {

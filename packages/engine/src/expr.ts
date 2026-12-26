@@ -231,37 +231,49 @@ class Parser {
   }
 }
 
-function evaluate(node: Node, scope: Scope): number {
+/** Turn the tree into nested functions once, so that evaluating it is plain calls without reading the tree again. */
+function build(node: Node): (scope: Scope) => number {
   switch (node.t) {
-    case "num":
-      return node.v;
-    case "var": {
-      const v = Object.hasOwn(scope, node.name) ? scope[node.name] : undefined;
-      return typeof v === "number" ? v : Number.NaN;
+    case "num": {
+      const { v } = node;
+      return () => v;
     }
-    case "neg":
-      return -evaluate(node.a, scope);
+    case "var": {
+      const { name } = node;
+      return (scope) => {
+        const v = scope[name];
+        return typeof v === "number" ? v : Number.NaN; // also for inherited names such as "constructor"
+      };
+    }
+    case "neg": {
+      const a = build(node.a);
+      return (scope) => -a(scope);
+    }
     case "bin": {
-      const a = evaluate(node.a, scope);
-      const b = evaluate(node.b, scope);
+      const a = build(node.a);
+      const b = build(node.b);
       switch (node.op) {
         case "+":
-          return a + b;
+          return (scope) => a(scope) + b(scope);
         case "-":
-          return a - b;
+          return (scope) => a(scope) - b(scope);
         case "*":
-          return a * b;
+          return (scope) => a(scope) * b(scope);
         case "/":
-          return a / b;
+          return (scope) => a(scope) / b(scope);
         case "^":
-          return Math.pow(a, b);
+          return (scope) => Math.pow(a(scope), b(scope));
       }
-      break;
     }
-    case "call":
-      return FUNCTIONS[node.fn]!.fn(...node.args.map((arg) => evaluate(arg, scope)));
+    case "call": {
+      const { fn } = FUNCTIONS[node.fn]!;
+      const args = node.args.map(build);
+      const [a, b] = args;
+      if (args.length === 1) return (scope) => fn(a!(scope));
+      if (args.length === 2) return (scope) => fn(a!(scope), b!(scope));
+      return (scope) => fn(...args.map((arg) => arg(scope)));
+    }
   }
-  return Number.NaN;
 }
 
 /** Syntax tree of an expression, for renderers such as Nemeth and UEB Braille. */
@@ -277,8 +289,7 @@ export function parseExpr(src: string): ExprNode {
 export function compileExpr(src: string): CompiledExpr {
   if (src.length > MAX_LENGTH) throw new ExprError("expression too long", MAX_LENGTH);
   const parser = new Parser(tokenize(src));
-  const ast = parser.parse();
-  const fn = ((scope: Scope) => evaluate(ast, scope)) as CompiledExpr;
+  const fn = build(parser.parse()) as CompiledExpr;
   Object.defineProperty(fn, "variables", { value: parser.variables, enumerable: true });
   return fn;
 }

@@ -97,7 +97,9 @@ export function pageToStl(page: TactilePage, heights: Partial<ReliefHeights> = {
     }
   }
 
-  const maxZ = Math.max(...tris.flatMap((t) => t.map((v) => v[2])));
+  // Counted one by one: a page of textures has more corners than a function call can take as arguments.
+  let maxZ = 0;
+  for (const tri of tris) for (const [, , z] of tri) if (z > maxZ) maxZ = z;
   return { bytes: toBinaryStl(tris, `Unseen tactile relief: ${page.title}`), triangles: tris.length, sizeMm: [W, H, maxZ] };
 }
 

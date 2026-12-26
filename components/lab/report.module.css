@@ -1,0 +1,55 @@
+/* The verification report: who checked it, then each check in words (Explore, Equation, photo review). */
+.report {
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.report summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.report summary :global(.icon) {
+  transition: transform 140ms ease;
+}
+.report details[open] summary :global(.icon) {
+  transform: rotate(180deg);
+}
+.title {
+  display: inline;
+  font: 400 30px/36px var(--font-display);
+}
+.meaning {
+  margin-top: 8px;
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.checks {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 4px 16px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.state {
+  font-weight: 700;
+}
+.checks li[data-status="fail"] .state {
+  color: var(--error-mark);
+}
+@media (max-width: 420px) {
+  .checks li {
+    grid-template-columns: 1fr;
+  }
+}

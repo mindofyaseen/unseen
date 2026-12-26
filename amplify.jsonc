@@ -7,7 +7,9 @@
   },
   "deploy": {
     "install": "npm ci",
-    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    // Pinned: 1.1.1 lists every file of the pages rendered in advance in patterns so long that the network
+    // refuses them, and the deploy fails (2026-12-24). Take the newest version again when that is fixed.
+    "build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0",
     "output_directory": ".amplify"
   },
   "backend": {

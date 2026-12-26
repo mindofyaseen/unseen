@@ -52,6 +52,8 @@ export const URDU: LanguagePack = {
     already: "یہ پہلے سے یہی ہے۔",
     range: (a, b, c, d) => `x ${a} سے ${b} تک، y ${c} سے ${d} تک۔`,
     landmarks: (n) => `${n} اہم نقطے۔ ان پر جانے کے لیے L دبائیں۔`,
+    oneLandmark: "1 اہم نقطہ۔ اس پر جانے کے لیے L دبائیں۔",
+    passed: (n) => `${n} اہم نقطوں سے گزرے`,
   },
   minus: "منفی",
   phrases: [
@@ -77,34 +79,52 @@ export const URDU: LanguagePack = {
 export const LANGUAGE_PACKS: Record<Exclude<SpeechLanguage, "en">, LanguagePack> = { ur: URDU, hi: HINDI, ar: ARABIC, es: SPANISH, fr: FRENCH };
 
 const N = String.raw`((?:minus )?-?\d+(?:\.\d+)?)`;
-const WALK = "Walk mode: left and right choose a way on, down follows it, up goes back.";
 
-/** The engine's sentences, tried in order against the whole text. */
-function sentences(p: LanguagePack): [RegExp, (...g: string[]) => string][] {
+type Template = [RegExp, (...g: string[]) => string];
+/** A pack made ready once: its sentences without their full stop, those that belong together in pairs, and its math words. */
+interface Ready {
+  sentences: Template[];
+  pairs: Template[];
+  phrases: Template[];
+}
+
+function prepare(language: Exclude<SpeechLanguage, "en">): Ready {
+  const p = LANGUAGE_PACKS[language];
+  const { name } = SPEECH_LANGUAGES.find((l) => l.id === language)!;
   const num = (x: string) => x.replace(/^minus /, `${p.minus} `).replace(/^-(?=\d)/, `${p.minus} `);
-  return [
-    [new RegExp(`^Root at x equals ${N}$`), (a) => p.s.root(num(a))],
-    [new RegExp(`^Vertex at ${N}, ${N}$`), (a, b) => p.s.vertex(num(a), num(b))],
-    [new RegExp(`^Peak at ${N}, ${N}$`), (a, b) => p.s.peak(num(a), num(b))],
-    [new RegExp(`^Lowest point at ${N}, ${N}$`), (a, b) => p.s.lowest(num(a), num(b))],
-    [new RegExp(`^Crosses the y axis at ${N}$`), (a) => p.s.crossesY(num(a))],
-    [new RegExp(`^(.+) meets (.+) at ${N}, ${N}$`), (x, y, a, b) => p.s.meets(x, y, num(a), num(b))],
-    [new RegExp(`^On (.+) at x ${N}, y ${N}$`), (l, a, b) => p.s.onAt(l, num(a), num(b))],
-    [new RegExp(`^On (.+) at x ${N}, where it is undefined$`), (l, a) => p.s.onUndefined(l, num(a))],
-    [new RegExp(`^At x ${N}, y ${N}$`), (a, b) => p.s.at(num(a), num(b))],
-    [new RegExp(`^At x ${N}, y ${N}, (on|near|far from) (.+)$`), (a, b, c, l) => p.s.atRel(num(a), num(b), c as "on", l)],
-    [/^Now tracing (.+)$/, (l) => p.s.nowTracing(l)],
-    [/^There is only one curve here\.$/, () => p.s.oneCurve],
-    [/^No landmarks here\.$/, () => p.s.noLandmarks],
-    [/^Trace mode: left and right follow the curve\.$/, () => p.s.trace],
-    [/^Free mode: arrows move in every direction\.$/, () => p.s.free],
-    [/^Trace mode needs a curve\. This diagram has none\.$/, () => p.s.traceNeedsCurve],
-    [/^Speaking slower\.$/, () => p.s.slower],
-    [/^Speaking faster\.$/, () => p.s.faster],
-    [/^Back to normal speed\.$/, () => p.s.normal],
-    [/^Speaking (Urdu|Hindi|Arabic|Spanish|French)\.$/, () => p.s.speaking],
-    [/^That is already the setting\.$/, () => p.s.already],
-  ];
+  return {
+    pairs: [
+      [/^Trace mode needs a curve\. This diagram has none\.$/, () => p.s.traceNeedsCurve],
+      [/^(\d+) key points\. Press L to visit them\.$/, (n) => p.s.landmarks(n)],
+      [/^1 key point\. Press L to visit it\.$/, () => p.s.oneLandmark],
+    ],
+    sentences: [
+      [new RegExp(`^Root at x equals ${N}$`), (a) => p.s.root(num(a))],
+      [new RegExp(`^Vertex at ${N}, ${N}$`), (a, b) => p.s.vertex(num(a), num(b))],
+      [new RegExp(`^Peak at ${N}, ${N}$`), (a, b) => p.s.peak(num(a), num(b))],
+      [new RegExp(`^Lowest point at ${N}, ${N}$`), (a, b) => p.s.lowest(num(a), num(b))],
+      [new RegExp(`^Crosses the y axis at ${N}$`), (a) => p.s.crossesY(num(a))],
+      [new RegExp(`^(.+) meets (.+) at ${N}, ${N}$`), (x, y, a, b) => p.s.meets(x, y, num(a), num(b))],
+      [new RegExp(`^On (.+) at x ${N}, y ${N}$`), (l, a, b) => p.s.onAt(l, num(a), num(b))],
+      [new RegExp(`^On (.+) at x ${N}, where it is undefined$`), (l, a) => p.s.onUndefined(l, num(a))],
+      [new RegExp(`^At x ${N}, y ${N}$`), (a, b) => p.s.at(num(a), num(b))],
+      [new RegExp(`^At x ${N}, y ${N}, (on|near|far from) (.+)$`), (a, b, c, l) => p.s.atRel(num(a), num(b), c as "on", l)],
+      [new RegExp(`^x runs from ${N} to ${N}, y from ${N} to ${N}$`), (a, b, c, d) => p.s.range(num(a), num(b), num(c), num(d))],
+      [/^Now tracing (.+)$/, (l) => p.s.nowTracing(l)],
+      [/^Passed (\d+) key points?$/, (n) => p.s.passed(n)],
+      [/^There is only one curve here$/, () => p.s.oneCurve],
+      [/^No key points here$/, () => p.s.noLandmarks],
+      [/^Trace mode: left and right follow the curve$/, () => p.s.trace],
+      [/^Free mode: arrows move in every direction$/, () => p.s.free],
+      [/^Walk mode: left and right choose a way on, down follows it, up goes back$/, () => p.s.walk],
+      [/^Speaking slower$/, () => p.s.slower],
+      [/^Speaking faster$/, () => p.s.faster],
+      [/^Back to normal speed$/, () => p.s.normal],
+      [new RegExp(`^Speaking ${name}$`), () => p.s.speaking],
+      [/^That is already the setting$/, () => p.s.already],
+    ],
+    phrases: p.phrases.map(([en, local]) => [new RegExp(`\\b${en}\\b`, "g"), () => local]),
+  };
 }
 
 /** Kept here, not imported, so urdu.ts does not depend on the assistant module; a test checks it matches. */
@@ -112,38 +132,52 @@ export const ASSISTANT_HELP_EN =
   "I am your Unseen assistant. Just tell me what you want. For example: read this photo for me, find a circuit diagram, teach me hyperbolas, what is the highest point, plot y equals x squared, draw a triangle with sides 3, 4 and 5, next point, where am I, what homework do I have, speak slower, lower the pitch, continue where I left off, or join a class.";
 
 const ENGLISH_GRAMMAR = /\b(a|an|the|that|this|with|its|is|are|was|has|have|of|it|in|to|for|from|which|when)\b/i;
-const cache = new Map<LanguagePack, [RegExp, (...g: string[]) => string][]>();
+const ready = new Map<SpeechLanguage, Ready>();
 
-/** Rewrite the engine's English speech into a language. English, and text already in that script, come back unchanged. */
+function fill(templates: readonly Template[], text: string): string | null {
+  for (const [re, f] of templates) {
+    const m = re.exec(text);
+    if (m) return f(...m.slice(1));
+  }
+  return null;
+}
+
+/**
+ * One sentence in a language. A sentence of the engine's own becomes the pack's; in pure math ("y
+ * equals x squared") the words are swapped. Any other English sentence stays whole, to its last
+ * comma: half translated speech is harder to follow and would be read with the wrong voice.
+ */
+function translateSentence(sentence: string, p: LanguagePack, { sentences, phrases }: Ready): string {
+  const local = fill(sentences, sentence.replace(/\.$/, ""));
+  if (local !== null) return sentence.endsWith(".") && !/[.?!۔।]$/.test(local) ? local + p.stop : local;
+  if (ENGLISH_GRAMMAR.test(sentence) || p.script?.test(sentence)) return sentence;
+  const swapped = phrases
+    .reduce((s, [re, f]) => s.replace(re, f), sentence)
+    .replace(/\b[A-Za-z]+\b/g, (w) => (Object.hasOwn(p.words, w.toLowerCase()) ? p.words[w.toLowerCase()]! : w));
+  // The language's full stop and comma, but never inside a number such as 2.5.
+  return swapped === sentence ? sentence : swapped.replace(/\.(?!\d)/g, p.stop).replace(/,(?!\d)/g, p.comma);
+}
+
+/** Rewrite the engine's English speech into a language. English, and what no table knows, come back unchanged. */
 export function translateSpeech(text: string, language: SpeechLanguage): string {
   if (language === "en") return text;
   const p = LANGUAGE_PACKS[language];
   const t = text.trim();
-  if (!t || p.script?.test(t)) return text;
+  if (p === URDU && t === ASSISTANT_HELP_EN) return ASSISTANT_HELP_URDU;
+  const parts = t.split(/(?<=[.?!])\s+/);
   // The assistant's and voice control's own replies: used when every sentence is a known one.
-  if (p.replies) {
-    if (p === URDU && t === ASSISTANT_HELP_EN) return ASSISTANT_HELP_URDU;
-    const parts = t.split(/(?<=[.?!])\s+/).map((x) => p.replies!(x));
-    if (parts.every((x) => x !== null)) return parts.join(" ");
+  const replies = parts.map((x) => p.replies?.(x) ?? null);
+  if (replies.every((x) => x !== null)) return replies.join(" ");
+  if (!ready.has(language)) ready.set(language, prepare(language));
+  const r = ready.get(language)!;
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const pair = i + 1 < parts.length ? fill(r.pairs, `${parts[i]} ${parts[i + 1]}`) : null;
+    if (pair !== null) i++;
+    out.push(pair ?? translateSentence(parts[i]!, p, r));
   }
-  if (!cache.has(p)) cache.set(p, sentences(p));
-  for (const [re, f] of cache.get(p)!) {
-    const m = re.exec(t);
-    if (m) return f(...m.slice(1));
-  }
-  const num = (x: string) => x.replace(/^minus /, `${p.minus} `).replace(/^-(?=\d)/, `${p.minus} `);
-  let out = t.replace(WALK, p.s.walk);
-  out = out.replace(new RegExp(`x runs from ${N} to ${N}, y from ${N} to ${N}\\.`, "g"), (_, a, b, c, d) => p.s.range(num(a), num(b), num(c), num(d)));
-  out = out.replace(/(\d+) landmarks\. Press L to visit them\./g, (_, n) => p.s.landmarks(n));
-  for (const [en, local] of p.phrases) out = out.replace(new RegExp(`\\b${en}\\b`, "g"), local);
-  // Swap math words only in sentences that are pure math ("y equals x squared"). A real English
-  // sentence ("A parabola that opens upward") stays whole: half translated speech is harder to follow.
-  out = out
-    .split(/(?<=[.?!])\s+/)
-    .map((sentence) => (ENGLISH_GRAMMAR.test(sentence) ? sentence : sentence.replace(/\b[A-Za-z]+\b/g, (w) => p.words[w.toLowerCase()] ?? w)))
-    .join(" ");
-  // The language's full stop and comma, but never inside a number such as 2.5.
-  return out.replace(/\.(?!\d)/g, p.stop).replace(/,(?!\d)/g, p.comma);
+  const local = out.join(" ");
+  return local === parts.join(" ") ? text : local;
 }
 
 /** Rewrite the engine's English speech into Urdu (ADR-039). */
@@ -180,7 +214,11 @@ export function speechFor(
 ): { text: string; lang: string; voice: SpeechSynthesisVoice | null; spokenText: string; code: SpeechLanguage } {
   if (language === "en") return { text, lang: "en-US", voice: null, spokenText: text, code: "en" };
   const local = translateSpeech(text, language);
-  if (local === text) return { text, lang: "en-US", voice: null, spokenText: text, code: "en" };
   const voice = speechVoice(language);
+  if (local === text) {
+    // Nothing to translate: already in the language (its script tells), or English that no table knows.
+    if (!LANGUAGE_PACKS[language].script?.test(text)) return { text, lang: "en-US", voice: null, spokenText: text, code: "en" };
+    return { text, lang: voice?.lang ?? SPEECH_LANGUAGES.find((l) => l.id === language)!.bcp47, voice, spokenText: text, code: language };
+  }
   return voice ? { text: local, lang: voice.lang, voice, spokenText: local, code: language } : { text: local, lang: "en-US", voice: null, spokenText: text, code: language };
 }

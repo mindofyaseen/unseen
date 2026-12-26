@@ -5,9 +5,12 @@ import type { NextConfig } from "next";
  * connect-src allows the Amplify backend (its own *.amplify.app host), S3 presigned uploads and
  * AppSync Events (HTTPS and WebSocket) on amazonaws.com.
  */
+// React's development build needs eval for its debugging tools; production never allows it.
+const devEval = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${devEval}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.amazonaws.com",
   "media-src 'self' blob: https://*.amazonaws.com",

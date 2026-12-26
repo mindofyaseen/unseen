@@ -1,0 +1,288 @@
+/* The teacher workspace: a narrow section list beside a wider work area, calm paper, destructive
+   actions in their own part of each section, never beside the daily ones. */
+.layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px 48px;
+  margin-top: 32px;
+  align-items: start;
+}
+.nav ul {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:global(:root[data-bar="over"]) .nav ul {
+  top: calc(16px + var(--header));
+}
+.nav button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 400 17px/24px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 transparent;
+  transition: box-shadow 120ms ease-out;
+}
+/* The current section gains its underline in 120 ms (Motion Guide, list and detail). */
+.nav button[aria-current] {
+  font-weight: 700;
+  box-shadow: inset 2px 0 0 var(--link);
+}
+.work {
+  min-width: 0;
+}
+.stack {
+  display: grid;
+  gap: 18px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.form {
+  display: grid;
+  gap: 14px;
+  max-width: 34rem;
+}
+.switch {
+  display: flex;
+  gap: 4px;
+}
+.switch button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 400 16px/22px var(--font-sans);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 var(--link);
+  transition: box-shadow 120ms ease-out;
+}
+.switch button[aria-pressed="true"] {
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--link);
+}
+.apart {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule);
+}
+.phrase {
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  user-select: all;
+}
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--link);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: grid;
+  gap: 6px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  align-items: start;
+}
+.preview {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+.fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  min-width: 0;
+}
+.fieldset legend {
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+}
+.targets {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+.targets li[data-problem] {
+  padding-left: 8px;
+  border-left: 2px solid var(--error-mark);
+}
+.problem {
+  color: var(--fg);
+}
+.code {
+  font: 400 28px/36px var(--font-mono);
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+.liveCode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+}
+/* What the class sees, named apart from a draft (Motion Guide "Show this diagram to the class"). */
+.shared {
+  padding-left: 12px;
+  box-shadow: inset 2px 0 0 var(--link);
+}
+.value {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 8px 12px;
+}
+.value input[type="number"] {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+/* The class as still cards, the film's class grid on paper: a changed card gets a short margin mark
+   (100 ms); cards never move. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 0 var(--rule);
+  animation: mark 100ms ease-out;
+}
+.grid li[data-kind="found"] {
+  box-shadow: inset 3px 0 0 var(--ready-mark);
+}
+.grid li[data-kind="help"] {
+  box-shadow: inset 3px 0 0 var(--warm);
+}
+.grid li[data-kind="left"] {
+  color: var(--fg-muted);
+}
+.grid time {
+  color: var(--fg-muted);
+  font: 400 13px/18px var(--font-mono);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 32px;
+  align-items: end;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.table caption {
+  margin-bottom: 8px;
+  text-align: left;
+}
+.table th,
+.table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.table td {
+  font-family: var(--font-mono);
+}
+/* A changed total gains a short underline (Motion Guide "Build a test", 100 ms). */
+.total {
+  font: 400 17px/26px var(--font-mono);
+  text-decoration: underline;
+  text-decoration-color: var(--link);
+  text-underline-offset: 5px;
+  animation: mark 100ms ease-out;
+}
+.sub,
+.replay {
+  display: grid;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rule);
+}
+@keyframes mark {
+  from {
+    opacity: 0.4;
+  }
+}
+@media (max-width: 1023px) {
+  .builder,
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .value {
+    grid-template-columns: minmax(0, 1fr) 6rem;
+  }
+  .value input[type="range"] {
+    grid-column: 1 / -1;
+  }
+}

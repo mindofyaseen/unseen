@@ -1,0 +1,304 @@
+.main {
+  position: relative;
+  z-index: 1;
+  max-width: calc(var(--content) + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding: 40px var(--page-margin) 96px;
+}
+.eyebrow {
+  color: var(--link);
+  font: 400 15px/22px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.title {
+  margin-top: 16px;
+  font: 400 48px/54px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.lede {
+  margin-top: 12px;
+  max-width: 34rem;
+  font-size: 20px;
+  line-height: 31px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: start;
+  margin-top: 40px;
+}
+.figure {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 12px;
+}
+:global(:root[data-bar="over"]) .figure {
+  top: calc(24px + var(--header));
+}
+.side {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.block {
+  display: grid;
+  gap: 12px;
+}
+.sub {
+  padding: 0;
+  font: 400 24px/30px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.meaning {
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.choose {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choose legend {
+  margin-bottom: 8px;
+}
+/* Each challenge says what to find and how long; the picked one carries a 2 px rule. */
+.card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 100ms ease;
+}
+.card[data-picked] {
+  border-color: var(--link);
+  box-shadow: inset 0 0 0 1px var(--link);
+}
+.card input {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  accent-color: var(--link);
+}
+.cardText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cardText span {
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--link);
+}
+.time {
+  font-size: 22px;
+  line-height: 30px;
+}
+/* Lock my guess gets its own row, away from the movement buttons. */
+.lockRow {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.lockRow :global(.btn) {
+  width: 100%;
+}
+.result {
+  display: grid;
+  gap: 10px;
+}
+.score {
+  font: 400 44px/50px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.hint {
+  padding-left: 12px;
+  border-left: 2px solid var(--link);
+}
+.score:focus-visible {
+  outline-offset: 6px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 22px;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.keyDiamond {
+  width: 10px;
+  height: 10px;
+  background: var(--fg);
+  transform: rotate(45deg);
+}
+.keyDash {
+  width: 22px;
+  border-top: 2px dashed var(--fg);
+}
+.keyLine {
+  width: 22px;
+  border-top: 3px solid var(--link);
+}
+.keyRing {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--fg);
+  border-radius: 50%;
+}
+.keys summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.keys ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 16px;
+  line-height: 26px;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.stats div {
+  display: grid;
+}
+.stats dt {
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+.stats dd {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+}
+/* Blackout: a truly black screen. The page behind is not drawn at all, so nothing of it can be seen,
+   reached with Tab or read out; only its live regions go on speaking. */
+:global(body):has(.blackout) {
+  visibility: hidden;
+}
+:global(body):has(.blackout) :global([aria-live]),
+.blackout {
+  visibility: visible;
+}
+.blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 16px;
+  padding: 24px;
+  background: #000;
+  color: #8a8a8a;
+}
+/* The dark is the touch pad: its left and right edges are the edges of the hidden graph. */
+.blackField {
+  display: grid;
+  place-items: center;
+  margin-inline: -24px;
+  padding: 24px;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+}
+.blackField:focus-visible {
+  outline: 2px solid #8a8a8a;
+  outline-offset: -6px;
+  box-shadow: none;
+}
+.blackRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.blackBtn {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid #3a3a3a;
+  border-radius: 12px;
+  background: #000;
+  color: #8a8a8a;
+  font: 700 16px/22px var(--font-sans);
+  cursor: pointer;
+}
+.blackBtn:focus-visible {
+  outline: 3px solid #b4c0ff;
+  box-shadow: 0 0 0 2px #000;
+}
+.blackBtn:disabled {
+  color: #6f6f6f;
+  cursor: default;
+}
+
+@media (max-width: 999px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .figure {
+    position: static;
+  }
+}
+@media (max-width: 767px) {
+  .main {
+    padding-top: 24px;
+  }
+  .title {
+    font-size: 34px;
+    line-height: 40px;
+  }
+  .lede {
+    font-size: 18px;
+    line-height: 28px;
+  }
+}
+/* On a phone Lock my guess keeps a row of its own, away from the others. */
+@media (max-width: 599px) {
+  .blackBtn {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+  .blackBtn:first-child {
+    flex-basis: 100%;
+  }
+}

@@ -2,70 +2,84 @@ import "server-only";
 import { TOPICS } from "@unseen/curriculum";
 import { DEFAULT_VOICE, buildTour, presets } from "@unseen/engine";
 import { query } from "./db";
-import { LIMITS, hit } from "./guard";
-import { loadTrustedDoc, type DocSource } from "./sources";
-import { speakUrl } from "./speech";
+import { describe } from "./errors";
+import { LIMITS, hit, windowStart } from "./guard";
+import { libraryDoc } from "./sources";
+import { hasAudio, inLanes, learnStored, speakUrl } from "./speech";
 
 /**
  * Maintenance (ADR-023), run by the first two health pings (F23) of each day:
  * 1. `cleanup_expired()` deletes data past its retention period.
- * 2. Tours of trusted diagrams (built-in examples, published library diagrams and, later,
- *    curriculum topics) are narrated ahead of time in the default voice, so a student's first
- *    play is instant. Bounded by a time budget and by the global daily Polly cap.
+ * 2. Tours of trusted diagrams (built-in examples, curriculum topics and the newest published library
+ *    diagrams) are narrated ahead of time in the default voice, so a student's first play is instant.
+ *    Bounded by the time of the ping and by the global daily Polly cap.
  */
+
+type Counts = Record<string, number>;
 
 export interface MaintenanceReport {
   ran: boolean;
-  cleanup?: Record<string, number> | null;
+  cleanup?: Counts | null;
   prewarm?: { sources: number; steps: number; made: number; complete: boolean };
 }
 
-async function prewarmSources(): Promise<DocSource[]> {
-  const out: DocSource[] = presets().map((p) => ({ kind: "preset", id: p.doc.id }));
-  const { rows } = await query<{ id: string }>(
-    `select id from public.diagrams where status = 'published' order by updated_at desc limit 40`,
-  );
-  out.push(...rows.map((r) => ({ kind: "library" as const, id: r.id })));
-  out.push(...TOPICS.map((t) => ({ kind: "topic" as const, id: t.id })));
-  return out;
+/** One cleanup stops by itself after 5 seconds. */
+const CLEANUP_MS = 6_000;
+
+/** Deletes in rounds while rows are left and there is time. The alarm "retention" watches the log line `cleanup failed`. */
+async function cleanUp(until: number): Promise<Counts | null> {
+  const sum: Counts = {};
+  try {
+    do {
+      const { rows } = await query<{ result: Counts }>(`select public.cleanup_expired() as result`);
+      const { more = 0, ...deleted } = rows[0]!.result;
+      for (const [name, n] of Object.entries(deleted)) sum[name] = (sum[name] ?? 0) + n;
+      sum.more = more;
+    } while (sum.more && Date.now() + CLEANUP_MS < until);
+    return sum;
+  } catch (error) {
+    console.error(JSON.stringify({ msg: "cleanup failed", ...describe(error) }));
+    return null;
+  }
 }
 
-/** Narrate tours of trusted diagrams in the default voice until the budget runs out. */
-export async function prewarmTours(budgetMs: number): Promise<NonNullable<MaintenanceReport["prewarm"]>> {
-  const until = Date.now() + budgetMs;
-  const sources = await prewarmSources();
-  let steps = 0;
+/** Narrates the tours that have no audio yet, until the time or the day's Polly cap runs out. */
+export async function prewarmTours(until: number): Promise<NonNullable<MaintenanceReport["prewarm"]>> {
+  const [{ rows }] = await Promise.all([
+    query<{ doc: unknown }>(`select doc from public.diagrams where status = 'published' order by updated_at desc limit 40`),
+    learnStored(until),
+  ]);
+  const docs = [...presets().map((p) => p.doc), ...TOPICS.map((t) => t.doc), ...rows.flatMap((r) => libraryDoc(r.doc) ?? [])];
+  const steps = docs.flatMap((doc) => buildTour(doc).map((step) => step.text));
+  const missing = [...new Set(steps)].filter((text) => !hasAudio(text, DEFAULT_VOICE));
   let made = 0;
-  for (const source of sources) {
-    const loaded = await loadTrustedDoc(source).catch(() => null);
-    if (!loaded) continue;
-    for (const step of buildTour(loaded.doc, { title: loaded.title })) {
-      const left = until - Date.now();
-      if (left < 1500) return { sources: sources.length, steps, made, complete: false };
-      const r = await speakUrl(step.text, DEFAULT_VOICE, Math.min(left, 8000), { marks: true });
-      if (!r) return { sources: sources.length, steps, made, complete: false }; // cap reached or Polly down
-      steps++;
-      if (r.made) made++;
-    }
-  }
-  return { sources: sources.length, steps, made, complete: true };
+  const complete = await inLanes(missing, async (text) => {
+    const r = await speakUrl(text, DEFAULT_VOICE, { within: Math.min(8_000, until - Date.now()), marks: true });
+    if (r?.made) made++;
+    return r !== null;
+  });
+  return { sources: docs.length, steps: steps.length, made, complete };
 }
+
+/** The last day this server instance has nothing left to do for. */
+let doneFor = 0;
 
 /** Run the daily jobs if they have not run today. Never throws. */
-export async function dailyMaintenance(budgetMs = 12_000): Promise<MaintenanceReport> {
+export async function dailyMaintenance(until: number): Promise<MaintenanceReport> {
+  const today = windowStart(new Date(), 86_400).getTime();
+  if (doneFor === today) return { ran: false };
   try {
     const { allowed } = await hit("global", LIMITS.maintenanceDaily);
-    if (!allowed) return { ran: false };
-    const { rows } = await query<{ result: Record<string, number> }>(`select public.cleanup_expired() as result`).catch((error: unknown) => {
-      console.error(JSON.stringify({ msg: "cleanup failed", error: String(error).slice(0, 200) }));
-      return { rows: [] as { result: Record<string, number> }[] };
-    });
-    const cleanup = rows[0]?.result ?? null;
-    const prewarm = await prewarmTours(budgetMs);
+    if (!allowed) {
+      doneFor = today;
+      return { ran: false };
+    }
+    const cleanup = await cleanUp(until);
+    const prewarm = await prewarmTours(until);
     console.log(JSON.stringify({ msg: "daily maintenance", cleanup, prewarm }));
     return { ran: true, cleanup, prewarm };
   } catch (error) {
-    console.error(JSON.stringify({ msg: "maintenance failed", error: String(error).slice(0, 200) }));
+    console.error(JSON.stringify({ msg: "maintenance failed", ...describe(error) }));
     return { ran: false };
   }
 }

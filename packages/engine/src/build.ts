@@ -2,7 +2,8 @@ import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type Vec2 } from 
 import { circuitLandmarks, solveCircuit, speakQuantity } from "./circuit";
 import { docFromEquations } from "./equation";
 import { tryCompileExpr } from "./expr";
-import { polygonLandmarks } from "./shapes";
+import { withDigits } from "./numbers";
+import { polygonLandmarks, withArticle } from "./shapes";
 
 /**
  * Draw by ear (product review idea B). A student describes a diagram in words and the engine
@@ -24,27 +25,48 @@ export type BuildResult = { ok: true; doc: TactileDoc; say: string } | { ok: fal
 
 export const BUILD_LIMITS = { exprLength: 120, maxVolts: 1000, maxOhms: 1e7, maxResistors: 6, maxSide: 1000 } as const;
 
-const NUMBER_WORDS: Record<string, number> = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
-};
-
-/** Lower case, number words as digits ("one hundred" is 100, "two point five" is 2.5), symbols kept. */
-function normalize(raw: string): string {
-  let t = ` ${raw.toLowerCase().replace(/[,;!?]/g, " ").replace(/\s+/g, " ")} `;
-  // "two hundred" is 200, but "three 100 ohm resistors" is three resistors.
-  t = t.replace(/\b([a-z]+|\d+) hundred\b/g, (m, a: string) => {
-    const v = /^\d+$/.test(a) ? Number(a) : NUMBER_WORDS[a];
-    return v === undefined ? m : String(v * 100);
-  });
-  t = t.replace(/\b([a-z]+)\b/g, (w) => (w in NUMBER_WORDS ? String(NUMBER_WORDS[w]) : w));
-  t = t.replace(/\b(\d+) (\d)\b/g, (m, a: string, b: string) => (Number(a) >= 20 && Number(a) % 10 === 0 ? String(Number(a) + Number(b)) : m));
-  t = t.replace(/\b(\d+) point (\d+)\b/g, "$1.$2");
-  return t.replace(/\s+/g, " ").trim();
-}
+/** Lower case, number words as digits, commas as words of their own. */
+const normalize = (raw: string) => withDigits(raw.toLowerCase().replace(/[;!?]/g, " ").replace(/,(?!\d{3})/g, " , ")).trim();
 
 const nums = (s: string) => [...s.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+
+/**
+ * The resistors a phrase names: "100, 200 and 300 ohm", "three 100 ohm resistors", "two resistors of
+ * 50 ohms each". Null when a count has no value to go with it: a value is never made up.
+ */
+function readOhms(phrase: string): number[] | null {
+  const words = phrase.replace(/(\d)\s*(k|ohms?)\b/g, "$1 $2").split(/\s+/);
+  const out: number[] = [];
+  let count: number | null = null; // "two resistors", still waiting for its value
+  let run: number[] = []; // the numbers since the last word that is not part of a list
+  let listed = true; // a comma or "and" before the newest number
+  for (const [i, w] of words.entries()) {
+    if (/^\d/.test(w)) {
+      run.push(Number(w));
+      if (run.length > 1 && !/^(,|and|an?)$/.test(words[i - 1]!)) listed = false;
+    } else if (/^(k|kilo|kilohms?)$/.test(w) && run.length) {
+      run[run.length - 1]! *= 1000;
+      if (words[i + 1]?.startsWith("ohm")) continue;
+    }
+    if (/^(k|kilo|kilohms?|ohms?)$/.test(w) && run.length) {
+      // "three 100 ohm": a count and its value. "100 200 and 300 ohm": a list said without a comma.
+      const values = run.length === 2 && !listed && Number.isInteger(run[0]) && run[0]! <= BUILD_LIMITS.maxResistors ? Array.from({ length: run[0]! }, () => run[1]!) : run;
+      if (count !== null && values.length === 1) out.push(...Array.from({ length: count }, () => values[0]!));
+      else if (count !== null && values.length !== count) return null;
+      else out.push(...values);
+      count = null;
+      run = [];
+      listed = true;
+    } else if (/^resistors?$/.test(w) && run.length) {
+      count = run.pop()!;
+      run = [];
+    } else if (!/^\d|^(,|and|an?)$/.test(w)) {
+      run = [];
+      listed = true;
+    }
+  }
+  return count === null && out.length && out.every((r) => r > 0) ? out : null;
+}
 
 /** Turn spoken maths ("x squared minus 4 x plus 3") into the engine's syntax ("x^2 - 4x + 3"). */
 export function spokenToExpr(spoken: string): string {
@@ -94,16 +116,9 @@ export function parseBuild(raw: string): BuildSpec | null {
   // A circuit: a battery and one or more resistors, in series unless the phrase says parallel.
   if (/\b(circuit|resistors?|battery)\b/.test(t)) {
     const volt = /(\d+(?:\.\d+)?)\s*(?:v|volts?)\b/.exec(t);
-    if (!volt) return null;
-    const rest = t.slice(0, volt.index) + " " + t.slice(volt.index + volt[0].length);
-    const scaled = rest.replace(/(\d+(?:\.\d+)?)\s*(?:k|kilo)\s*(?:ohms?|Ω)?/g, (_, n: string) => ` ${Number(n) * 1000} ohm `);
-    const after = scaled.slice(Math.max(0, scaled.search(/\b(resistors?|ohms?)\b/) - 40));
-    let ohms = nums(after.replace(/\b\d+ (?:volts?|v)\b/g, ""));
-    // "three 100 ohm resistors": a count followed by one value.
-    const count = /\b(\d) (\d+(?:\.\d+)?) ?ohms? resistors\b/.exec(scaled) ?? /\b(\d) resistors? of (\d+(?:\.\d+)?) ?ohms? each\b/.exec(scaled);
-    if (count) ohms = Array.from({ length: Number(count[1]) }, () => Number(count[2]));
-    ohms = ohms.filter((r) => r > 0);
-    if (ohms.length === 0 || ohms.length > BUILD_LIMITS.maxResistors) return null;
+    if (!volt || /\bbatteries\b/.test(t)) return null;
+    const ohms = readOhms(`${t.slice(0, volt.index)} battery ${t.slice(volt.index + volt[0].length)}`);
+    if (!ohms || ohms.length > BUILD_LIMITS.maxResistors) return null;
     return { kind: "circuit", volts: Number(volt[1]), ohms, layout: /\bparallel\b/.test(t) ? "parallel" : "series" };
   }
 
@@ -231,12 +246,12 @@ function buildTriangle(sides: [number, number, number]): BuildResult {
     space: { dimensions: 2, x: { min: Math.min(...xs) - pad, max: Math.max(...xs) + pad, label: "x" }, y: { min: -pad, max: top + pad, label: "y" } },
     elements: [{ id: "tri", type: "polygon", points, label: "triangle ABC" }],
     landmarks,
-    narration: { summary: `A ${measures.kind} with sides ${list(measures.sides.map(said))}.`, tour: [] },
+    narration: { summary: `A triangle, ${measures.kind.replace(/ triangle$/, "")}, with sides ${list(measures.sides.map(said))}.`, tour: [] },
   });
   return {
     ok: true,
     doc,
-    say: `Built a ${measures.kind} with sides ${list(measures.sides.map(said))}. Its angles are ${list(measures.angles.map((a) => `${said(a)} degrees`))}, and its area is ${said(measures.area)}. Opening it to explore.`,
+    say: `Built ${withArticle(measures.kind)} with sides ${list(measures.sides.map(said))}. Its angles are ${list(measures.angles.map((a) => `${said(a)} degrees`))}, and its area is ${said(measures.area)}. Opening it to explore.`,
   };
 }
 

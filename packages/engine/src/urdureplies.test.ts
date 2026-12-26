@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ASSISTANT_HELP, ASSISTANT_LINES } from "./assistant";
 import { SOUND_CHANGES } from "./soundprofile";
 import { ASSISTANT_HELP_EN, toUrdu, translateSpeech } from "./urdu";
-import { ASSISTANT_HELP_URDU, URDU_PAGE_NAMES } from "./urdureplies";
+import { ASSISTANT_HELP_URDU, URDU_PAGE_NAMES, urduReply } from "./urdureplies";
 import { VOICE_CHANGES, VOICE_ROUTES, confirmAction } from "./voicecommands";
+import { languageOfChange } from "./voices";
 
 const urduScript = /[\u0600-\u06FF]/;
 const latinWords = /\b[A-Za-z]{3,}\b/;
@@ -22,6 +23,10 @@ describe("assistant and voice replies in Urdu (ADR-062)", () => {
     }
   });
 
+  it("knows only whole sentences of its table", () => {
+    for (const s of ["constructor", "toString", "Opening constructor.", "__proto__"]) expect(urduReply(s), s).toBeNull();
+  });
+
   it("names every page in Urdu when opening it", () => {
     for (const r of VOICE_ROUTES) {
       expect(URDU_PAGE_NAMES[r.label], r.label).toBeDefined();
@@ -31,7 +36,15 @@ describe("assistant and voice replies in Urdu (ADR-062)", () => {
 
   it("confirms every sound and voice change in Urdu", () => {
     for (const change of SOUND_CHANGES) expect(toUrdu(confirmAction({ kind: "setSound", change })), change).toMatch(urduScript);
-    for (const change of VOICE_CHANGES) expect(toUrdu(confirmAction({ kind: "setVoice", change })), change).toMatch(urduScript);
+    for (const change of VOICE_CHANGES) {
+      // A change of language is confirmed in the new language, any other one in Urdu.
+      const language = languageOfChange(change) ?? "ur";
+      const said = translateSpeech(confirmAction({ kind: "setVoice", change }), language);
+      if (language === "en") expect(said).toBe("Speaking English.");
+      else expect(said, change).not.toMatch(/speaking|speed|setting/i);
+    }
+    // "Speaking Hindi." is no promise to speak Urdu.
+    expect(toUrdu("Speaking Hindi.")).toBe("Speaking Hindi.");
     expect(toUrdu(confirmAction({ kind: "askTutor", question: "x" }))).toBe("ٹیوٹر سے پوچھ رہے ہیں۔");
   });
 

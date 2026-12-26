@@ -74,6 +74,8 @@ const URDU_PAGES: [string[], string][] = [
   [["استاد", "ٹیچر"], "teacher"],
   [["ہوم ورک", "گھر کا کام"], "homework"],
   [["آواز", "آواز کی ترتیبات"], "voice"],
+  [["آف لائن", "محفوظ سبق"], "offline"],
+  [["رازداری", "پرائیویسی"], "privacy"],
 ];
 
 /** Roman Urdu phrases (already normalized: lower case, a to z) and the English phrase they mean. */
@@ -105,7 +107,7 @@ const ROMAN: [string[], string][] = [
   [["tez bolo", "jaldi bolo"], "speak faster"],
 ];
 
-const ROMAN_PAGES: Record<string, string> = { kitab: "book", tasveer: "photo", tasvir: "photo", sabaq: "learn", asbaq: "learn", "meri class": "my class", awaz: "voice", aawaz: "voice" };
+const ROMAN_PAGES = new Map(Object.entries({ kitab: "book", tasveer: "photo", tasvir: "photo", sabaq: "learn", asbaq: "learn", "meri class": "my class", awaz: "voice", aawaz: "voice" }));
 
 const urduTable = new Map<string, string>();
 for (const [phrases, en] of URDU) for (const p of phrases) urduTable.set(normalizeUrdu(p), en);
@@ -142,7 +144,7 @@ export function fromUrdu(raw: string, normalized: string): string | null {
   const hit = romanTable.get(t);
   if (hit) return hit;
   const open = /^(.+?) (kholo|kholen|par jao|pe jao|mein jao|dikhao)$/.exec(t);
-  if (open) return `open ${ROMAN_PAGES[open[1]!] ?? open[1]}`;
+  if (open) return `open ${ROMAN_PAGES.get(open[1]!) ?? open[1]}`;
   const teach = /^(.+?) (parhao|parhaen|sikhao|sikhaen|parhna hai|seekhna hai|ka sabaq)$/.exec(t);
   if (teach) return `teach me ${teach[1]}`;
   const ask = /^(tutor se (poocho|pucho|poochen)|sawal) (.+)$/.exec(t);

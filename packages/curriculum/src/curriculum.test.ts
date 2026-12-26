@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTour, functionOf, gradeHomework } from "@unseen/engine";
+import { Explorer, buildTour, functionOf, gradeHomework, normalizedDistance } from "@unseen/engine";
 import type { HomeworkAnswer } from "@unseen/engine";
 import { LEVELS, SUBJECTS, TOPICS, TOPIC_ID, curriculumTree, levelFromPhrase, matchTopic, matchTopics, topicById } from "./index";
 
@@ -10,6 +10,29 @@ describe("curriculum invariants", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(TOPIC_ID);
     for (const t of TOPICS) expect(t.doc.id).toBe(t.id);
+  });
+
+  it("speaks of the place the point stands at, once, wherever L goes along a curve", () => {
+    for (const { doc } of TOPICS) {
+      const e = new Explorer(doc);
+      let said = "";
+      e.on("speech", (s) => (said = s.text));
+      for (let curve = 0; e.currentMode === "trace" && curve < doc.elements.filter((el) => el.type === "function").length; curve++) {
+        const round = new Map<string, [number, number]>();
+        for (let i = 0; i < 60; i++) {
+          e.command({ type: "nextLandmark" });
+          const here = e.position;
+          if (round.has(said)) break;
+          const told = e.landmarks.filter((l) => l.say && said.includes(l.say.replace(/\.$/, "")));
+          const off = told.length > 0 && told.every((l) => normalizedDistance(l.at, here, doc.space) > 0.01);
+          expect(off, `${doc.id}: "${said}" at ${here}`).toBe(false);
+          const again = [...round].find(([, p]) => normalizedDistance(p, here, doc.space) < 0.005);
+          expect(again, `${doc.id}: "${said}" after "${again?.[0]}"`).toBeUndefined();
+          round.set(said, here);
+        }
+        e.command({ type: "nextElement" });
+      }
+    }
   });
 
   it("covers every level and every subject at each school level", () => {

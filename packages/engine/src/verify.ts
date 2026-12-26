@@ -1,8 +1,8 @@
-import type { Landmark, TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { deriveFunctionLandmarks, functionOf, paramScope } from "./analysis";
+import type { TactileDoc, Vec2 } from "@unseen/tactile-schema";
+import { functionOf, judgedLandmarks, paramScope, pointGroups, sameKind } from "./analysis";
 import { tryCompileExpr } from "./expr";
 import { shortedComponents } from "./questions";
-import { diagonal } from "./sonify";
+import { normalizedDistance } from "./sonify";
 
 /**
  * Deterministic verification of a Tactile document (layer 2 of ARCHITECTURE.md section 5.2).
@@ -22,12 +22,10 @@ export interface Check {
 export interface VerificationReport {
   checks: Check[];
   confidence: "high" | "medium" | "low";
-  /** Landmarks recomputed from the math that replace or extend what the model claimed. */
-  correctedLandmarks: Landmark[];
   summary: { pass: number; warn: number; fail: number };
 }
 
-const MATCH_TOLERANCE = 0.02; // fraction of the plot diagonal
+const MATCH_TOLERANCE = 0.02; // share of the plot's diagonal
 
 function inBounds([x, y]: Vec2, doc: TactileDoc, margin = 0.05): boolean {
   const { x: ax, y: ay } = doc.space;
@@ -77,30 +75,18 @@ function checkFunctions(doc: TactileDoc, checks: Check[]): void {
   }
 }
 
-const EXTREMA = new Set(["vertex", "min", "max"]);
-const sameKind = (a: string, b: string) => a === b || (EXTREMA.has(a) && EXTREMA.has(b));
-
-function checkLandmarks(doc: TactileDoc, checks: Check[]): Landmark[] {
-  const hasFunctions = doc.elements.some((e) => e.type === "function");
-  if (!hasFunctions) return [];
-  let derived: Landmark[];
-  try {
-    derived = deriveFunctionLandmarks(doc);
-  } catch {
-    return [];
-  }
-  const functionIds = new Set(doc.elements.filter((e) => e.type === "function").map((e) => e.id));
-  const claimed = doc.landmarks.filter((lm) => lm.on?.some((id) => functionIds.has(id)) && lm.kind !== "custom");
-  const diag = diagonal(doc.space);
+function checkLandmarks(doc: TactileDoc, checks: Check[]): void {
+  const claimed = judgedLandmarks(doc);
+  if (claimed.length === 0) return;
+  const computed = pointGroups(doc).flatMap((g) => g.points);
   for (const lm of claimed) {
-    const match = derived.find((d) => sameKind(d.kind, lm.kind) && Math.hypot(d.at[0] - lm.at[0], d.at[1] - lm.at[1]) <= diag * MATCH_TOLERANCE);
+    const match = computed.some((c) => sameKind(c.kind, lm.kind) && normalizedDistance(c.at, lm.at, doc.space) <= MATCH_TOLERANCE);
     checks.push(
       match
         ? { id: "landmark.match", status: "pass", message: `${lm.kind} at (${lm.at.join(", ")}) agrees with the math` }
         : { id: "landmark.mismatch", status: "warn", message: `Claimed ${lm.kind} at (${lm.at.join(", ")}) does not match the equation; replaced with computed landmarks` },
     );
   }
-  return derived;
 }
 
 function checkGeometry(doc: TactileDoc, checks: Check[]): void {
@@ -186,12 +172,12 @@ function checkCircuit(doc: TactileDoc, checks: Check[]): void {
 export function verifyTactileDoc(doc: TactileDoc): VerificationReport {
   const checks: Check[] = [];
   checkFunctions(doc, checks);
-  const correctedLandmarks = checkLandmarks(doc, checks);
+  checkLandmarks(doc, checks);
   checkGeometry(doc, checks);
   checkCircuit(doc, checks);
 
   const summary = { pass: 0, warn: 0, fail: 0 };
   for (const c of checks) summary[c.status]++;
   const confidence = summary.fail > 0 ? "low" : summary.warn > 0 ? "medium" : "high";
-  return { checks, confidence, correctedLandmarks, summary };
+  return { checks, confidence, summary };
 }

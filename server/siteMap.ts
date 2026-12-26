@@ -1,0 +1,92 @@
+import { topicById } from "@unseen/curriculum";
+import { speakable } from "@unseen/engine";
+import { PAGES } from "@/components/page/pages";
+
+/**
+ * What a page says about itself on arrival (ADR-022, POST /api/voices/page): its title, what it is for
+ * and what to do there. The title and the purpose come from the page's own entry in PAGES.
+ */
+
+/** The embedded player has no narrator, and Home has no entry in PAGES. */
+export type PageId = "home" | Exclude<keyof typeof PAGES, "embed">;
+
+/**
+ * What to do on each page, in order. Words in [brackets] are the name of a control: they are spoken
+ * without the brackets, and siteMap.test.ts looks for them on the page, so a new name on a button
+ * cannot leave a wrong one here.
+ */
+export const STEPS: Record<PageId, string[]> = {
+  home: ["Press [Hear this graph] to hear a curve. A higher sound is a higher point.", "The main menu opens every page."],
+  explore: [
+    "Choose a category and a diagram.",
+    "Press [Start exploring], then use the arrow keys or the buttons under the graph. Pitch is height, and left and right are in your ears.",
+    "Press L for the next key point, W for where am I and H for all keys.",
+    "[Touch copy] makes the diagram for Braille, print or a 3D printer.",
+  ],
+  challenge: [
+    "Check your headphones first, then choose a challenge. Each one says what to find.",
+    "Press [Start with the graph hidden] and move with the left and right arrow keys.",
+    "Press Space or [Lock my guess] when you think you are there.",
+  ],
+  equation: [
+    "Type up to four equations, for example y equals x squared minus 4 x plus 3.",
+    "Press [Make diagram]. It is exact and ready at once.",
+    "Press [Hear it in the sound explorer] to explore it.",
+  ],
+  photo: [
+    "Choose a clear photo of one graph or one circuit.",
+    "Press [Convert]. Reading and checking it take about 20 seconds.",
+    "Hear how sure Unseen is and what to check, then press [Open and hear].",
+  ],
+  pageLesson: [
+    "Choose a photo of a whole textbook page and press [Read the page].",
+    "[Next], [Repeat] and [Previous] move through its parts in reading order.",
+    "At a diagram, press [Convert this diagram] to hear it.",
+  ],
+  book: ["Choose a PDF, then the first and the last page you want to hear.", "Press [Read the pages], then [Play].", "[Download HTML] and [Download text] keep the book for later."],
+  surface: [
+    "Choose a surface, or type a rule for its height.",
+    "Press [Explore this surface] and walk with the arrow keys. A higher place has a higher sound.",
+    "Press Enter to hear which way is uphill, R for the whole row and C for the whole column.",
+  ],
+  learn: ["Go on with your last lesson, or choose a level and a subject.", "[Search topics] finds a topic by its name."],
+  topic: [
+    "Listen to the study text, then press [Start exploring] to hear the diagram.",
+    "Press [Mark as studied] when it is clear, then do the practice tasks. Each one has three hints.",
+  ],
+  studyClass: ["Type the class code and your first name, then press [Join the class].", "Your topics and your tests are listed here."],
+  test: [
+    "The time starts when you press [Start test] and does not stop. Press I to hear what is left.",
+    "Answer each task in its diagram. The last answer you save counts.",
+    "Press [Hand in] when you are done. When the time is up, your saved answers are handed in by themselves.",
+  ],
+  homework: ["Type the code your teacher gave you and your name.", "Press [Start exploring], find the answer by sound and mark it.", "Press [Submit]. You hear your result at once."],
+  join: ["Type the 6 digit code and your name, then press [Join class].", "Explore at your own pace. When your teacher changes a value, you hear the curve change.", "[I found it] and [I need help] tell your teacher."],
+  teacher: ["Sign in, or create an account.", "Homework, live classes, study classes and tests start from the diagrams in [My library].", "A diagram stays private until you press [Publish]."],
+  library: ["Type what you are looking for and press [Search].", "Open a result to explore it by sound."],
+  voice: ["Choose who speaks: Unseen, or your own screen reader.", "Choose a voice, a style and a speed, then press [Try my choice].", "[How diagrams sound] changes the sound of the graphs."],
+  impact: ["Each number says what it counts and for which time.", "Press [Hear this chart] to listen to a chart. Every chart also has a table."],
+  offline: ["The lists say what works on this device now, what needs a download and what needs a connection.", "[Remove offline copy] frees the space of a saved lesson."],
+  privacy: ["For everything you share, it says who sees it, what it is for and how it goes away."],
+};
+
+/** Two pages have an address of their own for each topic and each test. */
+const TOPIC = /^\/learn\/([a-z0-9-]+)$/;
+const TEST = /^\/learn\/class\/test\/[\w-]+$/;
+
+export function pageOf(path: string): PageId | null {
+  if (path === "/") return "home";
+  if (TEST.test(path)) return "test";
+  const id = (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((p) => PAGES[p].href === path);
+  if (id && id !== "embed") return id;
+  return topicById(TOPIC.exec(path)?.[1] ?? "") ? "topic" : null;
+}
+
+/** The words for one address, or null when there is no such page. */
+export function pageSummary(path: string): string | null {
+  const id = pageOf(path);
+  if (!id) return null;
+  const topic = id === "topic" ? topicById(TOPIC.exec(path)![1]!) : undefined;
+  const intro = id === "home" ? ["Unseen.", "A website for blind students. It turns graphs into sound, Braille and 3D prints."] : [`${topic ? speakable(topic.title) : PAGES[id].title}.`, PAGES[id].purpose];
+  return [...intro, ...STEPS[id], "Press V to give a voice command, or say help."].join(" ").replace(/[[\]]/g, "");
+}

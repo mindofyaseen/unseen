@@ -3,7 +3,7 @@
   "routes": {
     "/": { "p95": 1500 },
     "/learn": { "p95": 1500 },
-    "/reference/explore": { "p95": 1500 },
+    "/explore": { "p95": 1500 },
     "/book": { "p95": 1500 },
     "/api/voices": { "p95": 1200 },
     "/api/impact": { "p95": 1500 },

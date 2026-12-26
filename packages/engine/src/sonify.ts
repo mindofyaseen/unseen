@@ -44,14 +44,12 @@ export function frequencyToY(hz: number, space: Space, cfg: SonifyConfig = DEFAU
   return space.y.min + t * (space.y.max - space.y.min);
 }
 
-/** Diagonal of the visible plot, the yardstick for distances and scores. */
-export function diagonal(space: Space): number {
-  return Math.hypot(space.x.max - space.x.min, space.y.max - space.y.min);
-}
-
-/** Distance as a fraction of the plot diagonal. */
-export function normalizedDistance(a: Vec2, b: Vec2, space: Space): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]) / diagonal(space);
+/**
+ * Distance as a share of the plot's diagonal, the yardstick for reach and scores. Each axis counts
+ * against its own range, because minutes and counts per second cannot be added up.
+ */
+export function normalizedDistance(a: Vec2, b: Vec2, { x, y }: Space): number {
+  return Math.hypot((a[0] - b[0]) / (x.max - x.min), (a[1] - b[1]) / (y.max - y.min)) / Math.SQRT2;
 }
 
 /** Loudness of the "nearby curve" tone in free mode: 1 on the curve, fading to 0 at `reach`. */

@@ -38,6 +38,8 @@ export interface LanguagePack {
     already: string;
     range: (a: string, b: string, c: string, d: string) => string;
     landmarks: (n: string) => string;
+    oneLandmark: string;
+    passed: (n: string) => string;
   };
   /** The word read before a negative number. */
   minus: string;
@@ -79,6 +81,8 @@ export const HINDI: LanguagePack = {
     already: "यह पहले से यही है।",
     range: (a, b, c, d) => `x ${a} से ${b} तक, y ${c} से ${d} तक।`,
     landmarks: (n) => `${n} मुख्य बिंदु। उन पर जाने के लिए L दबाएँ।`,
+    oneLandmark: "1 मुख्य बिंदु। उस पर जाने के लिए L दबाएँ।",
+    passed: (n) => `${n} मुख्य बिंदुओं से गुज़रे`,
   },
   minus: "ऋण",
   phrases: [
@@ -126,6 +130,8 @@ export const ARABIC: LanguagePack = {
     already: "هذا هو الإعداد الحالي.",
     range: (a, b, c, d) => `x من ${a} إلى ${b}، y من ${c} إلى ${d}.`,
     landmarks: (n) => `${n} نقاط مهمة. اضغط L لزيارتها.`,
+    oneLandmark: "نقطة مهمة واحدة. اضغط L لزيارتها.",
+    passed: (n) => `مررت بـ ${n} نقاط مهمة`,
   },
   minus: "سالب",
   phrases: [
@@ -173,6 +179,8 @@ export const SPANISH: LanguagePack = {
     already: "Ya está así.",
     range: (a, b, c, d) => `x va de ${a} a ${b}, y de ${c} a ${d}.`,
     landmarks: (n) => `${n} puntos clave. Pulsa L para visitarlos.`,
+    oneLandmark: "1 punto clave. Pulsa L para visitarlo.",
+    passed: (n) => `Pasaste por ${n} puntos clave`,
   },
   minus: "menos",
   phrases: [
@@ -219,6 +227,8 @@ export const FRENCH: LanguagePack = {
     already: "C'est déjà le réglage.",
     range: (a, b, c, d) => `x va de ${a} à ${b}, y de ${c} à ${d}.`,
     landmarks: (n) => `${n} points clés. Appuie sur L pour les visiter.`,
+    oneLandmark: "1 point clé. Appuie sur L pour le visiter.",
+    passed: (n) => `${n} points clés passés`,
   },
   minus: "moins",
   phrases: [

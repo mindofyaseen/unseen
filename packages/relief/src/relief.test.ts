@@ -115,3 +115,14 @@ describe("closed rings (F31)", () => {
   });
 });
 
+describe("every preset as a print", () => {
+  it("is written, however many corners it has, at its true height", () => {
+    // The textures of the earth's layers have more corners than a function call takes as arguments.
+    const doc = presetById("preset-earth-layers")!.doc;
+    const { graphic } = layoutTactile(doc, { paper: "print-large" });
+    const { bytes, triangles, sizeMm } = pageToStl(graphic);
+    expect(triangles).toBeGreaterThan(50_000);
+    expect(bytes.byteLength).toBe(84 + 50 * triangles);
+    expect(sizeMm[2]).toBeCloseTo(readBinaryStl(bytes).vertices.reduce((top, v) => Math.max(top, v[2]), 0), 5);
+  });
+});

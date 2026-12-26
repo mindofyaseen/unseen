@@ -1,5 +1,6 @@
 import "server-only";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { z } from "zod";
 
 /**
  * LTI 1.3 launch (ADR-041): a teacher adds Unseen to Moodle, Canvas, Blackboard, Schoology or
@@ -10,28 +11,35 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
  * so the launch only proves the link came from a registered course and opens the lesson.
  */
 
-export interface LtiPlatform {
-  issuer: string;
-  clientId: string;
-  authUrl: string;
-  jwksUrl: string;
+const Platform = z.object({
+  issuer: z.string().min(1),
+  clientId: z.string().min(1),
+  authUrl: z.url({ protocol: /^https$/ }),
+  jwksUrl: z.url({ protocol: /^https$/ }),
   /** Allowed deployment ids; empty or missing allows any deployment of this client. */
-  deploymentIds?: string[];
-}
+  deploymentIds: z.array(z.string()).default([]),
+});
+export type LtiPlatform = z.infer<typeof Platform>;
 
 /** Registered platforms from the `LTI_PLATFORMS` variable (a JSON array). Public values, not secrets. */
 export function ltiPlatforms(raw = process.env.LTI_PLATFORMS): LtiPlatform[] {
   if (!raw) return [];
+  let list: unknown;
   try {
-    const list = JSON.parse(raw) as unknown;
-    if (!Array.isArray(list)) return [];
-    return list.filter(
-      (p): p is LtiPlatform =>
-        !!p && typeof p === "object" && ["issuer", "clientId", "authUrl", "jwksUrl"].every((k) => typeof (p as Record<string, unknown>)[k] === "string" && (k === "issuer" || k === "clientId" || String((p as Record<string, unknown>)[k]).startsWith("https://"))),
-    );
+    list = JSON.parse(raw);
   } catch {
+    list = null;
+  }
+  if (!Array.isArray(list)) {
+    console.error(JSON.stringify({ msg: "LTI_PLATFORMS is not a JSON array" }));
     return [];
   }
+  return list.flatMap((entry, index) => {
+    const parsed = Platform.safeParse(entry);
+    if (parsed.success) return [parsed.data];
+    console.error(JSON.stringify({ msg: "LTI_PLATFORMS entry ignored", index, fields: parsed.error.issues.map((i) => i.path.join(".")) }));
+    return [];
+  });
 }
 
 export function findPlatform(platforms: LtiPlatform[], issuer: string | null, clientId: string | null): LtiPlatform | null {
@@ -39,12 +47,20 @@ export function findPlatform(platforms: LtiPlatform[], issuer: string | null, cl
   return (clientId ? matches.find((p) => p.clientId === clientId) : matches.length === 1 ? matches[0] : undefined) ?? null;
 }
 
+/** The address visitors use. A server behind a proxy can only read it from the headers: `request.url` may name an internal host. */
+export function publicOrigin(request: Request): string {
+  const url = new URL(request.url);
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host || /^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return url.origin;
+  return `https://${host}`;
+}
+
 /**
  * Where a launch may send the student: a path on this site only, never another origin.
  * Anything else falls back to the lesson list.
  */
 export function safeTarget(target: unknown, origin: string): string {
-  const fallback = "/reference";
+  const fallback = "/learn";
   if (typeof target !== "string" || !target) return fallback;
   try {
     const url = new URL(target, origin);
@@ -67,7 +83,36 @@ function remoteKeys(jwksUrl: string): JWTVerifyGetKey {
   return keys;
 }
 
-export type LaunchResult = { ok: true; target: string } | { ok: false; reason: string };
+/** "keys_unreachable" is a fault that passes. Every other reason means the launch is not valid. */
+export type LaunchRefusal =
+  | "malformed_token"
+  | "unknown_platform"
+  | "nonce_mismatch"
+  | "wrong_version"
+  | "unsupported_message"
+  | "unknown_deployment"
+  | "expired"
+  | "wrong_claims"
+  | "bad_signature"
+  | "keys_unreachable";
+export type LaunchResult = { ok: true; target: string } | { ok: false; reason: LaunchRefusal };
+
+/** Why the token library refused a token. Its errors carry a code; a failed network call has none. */
+function refusal(error: unknown): LaunchRefusal {
+  switch ((error as { code?: string }).code) {
+    case "ERR_JWT_EXPIRED":
+      return "expired";
+    case "ERR_JWT_CLAIM_VALIDATION_FAILED":
+      return "wrong_claims";
+    case undefined:
+    case "ERR_JOSE_GENERIC":
+    case "ERR_JWKS_TIMEOUT":
+    case "ERR_JWKS_INVALID":
+      return "keys_unreachable";
+    default:
+      return "bad_signature";
+  }
+}
 
 /** Check a launch `id_token`: signature, issuer, audience, expiry, nonce, version, message type and deployment. */
 export async function verifyLaunch(
@@ -100,13 +145,25 @@ export async function verifyLaunch(
     if (payload[`${CLAIM}version`] !== "1.3.0") return { ok: false, reason: "wrong_version" };
     if (payload[`${CLAIM}message_type`] !== "LtiResourceLinkRequest") return { ok: false, reason: "unsupported_message" };
     const deployment = payload[`${CLAIM}deployment_id`];
-    if (typeof deployment !== "string" || (platform.deploymentIds?.length && !platform.deploymentIds.includes(deployment))) {
+    if (typeof deployment !== "string" || (platform.deploymentIds.length && !platform.deploymentIds.includes(deployment))) {
       return { ok: false, reason: "unknown_deployment" };
     }
     return { ok: true, target: safeTarget(payload[`${CLAIM}target_link_uri`], origin) };
-  } catch {
-    return { ok: false, reason: "bad_signature" };
+  } catch (error) {
+    return { ok: false, reason: refusal(error) };
   }
 }
 
-export const LTI_COOKIE = "unseen_lti";
+/* ---------------------------------------------------------------- the state between login and launch */
+
+const COOKIE = "unseen_lti";
+// SameSite=None: the platform posts the launch back from its own site.
+const ATTRIBUTES = "Path=/api/lti; HttpOnly; Secure; SameSite=None";
+
+export const stateCookie = (state: string, nonce: string) => `${COOKIE}=${state}.${nonce}; Max-Age=600; ${ATTRIBUTES}`;
+export const clearedCookie = `${COOKIE}=; Max-Age=0; ${ATTRIBUTES}`;
+
+export function readStateCookie(request: Request): { state: string; nonce: string } | null {
+  const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)\\.([\\w-]+)`).exec(request.headers.get("cookie") ?? "");
+  return m ? { state: m[1]!, nonce: m[2]! } : null;
+}

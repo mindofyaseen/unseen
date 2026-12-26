@@ -24,7 +24,7 @@ import { guardInput, guardOutput, type GuardResult } from "./guardrail";
  */
 
 /** Qwen3-VL first: in a live comparison it answered correctly where Nova 2 Lite misdescribed pitch. */
-export const tutorChain = () => parseChain(process.env.UNSEEN_MODEL_TUTOR, ["qwen.qwen3-vl-235b-a22b", "us.amazon.nova-2-lite-v1:0"]);
+const tutorChain = () => parseChain(process.env.UNSEEN_MODEL_TUTOR, ["qwen.qwen3-vl-235b-a22b", "us.amazon.nova-2-lite-v1:0"]);
 
 /**
  * Languages the guardrail can check (ADR-061). The tutor answers only in a language its guardrail
@@ -33,7 +33,7 @@ export const tutorChain = () => parseChain(process.env.UNSEEN_MODEL_TUTOR, ["qwe
  */
 const CLASSIC_LANGUAGES: readonly SpeechLanguage[] = ["en", "es", "fr"];
 const STANDARD_LANGUAGES: readonly SpeechLanguage[] = ["en", "es", "fr", "ur", "hi", "ar"];
-export const guardrailTier = (): "CLASSIC" | "STANDARD" => (process.env.UNSEEN_GUARDRAIL_TIER === "STANDARD" ? "STANDARD" : "CLASSIC");
+const guardrailTier = (): "CLASSIC" | "STANDARD" => (process.env.UNSEEN_GUARDRAIL_TIER === "STANDARD" ? "STANDARD" : "CLASSIC");
 export function tutorLanguage(requested: SpeechLanguage | undefined, tier = guardrailTier()): SpeechLanguage {
   if (!requested) return "en";
   return (tier === "STANDARD" ? STANDARD_LANGUAGES : CLASSIC_LANGUAGES).includes(requested) ? requested : "en";
@@ -43,7 +43,6 @@ export function tutorLanguage(requested: SpeechLanguage | undefined, tier = guar
 export const TUTOR_URDU = {
   blockedInput: "میں صرف اسی خاکے کے بارے میں مدد کر سکتا ہوں جسے آپ سن رہے ہیں۔ اس کی شکل، اس کے اہم نقطوں یا کسی آواز کے مطلب کے بارے میں پوچھیں۔",
   notSure: "مجھے اس کا یقین نہیں۔ خاکے کے اہم نقطوں کے بارے میں پوچھیں، یا L دبا کر ایک نقطے سے دوسرے پر جائیں۔",
-  noAnswer: "معاف کیجیے، میں جواب نہیں سوچ سکا۔ سوال کسی اور طرح پوچھ کر دیکھیں۔",
 } as const;
 
 export interface TutorTurn {
@@ -68,7 +67,7 @@ export interface TutorAnswer {
 
 const TOOL = "reply";
 
-export const TUTOR_SYSTEM = `You are a patient tutor for a blind or low vision student who is exploring one STEM diagram by sound in the Unseen app.
+const TUTOR_SYSTEM = `You are a patient tutor for a blind or low vision student who is exploring one STEM diagram by sound in the Unseen app.
 
 How the student explores: the left and right arrow keys move along the diagram; pitch is height (higher pitch means higher up); the left and right ears give the left to right position; L jumps to the next key point; W says where they are; H lists all keys. Distinct sounds mark peaks, zeros and crossings.
 
@@ -163,7 +162,7 @@ const tools: Tool[] = [
 ];
 
 /** An answer built only from the diagram's own checked text, used when a model answer is refused. */
-export function groundedFallback(doc: TactileDoc): { answer: string; focus: TutorAnswer["focus"] } {
+function groundedFallback(doc: TactileDoc): { answer: string; focus: TutorAnswer["focus"] } {
   const points = doc.landmarks.slice(0, 3);
   if (!points.length) return { answer: `I am not sure about that one. ${speakable(doc.narration?.summary ?? "")} Try exploring with the arrow keys.`.trim(), focus: null };
   const said = points.map((l) => speakable(l.say ?? `${l.kind} at ${speakPoint(l.at)}`)).join(". ");
@@ -176,6 +175,9 @@ export function groundedFallback(doc: TactileDoc): { answer: string; focus: Tuto
 
 const clip = (s: string, n: number) => s.replace(/\s+/g, " ").trim().slice(0, n);
 
+/** Kept free after the model for the last check of its answer. */
+const LAST_CHECK_MS = 3_000;
+
 export async function askTutor(input: {
   doc: TactileDoc;
   title?: string;
@@ -183,6 +185,7 @@ export async function askTutor(input: {
   history: TutorTurn[];
   params?: Record<string, number>;
   cursor?: [number, number] | null;
+  /** Epoch ms by which the checked answer must be ready. */
   deadline: number;
   /** A curriculum practice task in progress: its prompt, the hint rung, the ladder's hint and the answer's spoken forms. */
   practice?: { prompt: string; rung: HintRung; hint: string; answerPhrases: string[] };
@@ -196,7 +199,8 @@ export async function askTutor(input: {
 
   // 1. Everything the client sent goes through the guardrail once, as one input.
   const sent = [...history.map((t) => t.text), question].join("\n");
-  const inputCheck = await guardInput(sent, "tutor_input");
+  const { deadline } = input;
+  const inputCheck = await guardInput(sent, "tutor_input", { deadline });
   if (inputCheck.blocked) return { answer: urdu ? TUTOR_URDU.blockedInput : inputCheck.text, focus: null, outcome: "blocked_input", modelId: null, costMicros: 0, language };
   // Masked personal details ({EMAIL}, {PHONE}) replace the originals from here on.
   const maskedLines = inputCheck.text.split("\n");
@@ -224,19 +228,20 @@ export async function askTutor(input: {
   const call = await converseWithFallback({
     step: "tutor",
     chain: tutorChain(),
-    deadline: input.deadline,
+    deadline: deadline - LAST_CHECK_MS,
     minTimeMs: 3_000,
     build: (modelId) => ({
       modelId,
       system: [{ text: language === "en" ? TUTOR_SYSTEM : `${TUTOR_SYSTEM}\n\n${languageRule(language)}` }],
       messages,
-      inferenceConfig: { maxTokens: 400, temperature: 0.3 },
+      // Three short sentences. In another language the model writes them twice, and the question once more.
+      inferenceConfig: { maxTokens: 900, temperature: 0.3 },
       toolConfig: { tools: language === "en" ? tools : toolsWithEnglish, toolChoice: { tool: { name: TOOL } } },
     }),
   });
   const toolUse = call.response.output?.message?.content?.find((b) => b.toolUse?.name === TOOL)?.toolUse;
   const raw = toolUse?.input as { answer?: unknown; focus?: unknown; english?: unknown; question_english?: unknown } | undefined;
-  const text = clip(typeof raw?.answer === "string" ? raw.answer : "", 600) || (urdu ? TUTOR_URDU.noAnswer : "Sorry, I could not think of an answer. Try asking in another way.");
+  const text = clip(typeof raw?.answer === "string" ? raw.answer : "", 600);
   // The same answer in English, for the practice check, which knows the answers' English words.
   const english = language === "en" ? text : clip(typeof raw?.english === "string" ? raw.english : "", 600);
   // Relevance compares two texts in one language: the question in English, when the student asked in another.
@@ -247,8 +252,13 @@ export async function askTutor(input: {
   // 3. The answer is checked against the facts (contextual grounding) and the question (relevance).
   // The facts are English and grounding across languages refuses true answers, so a non-English
   // answer is grounded through its English twin and its own words get the content check.
-  const outputCheck = language === "en" ? await guardOutput(text, "tutor_output", { groundingSource: facts, query: maskedQuestion }) : await checkTranslated(text, english, facts, englishQuestion);
-  if (outputCheck.blocked) {
+  // A model that said nothing gets the same treatment as one that said something wrong.
+  const outputCheck = !text
+    ? null
+    : language === "en"
+      ? await guardOutput(text, "tutor_output", { groundingSource: facts, query: maskedQuestion, deadline })
+      : await checkTranslated(text, english, { groundingSource: facts, query: englishQuestion, deadline });
+  if (!outputCheck || outputCheck.blocked) {
     // In practice the ladder's hint is true and gives nothing away; the landmark list would.
     if (practice) return { answer: practice.hint, focus: null, outcome: "not_grounded", modelId: call.modelId, costMicros: call.costMicros, language: "en" };
     // Say only what the diagram itself states, so the student still gets something true.
@@ -285,18 +295,18 @@ export function spokenAs(text: string, language: SpeechLanguage): SpeechLanguage
 }
 
 /** A non-English answer: its English twin must be grounded and its own words must pass the content filters. */
-async function checkTranslated(text: string, english: string, facts: string, query: string): Promise<GuardResult> {
+async function checkTranslated(text: string, english: string, check: { groundingSource: string; query: string; deadline: number }): Promise<GuardResult> {
   if (!english) return { intervened: true, blocked: true, text, reasons: ["no_english_twin"] };
   const [grounded, safe] = await Promise.all([
-    guardOutput(english, "tutor_output_grounding", { groundingSource: facts, query }),
-    guardOutput(text, "tutor_output_language"),
+    guardOutput(english, "tutor_output_grounding", check),
+    guardOutput(text, "tutor_output_language", { deadline: check.deadline }),
   ]);
   if (grounded.blocked) return grounded;
   return safe;
 }
 
 /** The system prompt addition for a non-English answer. */
-export function languageRule(language: SpeechLanguage): string {
+function languageRule(language: SpeechLanguage): string {
   const l = SPEECH_LANGUAGES.find((x) => x.id === language)!;
   return `Language: the student listens in ${l.name}. Write "answer" in ${l.name}, always in its own script (${l.native}), even when the student writes in Latin letters or in English, simple and spoken, the way a teacher in class would say it. Keep the English names of keys (L, W, H) and maths terms a student meets in exams, such as vertex or slope, after the ${l.name} word when it helps. Say numbers as digits. Also write "english": the same answer in English, word for word in meaning, and "question_english": the student's last question in English.`;
 }

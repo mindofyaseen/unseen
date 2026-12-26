@@ -4,7 +4,7 @@ import { ASSISTANT_HELP, ASSISTANT_TOOLS, presetById } from "@unseen/engine";
 vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn() }));
 
-const { runAssistant, NO_DIAGRAM, NO_MEMORY, NOT_UNDERSTOOD } = await import("./assistant");
+const { runAssistant, NO_BUDGET, NO_DIAGRAM, NO_MEMORY, NOT_UNDERSTOOD } = await import("./assistant");
 
 const doc = { doc: presetById("fixture-parabola")!.doc };
 const chooseIntent = vi.fn();
@@ -102,5 +102,44 @@ describe("assistant", () => {
       expect(t.examples.length).toBeGreaterThan(0);
       expect(t.actions.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("assistant and the AI budget", () => {
+  const budget = vi.fn();
+  const limited = (text: string, extra: object = {}) => runAssistant({ text, deadline: Date.now() + 20_000, ...extra }, { chooseIntent, askTutor, budget } as never);
+  beforeEach(() => void budget.mockReset().mockResolvedValue(false));
+
+  it("does not ask for the budget when no model is needed", async () => {
+    await limited("next point");
+    await limited("what is the slope at x equals 3", { doc });
+    expect(budget).not.toHaveBeenCalled();
+  });
+
+  it("says that questions have to wait instead of not understanding them", async () => {
+    for (const text of ["why does it open upward", "ask the tutor why it opens upward"]) {
+      expect(await limited(text, { doc })).toMatchObject({ say: NO_BUDGET, action: null, outcome: "no_budget", costMicros: 0 });
+    }
+    expect(chooseIntent).not.toHaveBeenCalled();
+    expect(askTutor).not.toHaveBeenCalled();
+  });
+});
+
+describe("assistant replies", () => {
+  it("say which language they are in", async () => {
+    chooseIntent.mockResolvedValue({ action: { kind: "askTutor", question: "why" }, outcome: "chosen", costMicros: 1 });
+    askTutor.mockResolvedValue({ answer: "کیونکہ", focus: null, outcome: "answered", modelId: "m", costMicros: 1, language: "ur" });
+    expect((await run("why does it open upward", { doc, language: "ur" })).language).toBe("ur");
+    expect((await run("next point", { language: "ur" })).language).toBe("en");
+    expect((await run("why does it open upward", { language: "ur" })).language).toBe("en");
+  });
+
+  it("leave the tutor most of the time", async () => {
+    chooseIntent.mockResolvedValue({ action: { kind: "askTutor", question: "why" }, outcome: "chosen", costMicros: 1 });
+    askTutor.mockResolvedValue({ answer: "x", focus: null, outcome: "answered", modelId: "m", costMicros: 1, language: "en" });
+    const deadline = Date.now() + 23_000;
+    await run("why does it open upward", { doc, deadline });
+    expect(chooseIntent.mock.calls[0]![1]).toBeLessThanOrEqual(Date.now() + 8_000);
+    expect(askTutor.mock.calls[0]![0].deadline).toBe(deadline);
   });
 });

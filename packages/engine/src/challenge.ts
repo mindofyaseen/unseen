@@ -1,5 +1,5 @@
 import type { Landmark, LandmarkKind, TactileDoc, Vec2 } from "@unseen/tactile-schema";
-import { functionOf, paramScope, sample, speakNumber, speakPoint } from "./analysis";
+import { curvesOf, sample, speakNumber, speakPlace } from "./analysis";
 import { Explorer, type Command, type ExplorerOptions } from "./explorer";
 import { DEFAULT_SONIFY, normalizedDistance, xToPan, yToFrequency, type SonifyConfig } from "./sonify";
 
@@ -10,20 +10,20 @@ import { DEFAULT_SONIFY, normalizedDistance, xToPan, yToFrequency, type SonifyCo
 
 /**
  * Points along a function curve of the document (the one with `elementId`, else the first), for
- * playing the whole curve as one sweep. Empty when the document has no function curve.
+ * playing the whole curve as one sweep, with these slider values or the document's own. Empty when the
+ * document has no function curve.
  */
-export function curvePoints(doc: TactileDoc, elementId?: string, n = 120): Vec2[] {
-  const el = doc.elements.find((e) => e.id === elementId && e.type === "function") ?? doc.elements.find((e) => e.type === "function");
-  if (!el || el.type !== "function") return [];
-  const { x } = doc.space;
-  const a = Math.max(x.min, el.domain?.[0] ?? x.min);
-  const b = Math.min(x.max, el.domain?.[1] ?? x.max);
-  return sample(functionOf(el.expr, paramScope(doc.params)), a, b, n).filter(([, y]) => Number.isFinite(y));
+export function curvePoints(doc: TactileDoc, elementId?: string, n = 120, values?: Readonly<Record<string, number>>): Vec2[] {
+  const curves = curvesOf(doc, values);
+  const curve = curves.find((c) => c.id === elementId) ?? curves[0];
+  return curve ? sample(curve.f, curve.a, curve.b, n).filter(([, y]) => Number.isFinite(y)) : [];
 }
 
 export interface ChallengeSpec {
-  /** Which landmark kind to find. */
+  /** Which landmark kind to find. Any one of that kind on the diagram counts. */
   target: LandmarkKind;
+  /** The target in the prompt's own words, for the summary: "lowest point". */
+  name: string;
   /** Prompt read aloud when the challenge starts. */
   prompt: string;
   /** Seconds allowed. The UI enforces the clock; scoring only records the time. */
@@ -32,6 +32,7 @@ export interface ChallengeSpec {
 
 export interface ChallengeResult {
   diagramId: string;
+  /** The landmark the guess came nearest to. */
   target: Landmark;
   guess: Vec2;
   /** Distance from the guess to the target as a fraction of the plot diagonal. */
@@ -40,7 +41,7 @@ export interface ChallengeResult {
   score: number;
   durationMs: number;
   rating: "perfect" | "great" | "good" | "close" | "keep-trying";
-  /** What to say when the blindfold lifts. */
+  /** What to say when the blindfold lifts. The score is not in it. */
   summary: string;
   /** Where the cursor went during the run, in order, at most TRAIL_LIMIT points. */
   trail: Vec2[];
@@ -79,12 +80,15 @@ export function ratingFor(score: number): ChallengeResult["rating"] {
 }
 
 const PRAISE: Record<ChallengeResult["rating"], string> = {
-  perfect: "Perfect. You found it exactly, without seeing anything.",
+  perfect: "Perfect. You found it without seeing anything.",
   great: "Great job. You were very close.",
   good: "Good. You were close.",
-  close: "Close. Listen for where the pitch is lowest.",
-  "keep-trying": "Keep trying. Follow the pitch down to its lowest point.",
+  close: "Close.",
+  "keep-trying": "Keep trying.",
 };
+
+/** Commands a round refuses. */
+const REFUSED: ReadonlySet<Command["type"]> = new Set(["nextLandmark", "prevLandmark", "describe", "setMode", "toggleMode"]);
 
 /** One spoken sentence about a trail: how far it ranged and how often it turned. */
 export function describeTrail(trail: readonly Vec2[]): string {
@@ -104,7 +108,8 @@ export function describeTrail(trail: readonly Vec2[]): string {
 
 export class BlindfoldChallenge {
   readonly explorer: Explorer;
-  readonly target: Landmark;
+  /** Every landmark that counts: two waves can meet twice, and either meeting is right. */
+  private readonly targets: readonly Landmark[];
   private startedAt: number | null = null;
   private result: ChallengeResult | null = null;
   private points: Vec2[] = [];
@@ -117,9 +122,18 @@ export class BlindfoldChallenge {
   ) {
     // Landmarks are never announced: finding them is the whole game.
     this.explorer = new Explorer(doc, { ...options, announceLandmarks: false, mode: options.mode ?? "trace" });
-    const target = this.explorer.landmarks.find((lm) => lm.kind === spec.target);
-    if (!target) throw new Error(`Challenge diagram "${doc.id}" has no ${spec.target} landmark`);
-    this.target = target;
+    this.targets = this.explorer.landmarks.filter((lm) => lm.kind === spec.target);
+    if (!this.targets.length) throw new Error(`Challenge diagram "${doc.id}" has no ${spec.target} landmark`);
+  }
+
+  private offFrom(target: Landmark): number {
+    const at = this.explorer.position;
+    return Number.isFinite(at[1]) ? normalizedDistance(at, target.at, this.doc.space) : 1;
+  }
+
+  /** The target nearest to the point now, and to the guess once it is locked. */
+  get target(): Landmark {
+    return this.result?.target ?? this.targets.reduce((a, b) => (this.offFrom(b) < this.offFrom(a) ? b : a));
   }
 
   /** Start the clock. `now` is injectable for tests. */
@@ -141,11 +155,12 @@ export class BlindfoldChallenge {
   }
 
   /**
-   * Run an explorer command, refusing the ones that would give the answer away: jumping to a
-   * landmark and the description (which can name the target). Returns false when refused.
+   * Run an explorer command, refusing the ones that would give the answer away (jumping to a landmark
+   * and the description, which can name the target) and a change of mode, because the round is played
+   * along the curves. Returns false when refused.
    */
   command(cmd: Command): boolean {
-    if (this.result || cmd.type === "nextLandmark" || cmd.type === "prevLandmark" || cmd.type === "describe") {
+    if (this.result || REFUSED.has(cmd.type)) {
       if (!this.result) this.explorer.announce("Not in the challenge. Find it by listening.", "assertive");
       return false;
     }
@@ -158,9 +173,13 @@ export class BlindfoldChallenge {
     return this.points;
   }
 
-  /** Points along the curve the target lies on, left to right, for the reveal sweep. */
+  /**
+   * Points along the curve the target lies on, left to right, for the reveal sweep. Where two curves
+   * meet it is the one the guess was made on.
+   */
   targetCurve(n = 120): Vec2[] {
-    return curvePoints(this.doc, this.target.on?.[0], n);
+    const on = this.target.on ?? [];
+    return curvePoints(this.doc, on.find((id) => id === this.explorer.focusedElementId) ?? on[0], n, this.explorer.params);
   }
 
   get started(): boolean {
@@ -177,20 +196,21 @@ export class BlindfoldChallenge {
     this.stopTrail?.();
     this.stopTrail = null;
     const guess = this.explorer.position;
-    const errorRatio = Number.isFinite(guess[1]) ? normalizedDistance(guess, this.target.at, this.doc.space) : 1;
+    const target = this.target;
+    const errorRatio = this.offFrom(target);
     const score = scoreFromError(errorRatio);
     const rating = ratingFor(score);
     const durationMs = Math.max(0, now - (this.startedAt ?? now));
     this.result = {
       diagramId: this.doc.id,
-      target: this.target,
+      target,
       guess,
       errorRatio,
       score,
       durationMs,
       rating,
       trail: this.points.slice(),
-      summary: `${PRAISE[rating]} Score ${score} out of 100. The ${this.target.kind} is at ${speakPoint(this.target.at)}. You chose ${speakPoint(guess)}.`,
+      summary: `${PRAISE[rating]} The ${this.spec.name} is at ${speakPlace(target.at, this.doc.space)}. You chose ${speakPlace(guess, this.doc.space)}.`,
     };
     return this.result;
   }
@@ -199,11 +219,13 @@ export class BlindfoldChallenge {
 export const DEFAULT_CHALLENGES: Record<string, ChallengeSpec> = {
   "fixture-parabola": {
     target: "vertex",
+    name: "lowest point",
     prompt: "Find the lowest point of the curve. Use left and right arrows and listen: lower pitch means lower on the graph. Press Space when you think you are there.",
     timeLimitSec: 30,
   },
   "fixture-sine-cosine": {
     target: "intersection",
+    name: "meeting point",
     prompt: "Two waves play, one at a time. Press up or down to switch waves. Find where they meet, then press Space.",
     timeLimitSec: 45,
   },

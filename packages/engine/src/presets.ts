@@ -1,6 +1,6 @@
 import { assertTactileDoc, TACTILE_SCHEMA_ID, type TactileDoc, type TactileDocInput, type Vec2 } from "@unseen/tactile-schema";
 import { fixtures } from "@unseen/tactile-schema/fixtures";
-import { deriveFunctionLandmarks } from "./analysis";
+import { deriveFunctionLandmarks, joinPoints } from "./analysis";
 import { circuitLandmarks, solveCircuit } from "./circuit";
 import { docFromEquations } from "./equation";
 import { docFromBarChart, docFromTree, polygonLandmarks } from "./shapes";
@@ -36,7 +36,7 @@ const verified = { source: { kind: "template" as const }, confidence: "high" as 
 /** Add computed function landmarks to a document whose curves are functions. */
 function withFunctionLandmarks(input: TactileDocInput): TactileDoc {
   const doc = assertTactileDoc(input);
-  return assertTactileDoc({ ...input, landmarks: [...doc.landmarks, ...deriveFunctionLandmarks(doc)] });
+  return assertTactileDoc({ ...input, landmarks: joinPoints(doc.landmarks, deriveFunctionLandmarks(doc)) });
 }
 
 function withCircuitLandmarks(input: TactileDocInput): TactileDoc {
@@ -263,32 +263,33 @@ const earth = () =>
 /** A hill as a contour map (F31). */
 const hill = () => docFromContours({ id: "preset-contour-hill", title: "Contour map: two hills", expr: "400*exp(-((x+1.5)^2+y^2)/1.2) + 300*exp(-((x-1.5)^2+y^2)/1.2)", x: [-4, 4], y: [-2.5, 2.5], levels: [100, 200, 300] });
 
-let cache: Preset[] | null = null;
-
-/** All presets, built once. */
-export function presets(): Preset[] {
-  cache ??= [
-    { category: "functions", doc: assertTactileDoc(fixtures.parabola) },
-    { category: "functions", doc: assertTactileDoc(fixtures.sineCosine) },
-    { category: "functions", doc: cubic() },
-    { category: "circuits", doc: withCircuitLandmarks(fixtures.parallelResistors) },
-    { category: "circuits", doc: withCircuitLandmarks(seriesCircuit) },
-    { category: "geometry", doc: rightTriangle() },
-    { category: "geometry", doc: rhombus() },
-    { category: "statistics", doc: sorting() },
-    { category: "motion", doc: withFunctionLandmarks(projectile) },
-    { category: "motion", doc: withFunctionLandmarks(wave) },
-    { category: "cs", doc: bst() },
-    { category: "cs", doc: countdown() },
-    { category: "cs", doc: roads() },
-    { category: "calculus", doc: withFunctionLandmarks(tangent) },
-    { category: "science", doc: water() },
-    { category: "science", doc: earth() },
-    { category: "science", doc: hill() },
-  ];
-  return cache;
-}
+/** Id, category and how to build it. Building one takes milliseconds, so each waits until it is asked for. */
+const PRESETS: [id: string, category: PresetCategory, build: () => TactileDoc][] = [
+  ["fixture-parabola", "functions", () => assertTactileDoc(fixtures.parabola)],
+  ["fixture-sine-cosine", "functions", () => assertTactileDoc(fixtures.sineCosine)],
+  ["preset-cubic", "functions", () => cubic()],
+  ["fixture-parallel-resistors", "circuits", () => withCircuitLandmarks(fixtures.parallelResistors)],
+  ["preset-series-circuit", "circuits", () => withCircuitLandmarks(seriesCircuit)],
+  ["preset-right-triangle", "geometry", () => rightTriangle()],
+  ["preset-rhombus", "geometry", () => rhombus()],
+  ["preset-rainfall", "statistics", () => sorting()],
+  ["preset-projectile", "motion", () => withFunctionLandmarks(projectile)],
+  ["preset-wave", "motion", () => withFunctionLandmarks(wave)],
+  ["preset-bst", "cs", () => bst()],
+  ["preset-flowchart-countdown", "cs", () => countdown()],
+  ["preset-road-graph", "cs", () => roads()],
+  ["preset-tangent", "calculus", () => withFunctionLandmarks(tangent)],
+  ["preset-water", "science", () => water()],
+  ["preset-earth-layers", "science", () => earth()],
+  ["preset-contour-hill", "science", () => hill()],
+];
+const built = new Map<string, Preset>();
 
 export function presetById(id: string): Preset | undefined {
-  return presets().find((p) => p.doc.id === id);
+  const entry = PRESETS.find((p) => p[0] === id);
+  if (entry && !built.has(id)) built.set(id, { category: entry[1], doc: entry[2]() });
+  return built.get(id);
 }
+
+/** All presets, each built once. */
+export const presets = (): Preset[] => PRESETS.map(([id]) => presetById(id)!);
