@@ -23,8 +23,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # WA-10: a high or critical advisory in a production dependency fails the build.
-      - run: npm audit --omit=dev --audit-level=high
+      # WA-10: a high or critical advisory in a production dependency fails the build, unless
+      # tools/audit/check.mjs lists it with the reason it cannot reach Unseen and a review date.
+      - run: node tools/audit/check.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
