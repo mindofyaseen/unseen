@@ -22,6 +22,7 @@ import {
 } from "@/lib/classroomProtocol";
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import { failureWords } from "@/components/ui/failures";
+import { describePoint } from "@/core/v2/classroom/pointer";
 import s from "@/components/page/paper.module.css";
 
 /** The connection in words, so nobody has to read a colour. */
@@ -60,6 +61,8 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   );
   const [title, setTitle] = useState("");
   const [doc, setDoc] = useState<TactileDoc | null>(null);
+  /** The diagram for the laser pointer's words; events can arrive in a listener made before it. */
+  const pointerDoc = useRef<TactileDoc | null>(null);
   const [values, setValues] = useState<Record<string, number>>({});
   const [messages, setMessages] = useState<Message[]>([]);
   const [status, setStatus] = useState<LiveStatus>("connecting");
@@ -100,6 +103,7 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
       if (key !== docKey.current) {
         docKey.current = key;
         setDoc(parsed.doc);
+        pointerDoc.current = parsed.doc;
         if (announce && !isEmpty(parsed.doc))
           say(
             `The teacher changed the diagram to ${parsed.doc.meta.title}. ${parsed.doc.narration?.summary ?? ""}`,
@@ -127,6 +131,11 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   }
 
   function onEvent(e: ClassEvent, c: string) {
+    // Unseen 2.0 laser pointer (1.10): said at once, never stored, and it does not move the version on.
+    if (e.type === "point") {
+      if (pointerDoc.current) say(describePoint(e.at, pointerDoc.current.space, null), "assertive");
+      return;
+    }
     if (e.version <= version.current) return;
     if (e.type === "params") {
       version.current = e.version;

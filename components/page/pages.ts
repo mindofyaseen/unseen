@@ -164,6 +164,7 @@ export const PAGES = {
   v2Kit: { href: "/v2/kit", title: "Teacher kit", hint: "Touch files for a whole subject.", purpose: "Make one ZIP of touch files for a level and a subject." },
   v2Costs: { href: "/v2/costs", title: "What it costs", hint: "Every number with its source.", purpose: "See what Unseen costs to run, what touch output costs, and what is not measured yet." },
   v2Syllabus: { href: "/v2/syllabus", title: "Syllabus", hint: "Lessons by board and class.", purpose: "See which class and subject each lesson belongs to on the Punjab, Federal and Sindh boards." },
+  v2Class: { href: "/v2/class", title: "Classroom tools", hint: "QR join code and a laser pointer.", purpose: "Show a QR code to join a live class and point at places students hear." },
   v2Tour: { href: "/v2/tour", title: "Tour of Unseen 2.0", hint: "Seven stops in five minutes.", purpose: "Take a five minute tour of Unseen 2.0: layers, sonar, the blindfold challenge, chemistry and touch exports." },
 } satisfies Record<string, PageInfo>;
 

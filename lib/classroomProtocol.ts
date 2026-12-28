@@ -10,7 +10,9 @@ export type ClassEvent =
   | { type: "params"; version: number; values: Record<string, number> }
   | { type: "doc"; version: number }
   | { type: "message"; version: number; text: string }
-  | { type: "end"; version: number };
+  | { type: "end"; version: number }
+  /** Unseen 2.0 laser pointer (1.10): the teacher points at a place. Not stored; it does not move the version on. */
+  | { type: "point"; version: number; at: [number, number] };
 
 /** Events on the teacher's channel. */
 export type TeacherEvent = { type: "signal"; id: number; name: string; kind: SignalKind; at: string };

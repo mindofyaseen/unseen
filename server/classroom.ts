@@ -170,6 +170,21 @@ export async function changeClassroom(ownerId: string, code: string, change: Cha
   return { code: rest.code, title: rest.title, params: rest.params, version: rest.version, open: rest.open, message: rest.message, ...(newDoc ? { doc: newDoc } : {}) };
 }
 
+/**
+ * The laser pointer (Unseen 2.0, 1.10): the class's teacher points at a place in the diagram. Nothing
+ * is written: one read checks the owner and that the class is open, then the students are told.
+ */
+export async function pointClassroom(ownerId: string, code: string, at: [number, number]): Promise<{ version: number }> {
+  const { rows } = await query<{ channel: string; version: number }>(
+    "select channel, version from public.classrooms where code = $1 and owner_id = $2 and open and expires_at > now() limit 1",
+    [code, ownerId],
+  );
+  const room = rows[0];
+  found(room ? 1 : 0);
+  await publish(room!.channel, { type: "point", version: room!.version, at });
+  return { version: room!.version };
+}
+
 /** What students told the teacher after a given signal, oldest first. For a teacher whose connection dropped. */
 export async function signalsSince(ownerId: string, code: string, afterId: number): Promise<TeacherEvent[]> {
   const { rows } = await query<{ id: string | null; student_name: string; kind: SignalKind; created_at: Date }>(
