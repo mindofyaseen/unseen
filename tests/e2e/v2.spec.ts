@@ -3,7 +3,7 @@ import { axeProblems, pageErrors, tooWide } from "./helpers";
 
 /** Unseen 2.0 standalone pages (item 5.5): axe, width and a keyboard only journey. */
 test.describe("Unseen 2.0 pages", () => {
-  for (const path of ["/v2/lab", "/v2/lab?molecule=chem-water", "/v2/chemistry", "/v2/tlx", "/v2/kit", "/v2/costs", "/v2/syllabus", "/v2/tour", "/v2/check", "/v2/class"]) {
+  for (const path of ["/v2/lab", "/v2/lab?molecule=chem-water", "/v2/chemistry", "/v2/tlx", "/v2/kit", "/v2/costs", "/v2/syllabus", "/v2/tour", "/v2/check", "/v2/class", "/v2/offline"]) {
     test(`${path} passes axe and fits a phone`, async ({ page }) => {
       const errors = pageErrors(page);
       await page.goto(path);
@@ -86,4 +86,24 @@ test.describe("classroom laser pointer (1.10)", () => {
     expect(sent).toHaveLength(1);
     expect(await axeProblems(page)).toEqual([]);
   });
+});
+
+test("every tour of a level is saved in one step, and a second run finds them saved", async ({ page }) => {
+  let narrated = 0;
+  await page.route("**/api/tours", (r) => {
+    narrated++;
+    return r.fulfill({ json: { steps: [{ text: "This is the first step.", at: null, audioUrl: "/fake-audio/1.mp3" }, { text: "Then the second.", at: [0, 0], audioUrl: "/fake-audio/2.mp3" }] } });
+  });
+  await page.route("**/fake-audio/*", (r) => r.fulfill({ body: Buffer.alloc(2000, 1), headers: { "content-type": "audio/mpeg" } }));
+  await page.goto("/v2/offline");
+  const level = page.getByLabel("Level");
+  await level.selectOption({ index: 0 });
+  const lessons = Number((await page.getByText(/^\d+ lessons\./).textContent())!.match(/\d+/)![0]);
+  await page.getByRole("button", { name: /^Save every tour of / }).click();
+  const status = page.locator("main p[role=status]");
+  await expect(status).toContainText(`Saved ${lessons} tours`, { timeout: 60_000 });
+  expect(narrated).toBe(lessons);
+  await page.getByRole("button", { name: /^Save every tour of / }).click();
+  await expect(status).toContainText(`${lessons} tours were saved already`, { timeout: 60_000 });
+  expect(narrated).toBe(lessons);
 });

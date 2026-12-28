@@ -79,6 +79,7 @@ export const STEPS: Record<PageId, string[]> = {
   v2Kit: ["Choose a level and a subject, then make the kit. It downloads as one ZIP."],
   v2Costs: ["Three tables: running Unseen, making touch diagrams, and what is not measured yet."],
   v2Syllabus: ["Choose your board. Each lesson shows its class and subject; type the chapter from your own book."],
+  v2Offline: ["Choose a level, then save every tour of it in your natural voice.", "Tours already saved are skipped; you can stop after any tour."],
   v2Class: ["Type the code of your open class to show its QR code.", "Then point at a key point, or type x and y; every student hears where."],
   v2Tour: ["Seven links in order, about five minutes. Lite mode is at the end."],
 };

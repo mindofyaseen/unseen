@@ -80,7 +80,8 @@ export const LIMITS = {
  * Too high lets a caller choose their own address. Too low puts every visitor under the address of one
  * proxy, and one busy class would lock out the rest. A plain request arrives with exactly these entries, so
  * `forwardedEntries` of GET /api/health shows the number: four on production, read on 2026-12-24 (five with
- * one address made up by the caller, seven with three). Look again when the hosting changes.
+ * one address made up by the caller, seven with three), and the same on preview on 2026-12-28 (Unseen 2.0,
+ * 5.3), so a CloudFront-Viewer-Address header is not needed. Look again when the hosting changes.
  */
 const PROXY_ENTRIES = 4;
 
