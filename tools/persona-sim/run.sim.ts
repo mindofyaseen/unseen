@@ -1,9 +1,9 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
-import { reportMarkdown, runTask, type SimReport } from "./agent";
+import { passRatesMarkdown, reportMarkdown, runTask, simRun, type SimReport, type SimRun } from "./agent";
 import { HEARD_SCRIPT, playwrightSimPage } from "./driver";
 import { TASKS } from "./tasks";
 
@@ -45,7 +45,11 @@ describe.skipIf(!enabled)("Blind Persona Simulator (live model)", () => {
     }
     mkdirSync(RESULTS, { recursive: true });
     writeFileSync(join(RESULTS, "persona-sim.json"), JSON.stringify(reports, null, 2));
-    writeFileSync(join(RESULTS, "persona-sim.md"), reportMarkdown(reports));
+    // The history keeps one line per run (gitignored like the rest), so the score of every run is kept.
+    const historyFile = join(RESULTS, "persona-history.jsonl");
+    appendFileSync(historyFile, `${JSON.stringify(simRun(reports, new Date()))}\n`);
+    const history = readFileSync(historyFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as SimRun);
+    writeFileSync(join(RESULTS, "persona-sim.md"), `${reportMarkdown(reports)}\n${passRatesMarkdown(history)}`);
     expect(reports.length).toBeGreaterThan(0);
   }, 900_000);
 });

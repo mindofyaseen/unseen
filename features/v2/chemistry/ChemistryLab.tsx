@@ -45,7 +45,7 @@ export function ChemistryLab() {
       </section>
       <section aria-labelledby="chem-build" className={s.panel}>
         <h2 id="chem-build">Build a molecule</h2>
-        <p>Type the atoms in order, then the bonds by atom number: 1-2 for a single bond, 1=2 double, 1#2 triple.</p>
+        <p>Type the atoms in order, then the bonds by atom number.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -58,11 +58,13 @@ export function ChemistryLab() {
           </div>
           <div className={s.row}>
             <label htmlFor="chem-atoms">Atoms</label>
-            <input id="chem-atoms" type="text" value={atoms} onChange={(e) => setAtoms(e.target.value)} />
+            <input id="chem-atoms" type="text" aria-describedby="chem-atoms-help" value={atoms} onChange={(e) => setAtoms(e.target.value)} />
+            <span id="chem-atoms-help" className={s.hint}>Element symbols with spaces, for example O H H for water.</span>
           </div>
           <div className={s.row}>
             <label htmlFor="chem-bonds">Bonds</label>
-            <input id="chem-bonds" type="text" value={bonds} onChange={(e) => setBonds(e.target.value)} />
+            <input id="chem-bonds" type="text" aria-describedby="chem-bonds-help" value={bonds} onChange={(e) => setBonds(e.target.value)} />
+            <span id="chem-bonds-help" className={s.hint}>Atom numbers: 1-2 single, 1=2 double, 1#2 triple, for example 1-2 1-3.</span>
           </div>
           <button type="submit">Check and build</button>
         </form>

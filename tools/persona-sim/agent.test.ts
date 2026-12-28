@@ -87,3 +87,14 @@ describe("simulator notes (F20)", () => {
     expect((await runTask(t, fakePage({}), scripted([{ kind: "done", answer: "3, 1" }]))).outcome).toBe("failed");
   });
 });
+
+describe("the score of every run is kept", () => {
+  it("counts passes and runs per task over the history", async () => {
+    const { passRates, simRun } = await import("./agent");
+    const report = (task: string, outcome: "passed" | "failed") => ({ task, persona: "p", outcome, steps: [], confusing: [], costMicros: 10 });
+    const one = simRun([report("a", "passed"), report("b", "failed")], new Date("2026-12-28T00:00:00Z"));
+    const two = simRun([report("a", "failed")], new Date("2026-12-29T00:00:00Z"));
+    expect(one).toEqual({ at: "2026-12-28T00:00:00.000Z", outcomes: { a: "passed", b: "failed" }, costMicros: 20 });
+    expect(passRates([one, two])).toEqual([{ task: "a", passed: 1, runs: 2 }, { task: "b", passed: 0, runs: 1 }]);
+  });
+});

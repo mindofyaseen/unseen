@@ -16,3 +16,9 @@
 .scroll { overflow-x: auto; max-width: 100%; position: relative; }
 .scroll table { border-collapse: collapse; }
 .scroll th, .scroll td { padding: 6px 10px; text-align: left; vertical-align: top; }
+
+/* A short line that says how to fill a field; read with the field by aria-describedby. */
+.hint {
+  flex-basis: 100%;
+  font-size: 0.9em;
+}

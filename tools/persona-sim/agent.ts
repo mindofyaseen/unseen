@@ -192,3 +192,32 @@ export function reportMarkdown(reports: SimReport[]): string {
   }
   return lines.join("\n");
 }
+
+/** One line of the run history: when, and each task's outcome. Kept across runs, so a score is per run. */
+export interface SimRun {
+  at: string;
+  outcomes: Record<string, SimReport["outcome"]>;
+  costMicros: number;
+}
+
+export const simRun = (reports: readonly SimReport[], at: Date): SimRun => ({
+  at: at.toISOString(),
+  outcomes: Object.fromEntries(reports.map((r) => [r.task, r.outcome])),
+  costMicros: reports.reduce((a, r) => a + r.costMicros, 0),
+});
+
+/** Per task: passes and runs over the history, so one lucky or unlucky run is seen as such. */
+export function passRates(history: readonly SimRun[]): { task: string; passed: number; runs: number }[] {
+  const by = new Map<string, { passed: number; runs: number }>();
+  for (const run of history)
+    for (const [task, outcome] of Object.entries(run.outcomes)) {
+      const r = by.get(task) ?? { passed: 0, runs: 0 };
+      r.runs++;
+      if (outcome === "passed") r.passed++;
+      by.set(task, r);
+    }
+  return [...by].map(([task, r]) => ({ task, ...r })).sort((a, b) => a.task.localeCompare(b.task));
+}
+
+export const passRatesMarkdown = (history: readonly SimRun[]): string =>
+  [`## Pass rate over ${history.length} runs`, "", "| Task | Passed | Runs |", "| --- | --- | --- |", ...passRates(history).map((r) => `| ${r.task} | ${r.passed} | ${r.runs} |`), ""].join("\n");

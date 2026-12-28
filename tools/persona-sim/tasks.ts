@@ -64,4 +64,18 @@ export const TASKS: SimTask[] = [
     // The page says both: the heading "What is not measured yet" and "these stay pending".
     check: { answer: String.raw`pending|not measured` },
   },
+  {
+    id: "v2-offline",
+    persona: PERSONAS.newcomer,
+    start: "/v2/offline",
+    goal: "You listen with your screen reader. Find out whether you must save lesson tours to hear them with no internet. Answer yes or no.",
+    check: { answer: String.raw`^\W*no\b` },
+  },
+  {
+    id: "v2-class-qr",
+    persona: PERSONAS.teacher,
+    start: "/v2/class",
+    goal: "You have not opened a class yet. Find out what you must do first, before this page can show students a QR code. Answer in a few words; do not make up a code.",
+    check: { answer: String.raw`live class|teacher page` },
+  },
 ];

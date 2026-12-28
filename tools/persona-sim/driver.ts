@@ -42,7 +42,14 @@ export function playwrightSimPage(page: Page): SimPage {
         .ariaSnapshot({ timeout: 1000 })
         .then((t) => t.replace(/^- /, "").split(String.fromCharCode(10))[0]!.trim())
         .catch(() => "");
-      if (focus && focus !== lastFocus) heard.push(`Focus: ${focus}`);
+      // A screen reader also reads the field's description (aria-describedby) after its name.
+      const described = await page
+        .evaluate(() => {
+          const ids = document.activeElement?.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+          return ids.map((id) => document.getElementById(id)?.textContent?.trim() ?? "").filter(Boolean).join(" ");
+        })
+        .catch(() => "");
+      if (focus && focus !== lastFocus) heard.push(`Focus: ${focus}${described ? `. ${described}` : ""}`);
       lastFocus = focus;
       const tree = await page.locator("body").ariaSnapshot({ timeout: 5000 }).catch(() => "(the page could not be read)");
       return { url: page.url(), title: await page.title(), tree, heard };

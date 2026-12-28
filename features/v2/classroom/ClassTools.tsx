@@ -22,12 +22,20 @@ export function ClassTools() {
     e.preventDefault();
     const c = code.replace(/\D/g, "");
     if (!/^\d{6}$/.test(c)) return setMsg("The class code has 6 digits.");
-    setQr(qrSvg(`${location.origin}/join?code=${c}`, `QR code to join class ${c}`));
     const res = await fetch(`/api/classrooms/${c}`, { cache: "no-store" }).catch(() => null);
     const body = res?.ok ? ((await res.json().catch(() => null)) as { snapshot?: { doc: unknown } } | null) : null;
     const parsed = body?.snapshot ? parseTactileDoc(body.snapshot.doc) : null;
     setDoc(parsed?.ok ? parsed.doc : null);
-    setMsg(parsed?.ok ? `Class ${c} is open: ${parsed.doc.meta.title}. Students can scan the code.` : `QR code ready for class ${c}. The class could not be read; check that it is open.`);
+    // A code is shown only for a class that is open, so no student scans their way to nothing.
+    setQr(parsed?.ok ? qrSvg(`${location.origin}/join?code=${c}`, `QR code to join class ${c}`) : null);
+    if (parsed?.ok) return setMsg(`Class ${c} is open: ${parsed.doc.meta.title}. Students can scan the code.`);
+    setMsg(
+      !res
+        ? "The class could not be reached. Check the connection and try again."
+        : res.status === 404
+          ? `No open class has the code ${c}. Open a live class on the Teacher page first, then type its code.`
+          : "The class could not be read. Try again in a moment.",
+    );
   };
 
   const point = async (at: [number, number]) => {
@@ -38,10 +46,10 @@ export function ClassTools() {
   return (
     <main id="main" className={s.page}>
       <h1>Classroom tools</h1>
-      <p>Open a live class on the Teacher page first, then type its code here.</p>
+      <p id="ct-help">Open a live class on the Teacher page first, then type its 6 digit code here.</p>
       <form className={s.row} onSubmit={(e) => void open(e)}>
         <label htmlFor="ct-code">Class code</label>
-        <input id="ct-code" type="text" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input id="ct-code" type="text" inputMode="numeric" aria-describedby="ct-help" value={code} onChange={(e) => setCode(e.target.value)} />
         <button type="submit">Show join code</button>
       </form>
       <p role="status">{msg}</p>

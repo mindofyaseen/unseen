@@ -43,6 +43,7 @@ test.describe("Unseen 2.0 pages", () => {
 
   test("the chemistry builder checks bonds", async ({ page }) => {
     await page.goto("/v2/chemistry");
+    await expect(page.getByLabel("Bonds")).toHaveAccessibleDescription(/1=2 double/);
     await page.getByLabel("Atoms").fill("C H H");
     await page.getByLabel("Bonds").fill("1-2 1-3");
     await page.getByRole("button", { name: "Check and build" }).click();
@@ -71,6 +72,15 @@ test.describe("classroom laser pointer (1.10)", () => {
     await expect(heard("Teacher points at x 2, y minus 1")).toHaveCount(1, { timeout: 6000 });
   });
 
+  test("no QR code for a class that is not open", async ({ page }) => {
+    await page.route("**/api/classrooms/654321", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
+    await page.goto("/v2/class");
+    await page.getByLabel("Class code").fill("654321");
+    await page.getByRole("button", { name: "Show join code" }).click();
+    await expect(page.locator("main p[role=status]")).toContainText("No open class has the code 654321");
+    await expect(page.getByRole("img", { name: /QR code/ })).toHaveCount(0);
+  });
+
   test("the teacher sees a QR code and points at a key point", async ({ page }) => {
     const doc = (await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json()).doc;
     const sent: unknown[] = [];
@@ -80,6 +90,8 @@ test.describe("classroom laser pointer (1.10)", () => {
       return r.fulfill({ json: { version: 1, seq: 1 } });
     });
     await page.goto("/v2/class");
+    // A screen reader on the field hears what to type, not only its name (persona simulator).
+    await expect(page.getByLabel("Class code")).toHaveAccessibleDescription(/Open a live class on the Teacher page first/);
     await page.getByLabel("Class code").fill("123456");
     await page.getByRole("button", { name: "Show join code" }).click();
     await expect(page.getByRole("img", { name: "QR code to join class 123456" })).toBeVisible();
