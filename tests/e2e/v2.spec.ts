@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+import { axeProblems, pageErrors, tooWide } from "./helpers";
+
+/** Unseen 2.0 standalone pages (item 5.5): axe, width and a keyboard only journey. */
+test.describe("Unseen 2.0 pages", () => {
+  for (const path of ["/v2/lab", "/v2/lab?molecule=chem-water", "/v2/chemistry"]) {
+    test(`${path} passes axe and fits a phone`, async ({ page }) => {
+      const errors = pageErrors(page);
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await axeProblems(page)).toEqual([]);
+      await page.setViewportSize({ width: 320, height: 640 });
+      expect(await tooWide(page)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("the lab works by keyboard alone and says every step", async ({ page }) => {
+    await page.goto("/v2/lab?preset=fixture-parabola");
+    const field = page.getByRole("application");
+    await field.focus();
+    await page.keyboard.press("ArrowRight");
+    const said = page.locator("#v2-assertive");
+    await expect(said).toContainText(/Layer 1/);
+    await page.keyboard.press("L");
+    await expect(said).toContainText(/layer 2/i);
+    await page.keyboard.press("2");
+    await expect(said).toContainText(/Layer 2: shape, axes and key points/);
+    await page.keyboard.press("x");
+    await expect(said).toContainText(/at /);
+    await page.keyboard.press("b");
+    await expect(page.getByRole("heading", { name: "Braille line" })).toBeVisible();
+    await field.focus();
+    await page.keyboard.press("e");
+    await expect(page.getByRole("heading", { name: "Export" })).toBeFocused();
+    await page.getByRole("button", { name: /3D print/ }).click();
+    await expect(page.locator("main p[role=status]").filter({ hasText: /Watertight/ })).toBeVisible();
+  });
+
+  test("the chemistry builder checks bonds", async ({ page }) => {
+    await page.goto("/v2/chemistry");
+    await page.getByLabel("Atoms").fill("C H H");
+    await page.getByLabel("Bonds").fill("1-2 1-3");
+    await page.getByRole("button", { name: "Check and build" }).click();
+    await expect(page.locator("main p[role=status]")).toContainText(/carbon/i);
+    await page.getByLabel("Atoms").fill("O H H");
+    await page.getByRole("button", { name: "Check and build" }).click();
+    await expect(page.locator("main p[role=status]")).toContainText(/H2O/);
+  });
+});

@@ -146,6 +146,19 @@ export const PAGES = {
     hint: "What happens to your work.",
     purpose: "What happens to your work, in short answers.",
   },
+  /** Unseen 2.0 standalone pages. Not in the menus until the 3D UI wires them in. */
+  v2Lab: {
+    href: "/v2/lab",
+    title: "Unseen 2.0 Lab",
+    hint: "Hear a diagram in layers.",
+    purpose: "Hear a diagram in three layers, ping it by sonar, sweep it as music and export it for touch.",
+  },
+  v2Chemistry: {
+    href: "/v2/chemistry",
+    title: "Chemistry lab",
+    hint: "Walk a molecule atom by atom.",
+    purpose: "Walk molecules atom by atom by ear, build your own and print them for touch.",
+  },
 } satisfies Record<string, PageInfo>;
 
 export const pageMetadata = (page: PageInfo): Metadata => ({

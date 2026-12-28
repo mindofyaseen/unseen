@@ -20,7 +20,7 @@ export type PageItem =
   | { kind: "dot"; at: [number, number]; r: number; role: Role; hollow?: boolean }
   | { kind: "area"; points: [number, number][]; role: Role }
   | { kind: "braille"; at: [number, number]; text: string; role: Role }
-  | { kind: "print"; at: [number, number]; text: string; size: number };
+  | { kind: "print"; at: [number, number]; text: string; size: number; /** Black for a guide a sighted helper reads; grey (the default) under Braille. */ ink?: "grey" | "black" };
 
 export interface TactilePage {
   widthMm: number;
@@ -178,7 +178,9 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
     const height = el.relief?.heightMm;
     switch (el.type) {
       case "function": {
-        const style = STYLES[lineIndex++ % STYLES.length]!;
+        // A person's line style (scene graph v2) wins; otherwise each line takes the next style in turn.
+        const turn = STYLES[lineIndex++ % STYLES.length]!;
+        const style = el.lineStyle ?? turn;
         const curve = curves.get(el.id);
         if (!curve) break;
         const runs = curveStrokes(curve.f, curve.a, curve.b, ay);
@@ -193,7 +195,8 @@ export function layoutTactile(doc: TactileDoc, options: LayoutOptions = {}): Tac
       case "curve":
       case "polygon":
       case "region": {
-        const style = el.type === "region" ? "dashed" : STYLES[lineIndex++ % STYLES.length]!;
+        const turn = el.type === "region" ? "dashed" : STYLES[lineIndex++ % STYLES.length]!;
+        const style = el.lineStyle ?? turn;
         const pts = el.points.map(([x, y]) => [sx(x), sy(y)] as [number, number]);
         items.push({ kind: "line", role: el.type === "curve" ? "data" : "outline", style, width: el.type === "curve" ? WIDTH.data : WIDTH.outline, points: pts, closed: el.type !== "curve" ? true : el.closed, heightMm: height });
         if (el.type === "region") for (const at of textureDots(pts, 4)) items.push({ kind: "dot", role: "texture", r: 0.5, at });

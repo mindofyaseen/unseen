@@ -1,0 +1,15 @@
+.page { padding: 32px var(--page-margin, 24px) 64px; max-width: 72rem; margin: 0 auto; }
+.field { margin: 16px 0; padding: 20px; border: 2px solid currentColor; border-radius: 12px; min-height: 9rem; }
+.field:focus-visible { outline: 4px solid #ffbf47; outline-offset: 4px; }
+.status { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+.panel { margin: 24px 0; padding: 16px 20px; border: 1px solid currentColor; border-radius: 12px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0; }
+.buttons button, .row button, .row select, .row input { min-height: 44px; padding: 8px 14px; font: inherit; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.row input[type="text"] { flex: 1 1 18rem; }
+.braille { font-size: 2rem; letter-spacing: 0.1em; margin: 8px 0; }
+.badge { font-weight: 700; }
+.keys { columns: 2 18rem; padding-left: 1.2rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row select { max-width: 100%; }
+.row label { flex: 0 0 auto; }

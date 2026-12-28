@@ -61,7 +61,7 @@ function svgItem(item: PageItem): string {
         .map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(BRAILLE.dotDiameter / 2)}" fill="#000"/>`)
         .join("")}</g>`;
     case "print":
-      return `<text x="${n(item.at[0])}" y="${n(item.at[1])}" font-family="Arial, Helvetica, sans-serif" font-size="${n(item.size)}" fill="#b0b0b0">${esc(item.text)}</text>`;
+      return `<text x="${n(item.at[0])}" y="${n(item.at[1])}" font-family="Arial, Helvetica, sans-serif" font-size="${n(item.size)}" fill="${item.ink === "black" ? "#000" : "#b0b0b0"}">${esc(item.text)}</text>`;
   }
 }
 
@@ -149,7 +149,7 @@ function pdfStream(page: TactilePage): string {
         ops.push("0 g\n" + brailleDots(item.text, item.at).map(([x, y]) => `${circle(x, y, BRAILLE.dotDiameter / 2)}\nf`).join("\n"));
         break;
       case "print":
-        ops.push(`0.69 g BT /F1 ${f(item.size * PT * 1.4)} Tf ${X(item.at[0])} ${Y(item.at[1])} Td (${pdfText(item.text)}) Tj ET`);
+        ops.push(`${item.ink === "black" ? "0" : "0.69"} g BT /F1 ${f(item.size * PT * 1.4)} Tf ${X(item.at[0])} ${Y(item.at[1])} Td (${pdfText(item.text)}) Tj ET`);
         break;
     }
   }

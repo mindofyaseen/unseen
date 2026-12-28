@@ -68,6 +68,12 @@ export const STEPS: Record<PageId, string[]> = {
   impact: ["Each number says what it counts and for which time.", "Press [Hear this chart] to listen to a chart. Every chart also has a table."],
   offline: ["The lists say what works on this device now, what needs a download and what needs a connection.", "[Remove offline copy] frees the space of a saved lesson."],
   privacy: ["For everything you share, it says who sees it, what it is for and how it goes away."],
+  v2Lab: [
+    "Choose a diagram and press Start. Layer 1 is the shape alone; press 2 and 3 to add the axes, key points, grid and labels.",
+    "Press O for an overview, P for a sonar ping, S to sweep the curve as music, X for the highest or lowest point and B for the Braille line.",
+    "Press E to export a 3D print, swell paper, a slate guide or a glue stencil. Alt U switches between English and Urdu.",
+  ],
+  v2Chemistry: ["Open a molecule to walk it atom by atom. Each element has its own sound.", "To build one, type the atoms and the bonds by number, then check and build."],
 };
 
 /** Two pages have an address of their own for each topic and each test. */
