@@ -1,12 +1,38 @@
 {
   "note": "WA-11 latency targets in milliseconds, measured from outside AWS on a warm environment. See docs/ops/TARGETS.md.",
   "routes": {
-    "/": { "p95": 1500 },
-    "/learn": { "p95": 1500 },
-    "/explore": { "p95": 1500 },
-    "/book": { "p95": 1500 },
-    "/api/voices": { "p95": 1200 },
-    "/api/impact": { "p95": 1500 },
-    "/api/curriculum": { "p95": 1500 }
+    "/": {
+      "p95": 1500
+    },
+    "/learn": {
+      "p95": 1500
+    },
+    "/explore": {
+      "p95": 1500
+    },
+    "/book": {
+      "p95": 1500
+    },
+    "/api/voices": {
+      "p95": 1200
+    },
+    "/api/impact": {
+      "p95": 1500
+    },
+    "/api/curriculum": {
+      "p95": 1500
+    },
+    "/v2/lab": {
+      "p95": 1500
+    },
+    "/v2/chemistry": {
+      "p95": 1500
+    },
+    "/v2/class": {
+      "p95": 1500
+    },
+    "/v2/offline": {
+      "p95": 1500
+    }
   }
 }
