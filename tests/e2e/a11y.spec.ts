@@ -118,7 +118,27 @@ test("the menu bar goes as you read down and is back when you scroll up", async 
   await expect(page.getByRole("heading", { level: 1, name: "Lessons" })).toBeVisible();
   await expect.poll(readOn).toBeLessThanOrEqual(0);
   // Well into the page: from the first step down, one step up would be the top again.
+  // Chromium may still be animating the wheel steps above; one that lands after scrollTo would undo it.
+  // So wait until the page has stood still for a moment at 600 before the step up.
+  const settled = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let last = -1;
+          let still = 0;
+          const tick = () => {
+            if (scrollY === last) still++;
+            else still = 0;
+            last = scrollY;
+            if (still >= 10) done(Math.round(scrollY));
+            else requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+  await settled();
   await page.evaluate(() => scrollTo({ top: 600, behavior: "instant" }));
+  await expect.poll(settled).toBe(600);
   await page.mouse.wheel(0, -120);
   await expect.poll(top).toBeGreaterThan(60);
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(480);
