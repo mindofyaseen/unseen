@@ -67,3 +67,6 @@ export function urduToSearch(query: string): string {
   // Whatever Urdu is left (verbs, particles) is not a topic word.
   return out.replace(/[\u0600-\u06FF]+/g, " ").replace(/\s+/g, " ").trim();
 }
+
+/** Every Urdu search term and the English words it stands for, for a native speaker's review (Unseen 2.0, 5.4). Read only. */
+export const URDU_TERMS: readonly (readonly [string, string])[] = TERMS;

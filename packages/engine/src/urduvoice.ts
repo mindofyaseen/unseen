@@ -165,3 +165,11 @@ export function urduTeachTopic(raw: string): string | null {
 
 export const VOICE_HELP_URDU =
   "آپ کہہ سکتے ہیں: بائیں، دائیں، تھوڑا بائیں، بہت دائیں، اوپر، نیچے، اگلا نقطہ، پچھلا نقطہ، اگلی لکیر، شروع پر جاؤ، آخر پر جاؤ، میں کہاں ہوں، بیان کرو، ٹریس موڈ، آزاد موڈ، واک موڈ، لاک کرو، دوبارہ بولو، رکو، شروع کرو، ٹور چلاؤ، آہستہ بولو، تیز بولو، انگریزی میں بولو، چیلنج کھولو، لائبریری کھولو، یا ٹیوٹر سے پوچھو اور پھر اپنا سوال۔ رومن اردو بھی چلتی ہے، جیسے agla nukta یا main kahan hoon۔";
+
+/** Every Urdu and Roman Urdu phrase the voice grammar knows, for a native speaker's review (Unseen 2.0, 5.4). Read only. */
+export const URDU_VOICE_TABLES: {
+  readonly urdu: readonly (readonly [readonly string[], string])[];
+  readonly urduPages: readonly (readonly [readonly string[], string])[];
+  readonly roman: readonly (readonly [readonly string[], string])[];
+  readonly romanPages: ReadonlyMap<string, string>;
+} = { urdu: URDU, urduPages: URDU_PAGES, roman: ROMAN, romanPages: ROMAN_PAGES };
