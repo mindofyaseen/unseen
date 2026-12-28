@@ -26,6 +26,10 @@ test.describe("Unseen 2.0 pages", () => {
     await expect(said).toContainText(/layer 2/i);
     await page.keyboard.press("2");
     await expect(said).toContainText(/Layer 2: shape, axes and key points/);
+    // L walks the key points; at the vertex the lab also says what a vertex is.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("l");
+    await expect(said).toContainText("Vertex at 2, minus 1");
+    await expect(page.locator("main [aria-live=polite]", { hasText: "lowest point" })).toContainText("This is the lowest point of the curve.");
     await page.keyboard.press("x");
     await expect(said).toContainText(/at /);
     await page.keyboard.press("b");

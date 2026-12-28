@@ -61,6 +61,7 @@ export const TASKS: SimTask[] = [
     persona: PERSONAS.teacher,
     start: "/v2/costs",
     goal: "Find out whether results of a study with blind students have been measured yet. Answer yes or no and say what the page calls them.",
-    check: { answer: String.raw`pending` },
+    // The page says both: the heading "What is not measured yet" and "these stay pending".
+    check: { answer: String.raw`pending|not measured` },
   },
 ];

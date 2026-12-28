@@ -24,6 +24,7 @@ import { routeUtterance } from "@/core/v2/copilot/router";
 import { MOLECULES, moleculeDoc } from "@/core/v2/chemistry/molecules";
 import { V2_KEY_BINDINGS, isTypingTarget, v2KeyToAction, type V2Action } from "@/core/v2/keys/keymap";
 import { V2_URDU_FIXED, announceLayer, layerHint, layerView } from "@/core/v2/layers/layers";
+import { vertexMeaning } from "@/core/v2/layers/turn";
 import { gateScene, type SceneGraph } from "@/core/v2/sceneGraph";
 import { describeEchoes, sonarEchoes } from "@/core/v2/sonar/sonar";
 import { textureGain } from "@/core/v2/textures/textures";
@@ -183,6 +184,11 @@ export function V2Lab() {
         // Layers decide which cues are heard (1.2): key points and axes from layer 2, the grid on layer 3.
         if ((c.kind === "landmark" || c.kind === "x-axis" || c.kind === "y-axis") && !v.keyPoints) return;
         if (c.kind === "grid" && !v.grid) return;
+        // After "Vertex at 2, minus 1", say what a vertex is, so a newcomer knows it is the lowest point.
+        if (c.kind === "landmark" && c.landmark) {
+          const meaning = vertexMeaning(loaded.doc, c.landmark, explorer.params, lang);
+          if (meaning) setTimeout(() => say(meaning, "polite"), 50);
+        }
         if (c.kind === "element") {
           const el = loaded.doc.elements.find((x) => x.id === explorer.focusedElementId);
           if (el && (el.type === "node" || el.type === "edge")) {
