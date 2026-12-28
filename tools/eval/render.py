@@ -217,9 +217,166 @@ def functions():
     )
 
 
+# ------------------------------------------------------------------ Unseen 2.0 extended set (5.1)
+# 35 more cases with their own random generator, so the first 15 images stay byte for byte the same.
+# The ground truth for each one is computed here and written to cases.json by extended_cases().
+
+EXT_LINES = [(1, -2), (-1, 3), (0.5, 1), (-2, 4), (3, -3), (-0.5, -1)]
+EXT_PARABOLAS = [(1, -4, 3), (-1, 0, 4), (1, 2, -8), (1, 0, -1), (1, -4, 0), (-1, 2, 3), (1, -6, 5), (-1, -2, 8)]
+EXT_SERIES = [(9, [100, 200]), (12, [40, 80]), (24, [100, 300, 400]), (3, [10, 20])]
+EXT_PARALLEL = [(6, [30, 60]), (12, [24, 8]), (10, [100, 100]), (9, [3, 6, 18])]
+EXT_MIXED = [(12, 2, 6, 3), (9, 1, 4, 4)]
+EXT_SHAPES = [
+    ("g-right-6-8", "Right triangle DEF", [(0, 0), (6, 0), (0, 8)], ["D", "E", "F"], "right triangle"),
+    ("g-right-isosceles", "Right triangle GHI", [(0, 0), (5, 0), (0, 5)], ["G", "H", "I"], "right triangle"),
+    ("g-long-rectangle", "Rectangle WXYZ", [(0, 0), (8, 0), (8, 2), (0, 2)], ["W", "X", "Y", "Z"], "rectangle"),
+    ("g-square", "Square ABCD", [(0, 0), (5, 0), (5, 5), (0, 5)], ["A", "B", "C", "D"], "square"),
+    ("g-parallelogram", "Parallelogram EFGH", [(0, 0), (6, 0), (8, 3), (2, 3)], ["E", "F", "G", "H"], None),
+    ("g-scalene", "Triangle JKL", [(0, 0), (7, 0), (2, 4)], ["J", "K", "L"], None),
+    ("g-obtuse", "Triangle MNO", [(0, 0), (8, 0), (-2, 3)], ["M", "N", "O"], None),
+    ("g-kite", "Kite PQRS", [(0, 0), (3, 2), (0, 6), (-3, 2)], ["P", "Q", "R", "S"], None),
+    ("g-pentagon", "Regular pentagon ABCDE", [(round(3 * math.cos(math.radians(90 + 72 * k)), 4), round(3 * math.sin(math.radians(90 + 72 * k)), 4)) for k in range(5)], ["A", "B", "C", "D", "E"], None),
+    ("g-hexagon", "Regular hexagon ABCDEF", [(round(3 * math.cos(math.radians(60 * k)), 4), round(3 * math.sin(math.radians(60 * k)), 4)) for k in range(6)], ["A", "B", "C", "D", "E", "F"], None),
+    ("g-isosceles", "Isosceles triangle TUV", [(0, 0), (6, 0), (3, 7)], ["T", "U", "V"], None),
+]
+
+
+def fmt_num(v):
+    return ("%g" % v).replace("-", "\u2212")
+
+
+def line_label(m, b):
+    mt = "x" if m == 1 else "\u2212x" if m == -1 else f"{fmt_num(m)}x"
+    return f"y = {mt}" + ("" if b == 0 else f" + {fmt_num(b)}" if b > 0 else f" \u2212 {fmt_num(-b)}")
+
+
+def quad_label(a, b, c):
+    t = "x\u00b2" if a == 1 else "\u2212x\u00b2"
+    if b:
+        t += (" + " if b > 0 else " \u2212 ") + ("x" if abs(b) == 1 else f"{abs(b)}x")
+    if c:
+        t += (" + " if c > 0 else " \u2212 ") + f"{abs(c)}"
+    return "y = " + t
+
+
+def series_parts(v, ohms):
+    w = "wire"
+    if len(ohms) == 2:
+        return [("battery", (0, 0), (0, 4), f"{v} V"), (w, (0, 4), (2, 4), ""), ("resistor", (2, 4), (6, 4), f"R1 = {ohms[0]} \u03a9"), (w, (6, 4), (8, 4), ""),
+                ("resistor", (8, 4), (8, 0), f"R2 = {ohms[1]} \u03a9"), (w, (8, 0), (0, 0), "")], []
+    return [("battery", (0, 0), (0, 4), f"{v} V"), ("resistor", (0, 4), (4, 4), f"R1 = {ohms[0]} \u03a9"), ("resistor", (4, 4), (8, 4), f"R2 = {ohms[1]} \u03a9"),
+            ("resistor", (8, 4), (8, 0), f"R3 = {ohms[2]} \u03a9"), (w, (8, 0), (0, 0), "")], []
+
+
+def parallel_parts(v, ohms):
+    w = "wire"
+    right = 3 * len(ohms)
+    parts = [("battery", (0, 0), (0, 4), f"{v} V"), (w, (0, 4), (right, 4), ""), (w, (0, 0), (right, 0), "")]
+    dots = []
+    for i, r in enumerate(ohms):
+        x = 3 * (i + 1)
+        parts.append(("resistor", (x, 4), (x, 0), f"R{i + 1} = {r} \u03a9"))
+        if i < len(ohms) - 1:
+            dots += [(x, 4), (x, 0)]
+    return parts, dots
+
+
+def polygon_truth(pts):
+    n = len(pts)
+    sides = [math.dist(pts[i], pts[(i + 1) % n]) for i in range(n)]
+    angles = []
+    for i in range(n):
+        a, b, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+        v1 = (a[0] - b[0], a[1] - b[1])
+        v2 = (c[0] - b[0], c[1] - b[1])
+        cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (math.hypot(*v1) * math.hypot(*v2))
+        angles.append(round(math.degrees(math.acos(max(-1, min(1, cos)))), 2))
+    longest = max(sides)
+    pairs = 0
+    if n == 4:
+        d = [(pts[(i + 1) % 4][0] - pts[i][0], pts[(i + 1) % 4][1] - pts[i][1]) for i in range(4)]
+        for i in range(2):
+            if abs(d[i][0] * d[i + 2][1] - d[i][1] * d[i + 2][0]) < 1e-9:
+                pairs += 1
+    return angles, [round(x / longest, 4) for x in sides], pairs
+
+
+def extended():
+    rng = random.Random(11)
+    global random_state
+    for i, (m, b) in enumerate(EXT_LINES):
+        graph(f"f-line-{i + 1}.png", "A straight line", lambda x, m=m, b=b: m * x + b, (-5, 5), line_label(m, b))
+    for i, (a, b, c) in enumerate(EXT_PARABOLAS):
+        h = -b / (2 * a)
+        k = a * h * h + b * h + c
+        lo, hi = h - 5, h + 5
+        graph(f"f-parabola-{i + 1}.png", "A parabola", lambda x, a=a, b=b, c=c: a * x * x + b * x + c, (lo, hi), quad_label(a, b, c))
+    for i, (v, ohms) in enumerate(EXT_SERIES):
+        parts, dots = series_parts(v, ohms)
+        circuit(f"c-series-{i + 1}.png", "Series circuit", parts, dots)
+    for i, (v, ohms) in enumerate(EXT_PARALLEL):
+        parts, dots = parallel_parts(v, ohms)
+        circuit(f"c-parallel-{i + 1}.png", "Parallel resistors", parts, dots)
+    w = "wire"
+    for i, (v, r1, r2, r3) in enumerate(EXT_MIXED):
+        circuit(f"c-mixed-{i + 1}.png", "Series and parallel",
+                [("battery", (0, 0), (0, 4), f"{v} V"), ("resistor", (0, 4), (4, 4), f"R1 = {r1} \u03a9"), (w, (4, 4), (8, 4), ""), (w, (0, 0), (8, 0), ""),
+                 ("resistor", (4, 4), (4, 0), f"R2 = {r2} \u03a9"), ("resistor", (8, 4), (8, 0), f"R3 = {r3} \u03a9")], dots=[(4, 4), (4, 0)])
+    state = random.getstate()
+    random.seed(rng.random())
+    for name, title, pts, names, _ in EXT_SHAPES:
+        figure(f"{name}.png", title, pts, names)
+    random.setstate(state)
+
+
+def extended_cases():
+    out = []
+    for i, (m, b) in enumerate(EXT_LINES):
+        out.append({"id": f"f-line-{i + 1}", "image": f"f-line-{i + 1}.png", "expect": {"kind": "function", "tol": 0.15, "landmarks": [{"kind": "root", "at": [round(-b / m, 4), 0]}, {"kind": "intercept", "at": [0, b]}]}})
+    for i, (a, b, c) in enumerate(EXT_PARABOLAS):
+        h = -b / (2 * a)
+        k = a * h * h + b * h + c
+        d = b * b - 4 * a * c
+        roots = sorted([(-b - math.sqrt(d)) / (2 * a), (-b + math.sqrt(d)) / (2 * a)])
+        lms = [{"kind": "root", "at": [round(r, 4), 0]} for r in roots] + [{"kind": "vertex", "at": [round(h, 4) + 0.0, round(k, 4)]}]
+        out.append({"id": f"f-parabola-{i + 1}", "image": f"f-parabola-{i + 1}.png", "expect": {"kind": "function", "tol": 0.15, "landmarks": lms}})
+
+    def rel(ohms, kind):
+        return [[ohms[j], ohms[j + 1], kind] for j in range(len(ohms) - 1)]
+
+    for i, (v, ohms) in enumerate(EXT_SERIES):
+        out.append({"id": f"c-series-{i + 1}", "image": f"c-series-{i + 1}.png", "expect": {"kind": "circuit", "volts": [v], "ohms": ohms, "relations": rel(ohms, "series"), "supplyAmps": round(v / sum(ohms), 9)}})
+    for i, (v, ohms) in enumerate(EXT_PARALLEL):
+        r = 1 / sum(1 / x for x in ohms)
+        out.append({"id": f"c-parallel-{i + 1}", "image": f"c-parallel-{i + 1}.png", "expect": {"kind": "circuit", "volts": [v], "ohms": ohms, "relations": rel(ohms, "parallel"), "supplyAmps": round(v / r, 9)}})
+    for i, (v, r1, r2, r3) in enumerate(EXT_MIXED):
+        r = r1 + 1 / (1 / r2 + 1 / r3)
+        out.append({"id": f"c-mixed-{i + 1}", "image": f"c-mixed-{i + 1}.png", "expect": {"kind": "circuit", "volts": [v], "ohms": [r1, r2, r3], "relations": [[r2, r3, "parallel"]], "supplyAmps": round(v / r, 9)}})
+    for name, _title, pts, names, shape in EXT_SHAPES:
+        angles, ratios, pairs = polygon_truth(pts)
+        e = {"kind": "geometry", "corners": len(pts), "angles": angles, "sideRatios": ratios, "names": names}
+        if shape:
+            e["shape"] = shape
+        if len(pts) == 4:
+            e["parallelPairs"] = pairs
+        out.append({"id": name, "image": f"{name}.png", "expect": e})
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     circuits()
     geometry()
     functions()
+    extended()
+    import json
+
+    cases_path = os.path.join(os.path.dirname(OUT), "cases.json")
+    with open(cases_path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    keep = [c for c in data["cases"] if not any(c["id"] == e["id"] for e in extended_cases())]
+    data["cases"] = keep + extended_cases()
+    with open(cases_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    print(len(data["cases"]), "cases")
     print("\n".join(sorted(os.listdir(OUT))))
