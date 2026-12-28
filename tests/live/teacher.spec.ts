@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { deleteTeacher, signUpTeacher } from "./account";
 
 /**
  * A real teacher on a deployed environment: sign up, save a profile, open a live class, point at a
@@ -8,21 +9,8 @@ import { expect, test } from "@playwright/test";
 test.skip(!process.env.UNSEEN_LIVE_URL, "set UNSEEN_LIVE_URL to a preview URL");
 
 test("a signed-in teacher opens a class and a joined student hears the pointer", async ({ page, browser }) => {
-  const email = `live-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
-  const password = `Pw-${crypto.randomUUID()}`;
-  await page.goto("/teacher");
-  await page.getByRole("button", { name: "Create account", exact: true }).first().click();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByLabel("Your name").fill("Live Test");
-  await page.locator("form[aria-labelledby=account-h] button[type=submit]").click();
+  const email = await signUpTeacher(page);
   try {
-    await expect(page.getByRole("heading", { name: "Teacher profile" })).toBeVisible();
-    await page.getByLabel("Your name").fill("Live Test");
-    await page.getByRole("button", { name: "Save profile" }).click();
-    // The first save opens the teacher pages.
-    await expect(page.getByRole("heading", { name: "My library", level: 2 })).toBeVisible();
-
     const doc = (await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json()).doc;
     const made = await page.request.post("/api/classrooms", { data: { title: "Live test class", doc } });
     expect(made.status()).toBe(201);
@@ -44,7 +32,6 @@ test("a signed-in teacher opens a class and a joined student hears the pointer",
     await expect(student.locator("[aria-live=assertive]", { hasText: "Teacher points at" })).toHaveCount(1);
     await student.context().close();
   } finally {
-    const gone = await page.request.delete("/api/me", { data: { confirm: "delete my account" } });
-    expect(gone.ok(), `account ${email} was not deleted`).toBe(true);
+    await deleteTeacher(page, email);
   }
 });
