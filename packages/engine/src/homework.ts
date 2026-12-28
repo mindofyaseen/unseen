@@ -128,6 +128,9 @@ function matchMarks(targets: readonly Vec2[], marks: readonly Vec2[], isNear: (p
 }
 
 export function gradeHomework(doc: TactileDoc, task: Task, answer: HomeworkAnswer): GradeResult {
+  // A student's copy of a homework has no target (the server keeps the answer to itself and grades
+  // again), so the browser cannot grade it. Before this check, submit() threw and nothing was sent.
+  if (task.kind !== "free" && validateTask(doc, task)) return { score: 0, items: [], summary: "Sent for grading.", graded: false };
   const t = (task.target ?? {}) as Record<string, unknown>;
   const say = (p: Vec2) => speakPlace(p, doc.space);
   const items: GradeItem[] = [];

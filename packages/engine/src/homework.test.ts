@@ -505,3 +505,16 @@ describe("the log a teacher replays", () => {
     s.dispose();
   });
 });
+
+describe("a student's copy of a task, with no target", () => {
+  it("grades nothing and does not throw, so the answer is still sent", async () => {
+    const { gradeHomework } = await import("./homework");
+    const { presetById } = await import("./presets");
+    const doc = presetById("fixture-parabola")!.doc;
+    const answer = { cursor: [0, 0] as [number, number], marks: [[1, 0]] as [number, number][], params: {}, edges: [] as [string, string][] };
+    for (const kind of ["move_landmark", "mark_points", "set_params", "connect"] as const) {
+      const out = gradeHomework(doc, { kind, prompt: "Do it." }, answer);
+      expect(out, kind).toMatchObject({ graded: false, items: [] });
+    }
+  });
+});

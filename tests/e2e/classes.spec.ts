@@ -38,8 +38,10 @@ test("a test: a lost hand-in reply is checked before another try, and Handed in 
 
 test("homework: closed explains itself; a missing name is refused with the work kept; then graded", async ({ page }) => {
   const doc = await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json();
-  await answer(page, "**/api/assignments/CDE234", { title: "Old homework", doc: doc.doc, task: doc.practice[0].task, open: false, dueAt: null });
-  await answer(page, "**/api/assignments/ABC234", { title: "Roots", doc: doc.doc, task: doc.practice[0].task, open: true, dueAt: "2027-01-09T12:00:00Z" });
+  await answer(page, "**/api/assignments/CDE234", { title: "Old homework", doc: doc.doc, task: { kind: "mark_points", prompt: "Mark both roots." }, open: false, dueAt: null });
+  // As the real server sends it: the task without its target, which only the server knows.
+  const { target: _hidden, ...studentTask } = doc.practice[0].task;
+  await answer(page, "**/api/assignments/ABC234", { title: "Roots", doc: doc.doc, task: studentTask, open: true, dueAt: "2027-01-09T12:00:00Z" });
   await answer(page, "**/api/assignments/ABC234/submit", { grade: { score: 50, graded: true, summary: "Score 50 out of 100.", items: [{ ok: true, message: "Found 1, 0." }, { ok: false, message: "Missed 3, 0." }] } });
   await page.goto("/homework?code=CDE234");
   await page.getByRole("button", { name: "Open homework" }).click();
