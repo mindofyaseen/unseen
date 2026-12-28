@@ -15,6 +15,7 @@ const PAGES = [
   "/learn",
   "/offline",
   "/privacy",
+  "/help",
 ];
 const uses = (...files: string[]) =>
   files.map((f) => `<script src="/_next/static/${f}"></script>`).join("");

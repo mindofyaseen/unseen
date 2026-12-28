@@ -49,7 +49,7 @@ export function CheckPage() {
       ) : (
         <div role="alert"><p>It did not pass the check:</p><ul>{g.issues.map((i, k) => <li key={k}>{i.message}</li>)}</ul></div>
       )}
-      <p><Link href="/v2/lab">Open the Unseen 2.0 Lab</Link></p>
+      <p><Link href="/v2/lab">Open the Layered lab</Link></p>
     </main>
   );
 }

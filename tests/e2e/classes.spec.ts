@@ -40,7 +40,7 @@ test("homework: closed explains itself; a missing name is refused with the work 
   const doc = await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json();
   await answer(page, "**/api/assignments/CDE234", { title: "Old homework", doc: doc.doc, task: { kind: "mark_points", prompt: "Mark both roots." }, open: false, dueAt: null });
   // As the real server sends it: the task without its target, which only the server knows.
-  const { target: _hidden, ...studentTask } = doc.practice[0].task;
+  const studentTask = { kind: doc.practice[0].task.kind, prompt: doc.practice[0].task.prompt };
   await answer(page, "**/api/assignments/ABC234", { title: "Roots", doc: doc.doc, task: studentTask, open: true, dueAt: "2027-01-09T12:00:00Z" });
   await answer(page, "**/api/assignments/ABC234/submit", { grade: { score: 50, graded: true, summary: "Score 50 out of 100.", items: [{ ok: true, message: "Found 1, 0." }, { ok: false, message: "Missed 3, 0." }] } });
   await page.goto("/homework?code=CDE234");

@@ -1,3 +1,5 @@
+import { VOICE_ROUTES } from "./voicecommands";
+
 /**
  * The assistant's and the voice control's own replies in Urdu (ADR-062). Fixed sentences, not a
  * model: exact, free and offline, and a native speaker can review them in one place. Keys are the
@@ -68,6 +70,8 @@ export function urduReply(sentence: string): string | null {
   const lesson = /^Opening the lesson: (.+)\.$/.exec(s);
   if (lesson) return `سبق کھول رہے ہیں: ${lesson[1]}۔`;
   const page = /^Opening (.+)\.$/.exec(s);
+  // A page with no Urdu name yet keeps its English name in the Urdu sentence (Urdu names wait for review).
   if (page && Object.hasOwn(URDU_PAGE_NAMES, page[1]!)) return `${URDU_PAGE_NAMES[page[1]!]} کھول رہے ہیں۔`;
+  if (page && VOICE_ROUTES.some((r) => r.label === page[1])) return `${page[1]} کھول رہے ہیں۔`;
   return null;
 }

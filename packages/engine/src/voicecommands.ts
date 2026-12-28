@@ -30,6 +30,19 @@ export const VOICE_ROUTES = [
   { id: "impact", href: "/impact", label: "Usage numbers", words: ["usage numbers", "usage", "impact", "dashboard", "statistics"] },
   { id: "offline", href: "/offline", label: "Use without internet", words: ["offline", "without internet", "use without internet", "saved lessons", "saved levels", "downloads"] },
   { id: "privacy", href: "/privacy", label: "Privacy", words: ["privacy", "my data"] },
+  { id: "help", href: "/help", label: "Help", words: ["help page", "help", "getting started", "how to use", "keys", "feedback"] },
+  { id: "accessibility", href: "/accessibility", label: "Accessibility", words: ["accessibility", "accessibility statement"] },
+  { id: "terms", href: "/terms", label: "Terms of use", words: ["terms", "terms of use", "rules"] },
+  { id: "layers", href: "/v2/lab", label: "Layered lab", words: ["layered lab", "layers", "layer lab"] },
+  { id: "chemistry", href: "/v2/chemistry", label: "Chemistry lab", words: ["chemistry lab", "chemistry", "molecules", "molecule"] },
+  { id: "syllabus", href: "/v2/syllabus", label: "Syllabus", words: ["syllabus", "boards", "board"] },
+  { id: "tours", href: "/v2/offline", label: "Offline tours of a level", words: ["offline tours of a level", "offline tours", "save tours"] },
+  { id: "classtools", href: "/v2/class", label: "Classroom tools", words: ["classroom tools", "qr code", "laser pointer", "pointer"] },
+  { id: "kit", href: "/v2/kit", label: "Teacher kit", words: ["teacher kit", "kit", "touch files"] },
+  { id: "check", href: "/v2/check", label: "Check a shared diagram", words: ["check a shared diagram", "shared diagram"] },
+  { id: "workload", href: "/v2/tlx", label: "Workload recorder", words: ["workload recorder", "workload", "tlx"] },
+  { id: "costs", href: "/v2/costs", label: "What it costs", words: ["what it costs", "costs", "cost", "price"] },
+  { id: "sitetour", href: "/v2/tour", label: "Site tour", words: ["site tour", "tour of the site", "guided tour of the site"] },
 ] as const;
 
 export type RouteId = (typeof VOICE_ROUTES)[number]["id"];

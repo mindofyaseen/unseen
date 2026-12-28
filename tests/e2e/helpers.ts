@@ -24,6 +24,9 @@ export const ROUTES = [
   "/impact",
   "/offline",
   "/privacy",
+  "/help",
+  "/accessibility",
+  "/terms",
   "/embed?preset=preset-cubic",
   "/no-such-page",
 ] as const;

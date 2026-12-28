@@ -42,6 +42,7 @@ export const BUILT_IN: readonly Page[] = [
   listed(PAGES.learn),
   listed(PAGES.voice, " Natural voices need a connection."),
   listed(PAGES.privacy),
+  listed(PAGES.help),
 ];
 
 /** What needs the internet whatever is saved: the AI, the server and other people. */

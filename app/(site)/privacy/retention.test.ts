@@ -33,6 +33,7 @@ describe("the retention the pages promise", () => {
       usageLimit: days("from public\\.usage_counters where window_start"),
       student: days("from public\\.study_students where last_seen_at"),
       round: days("from public\\.challenge_runs where created_at"),
+      feedback: days("from public\\.feedback where created_at"),
     });
   });
   it("is what the storage rule really deletes", () => {

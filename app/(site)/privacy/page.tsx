@@ -100,6 +100,7 @@ const HOW_LONG: [what: string, until: string][] = [
     "Kept for good",
   ],
   ["Sound made in a natural voice, with no name", keptFor(KEPT_DAYS.speech)],
+  ["A note sent from Help, with no name", keptFor(KEPT_DAYS.feedback)],
   [
     "A teacher's account and the work in it",
     "Until the teacher deletes the account",
@@ -116,7 +117,7 @@ const HOW_LONG: [what: string, until: string][] = [
   ["Unseen's own log, with no network address", keptFor(KEPT_DAYS.log)],
   [
     "Backups of the database",
-    `Up to ${KEPT_DAYS.backup} days, so a deleted record can still be in a backup for that long`,
+    `Up to ${KEPT_DAYS.backup} ${KEPT_DAYS.backup === 1 ? "day" : "days"}, so a deleted record can still be in a backup for that long`,
   ],
 ];
 
@@ -214,6 +215,13 @@ export default function Page() {
               }
               use="To count the rounds."
               gone={`Nothing in a round says who played it, so nobody can look yours up. ${deletedAfter(KEPT_DAYS.round)}`}
+            />
+            <Shared
+              title="A note from Help"
+              what="The page it is about, your rating, what you wrote and whether you use a screen reader. No name, account or address. An email address or phone number you type is taken out before it is kept."
+              sees="The people who build Unseen."
+              use="To find and fix what does not work."
+              gone={`Nothing in a note says who sent it, so nobody can look yours up. ${deletedAfter(KEPT_DAYS.feedback)}`}
             />
           </Section>
 

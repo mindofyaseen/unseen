@@ -23,8 +23,7 @@ describe("the names of the site", () => {
     const hrefs = linked.map((p) => p.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect([...hrefs].sort()).toEqual(
-      // Unseen 2.0 pages stand alone until the 3D UI wires them into the menu.
-      [...new Set(Object.values(PAGES).map((p) => p.href).filter((h) => !h.startsWith("/v2/")))].sort(),
+      [...new Set(Object.values(PAGES).map((p) => p.href))].sort(),
     );
     for (const { title, hint } of linked) {
       expect(hint, title).toMatch(/^[A-Z0-9].+\.$/);

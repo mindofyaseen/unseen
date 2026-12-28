@@ -19,18 +19,20 @@ export const KEPT_DAYS = {
   student: 365,
   /** One round of Find by sound. */
   round: 365,
+  /** A note sent from Help, with no name. */
+  feedback: 180,
 
-  // The rule is written in this folder and not live: these stacks have a deploy of their own. Each
-  // goes from `null` to the number of its rule when its stack is deployed.
+  // Rules in stacks with a deploy of their own, live on preview and production since 2026-12-28.
   /** Sound made in a natural voice (`infra/environment.yaml`). */
-  speech: null,
+  speech: 90,
   /** Unseen's own log (`infra/ops.yaml`). */
-  log: null,
+  log: 30,
 
-  // The platform's own periods. No file here sets them: read from the AWS account on 2026-12-22.
+  // The platform's own periods. No file here sets them: read from the AWS account on 2026-12-22;
+  // backups read again on 2026-12-28 (`Backup retention days: 1`, the Basic plan's limit).
   accessLog: 7,
   databaseLog: 7,
-  backup: 2,
+  backup: 1,
   /** A teacher's sign-in, counted from its last use. */
   signIn: 7,
 } as const;

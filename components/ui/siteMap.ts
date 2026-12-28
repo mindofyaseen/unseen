@@ -10,18 +10,22 @@ export interface Group {
 }
 
 export const GROUPS: readonly Group[] = [
-  { main: PAGES.explore, more: [PAGES.surface, PAGES.library] },
+  { main: PAGES.explore, more: [PAGES.v2Lab, PAGES.surface, PAGES.v2Chemistry, PAGES.library] },
   { main: PAGES.equation, more: [PAGES.photo, PAGES.pageLesson, PAGES.book] },
-  { main: PAGES.learn, more: [PAGES.challenge] },
+  { main: PAGES.learn, more: [PAGES.challenge, PAGES.v2Syllabus, PAGES.v2Offline] },
   { main: PAGES.join, more: [PAGES.studyClass, PAGES.homework] },
-  { main: PAGES.teacher, more: [PAGES.embed, PAGES.impact] },
+  { main: PAGES.teacher, more: [PAGES.v2Class, PAGES.v2Kit, PAGES.v2Check, PAGES.v2Tlx, PAGES.embed, PAGES.impact, PAGES.v2Costs] },
 ];
 
 /** What helps on every page. */
 export const HELP: readonly PageInfo[] = [
+  PAGES.help,
+  PAGES.v2Tour,
   PAGES.voice,
   PAGES.offline,
+  PAGES.accessibility,
   PAGES.privacy,
+  PAGES.terms,
 ];
 
 const within = (path: string, href: string) =>

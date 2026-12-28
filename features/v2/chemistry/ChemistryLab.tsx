@@ -29,7 +29,7 @@ export function ChemistryLab() {
   return (
     <main id="main" className={s.page}>
       <h1>Chemistry lab</h1>
-      <p>Walk a molecule atom by atom. Each element has its own sound, then its name and its bonds are read. Open one in the Unseen 2.0 Lab and press T for walk mode.</p>
+      <p>Walk a molecule atom by atom. Each element has its own sound, then its name and its bonds are read. Open one in the Layered lab and press T for walk mode.</p>
       <section aria-labelledby="chem-library" className={s.panel}>
         <h2 id="chem-library">Molecules</h2>
         <ul>

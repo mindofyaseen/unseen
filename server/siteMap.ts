@@ -68,6 +68,9 @@ export const STEPS: Record<PageId, string[]> = {
   impact: ["Each number says what it counts and for which time.", "Press [Hear this chart] to listen to a chart. Every chart also has a table."],
   offline: ["The lists say what works on this device now, what needs a download and what needs a connection.", "[Remove offline copy] frees the space of a saved lesson."],
   privacy: ["For everything you share, it says who sees it, what it is for and how it goes away."],
+  help: ["First steps with a screen reader or without one, then every key.", "At the end, rate a page and press [Send] to tell us what to fix."],
+  accessibility: ["What Unseen aims for, how it is tested, and what is not ready yet."],
+  terms: ["The few rules for using Unseen, in plain words. It is free."],
   v2Lab: [
     "Choose a diagram and press Start. Layer 1 is the shape alone; press 2 and 3 to add the axes, key points, grid and labels.",
     "Press O for an overview, P for a sonar ping, S to sweep the curve as music, X for the highest or lowest point and B for the Braille line.",

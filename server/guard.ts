@@ -35,6 +35,8 @@ export const LIMITS = {
   submission: { bucket: "submission", max: 600, windowSec: 3600 },
   /** Homework opened by its code, per network. Also slows code guessing. */
   assignmentRead: { bucket: "assignment_read", max: 1200, windowSec: 3600, inMemory: true },
+  /** Feedback notes per network per hour: a class of 30 can each send one, a script cannot flood it. */
+  feedback: { bucket: "feedback", max: 40, windowSec: 3600 },
   /** Assignments a teacher creates per hour. */
   assignment: { bucket: "assignment", max: 60, windowSec: 3600 },
   /** Live classes a teacher starts per hour. */

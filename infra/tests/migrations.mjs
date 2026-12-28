@@ -94,7 +94,7 @@ export async function checkMigrations(db) {
     const row = await one(`select coalesce(sum(events), 0)::int as events, coalesce(sum(total), 0)::int as total from public.impact_daily where metric = $1`, [metric]);
     return [row.events, row.total];
   };
-  const SERVER_ONLY = ["classrooms", "classroom_signals", "ai_jobs", "challenge_runs", "usage_counters", "impact_daily"];
+  const SERVER_ONLY = ["classrooms", "classroom_signals", "ai_jobs", "challenge_runs", "usage_counters", "impact_daily", "feedback"];
 
   // ---------------------------------------------------------------- the whole schema
   await check("row level security is on for every table", async () => {
@@ -180,6 +180,7 @@ export async function checkMigrations(db) {
         select id, 'Old', '{}', '[]', 1, '{}', 1, now() - interval '181 days' from public.assignments limit 1;
       insert into public.study_students (class_id, first_name, token_hash, last_seen_at)
         select id, 'Gone', repeat('g', 43), now() - interval '366 days' from public.study_classes limit 1;
+      insert into public.feedback (page, rating, created_at) values ('/old', 3, now() - interval '181 days'), ('/new', 4, now() - interval '179 days');
     `);
     await db.query(
       `insert into public.classrooms (owner_id, code, channel, teacher_channel, title, doc, expires_at) values ('a', '100001', $1, $2, 'Old', '{}', now() - interval '3 days'), ('a', '100002', $3, $4, 'New', '{}', now() - interval '1 day')`,
@@ -187,9 +188,9 @@ export async function checkMigrations(db) {
     );
     const { r } = await one(`select public.cleanup_expired() as r`);
     equal(
-      [r.classrooms, r.submissions, r.aiJobs, r.usageCounters, r.studyStudents, r.challengeRuns, r.more],
-      [1, 1, 2, 1201, 1, 1, 0],
-      "deleted classes, answers, jobs, counters, students, rounds and the sign for more",
+      [r.classrooms, r.submissions, r.aiJobs, r.usageCounters, r.studyStudents, r.challengeRuns, r.feedback, r.more],
+      [1, 1, 2, 1201, 1, 1, 1, 0],
+      "deleted classes, answers, jobs, counters, students, rounds, feedback and the sign for more",
     );
     const left = await one(`select (select count(*) from public.usage_counters)::int as counters, (select count(*) from public.challenge_runs)::int as runs, (select count(*) from public.ai_jobs)::int as jobs, (select count(*) from public.classrooms)::int as classes`);
     equal(left, { counters: 1, runs: 1, jobs: 2, classes: 1 }, "what stays");

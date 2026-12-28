@@ -201,6 +201,18 @@ describe("laser pointer (Unseen 2.0, 1.10)", () => {
   });
 });
 
+describe("feedback", () => {
+  it("stores a cleaned note with no account and refuses a bad rating", async () => {
+    const { POST } = await import("./feedback/route");
+    currentUser.mockRejectedValue(new Error("no account needed"));
+    const ok = await call(POST, { page: "/v2/lab?x=1", rating: 5, comment: "Great, mail me at a@b.co", screenReader: true });
+    expect(ok).toMatchObject({ status: 201, body: { ok: true } });
+    const insert = query.mock.calls.find((c) => String(c[0]).includes("insert into public.feedback"))!;
+    expect(insert[1]).toEqual(["/v2/lab", 5, "Great, mail me at [email removed]", true]);
+    expect((await call(POST, { page: "/", rating: 6 })).status).toBe(400);
+  });
+});
+
 describe("every route", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((f) =>

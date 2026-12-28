@@ -473,7 +473,7 @@ export function V2Lab() {
 
   return (
     <main id="main" className={s.page} lang="en">
-      <h1>Unseen 2.0 Lab</h1>
+      <h1>Layered lab</h1>
       <p>Hear a diagram in layers: the shape first, then the axes and key points, then every detail. Every sound is also said in words.</p>
 
       <div className={s.row}>

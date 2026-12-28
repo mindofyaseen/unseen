@@ -17,6 +17,7 @@ const PAGES = [
   "/learn",
   "/offline",
   "/privacy",
+  "/help",
 ];
 /** Kept when asked for, besides those: the lessons. */
 const LESSON = /^\/learn\/[a-z0-9-]+$/;

@@ -20,7 +20,7 @@ export function TourPage() {
   const lite = useSyncExternalStore(subscribeLite, isLite, () => false);
   return (
     <main id="main" className={s.page}>
-      <h1>Tour of Unseen 2.0</h1>
+      <h1>Site tour</h1>
       <p>Seven stops, about five minutes. Use headphones: left and right carry meaning. Close your eyes for the blindfold challenge.</p>
       <ol>
         {STOPS.map((x, i) => (

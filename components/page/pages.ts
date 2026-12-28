@@ -146,10 +146,28 @@ export const PAGES = {
     hint: "What happens to your work.",
     purpose: "What happens to your work, in short answers.",
   },
-  /** Unseen 2.0 standalone pages. Not in the menus until the 3D UI wires them in. */
+  help: {
+    href: "/help",
+    title: "Help",
+    hint: "Keys, first steps and feedback.",
+    purpose: "How to start with a screen reader or without one, every key, and how to tell us what to fix.",
+  },
+  accessibility: {
+    href: "/accessibility",
+    title: "Accessibility",
+    hint: "How it is tested, and what is not yet.",
+    purpose: "How Unseen is built and tested for blind and low vision students, and what is not ready yet.",
+  },
+  terms: {
+    href: "/terms",
+    title: "Terms of use",
+    hint: "Free to use, in plain words.",
+    purpose: "The plain terms for using Unseen: free, for learning, with no guarantee.",
+  },
+  /** Unseen 2.0 pages, reached from the menu (components/ui/siteMap.ts). */
   v2Lab: {
     href: "/v2/lab",
-    title: "Unseen 2.0 Lab",
+    title: "Layered lab",
     hint: "Hear a diagram in layers.",
     purpose: "Hear a diagram in three layers, ping it by sonar, sweep it as music and export it for touch.",
   },
@@ -166,7 +184,7 @@ export const PAGES = {
   v2Syllabus: { href: "/v2/syllabus", title: "Syllabus", hint: "Lessons by board and class.", purpose: "See which class and subject each lesson belongs to on the Punjab, Federal and Sindh boards." },
   v2Offline: { href: "/v2/offline", title: "Offline tours of a level", hint: "Every tour of a level, saved in one step.", purpose: "Save the spoken tour of every lesson in a level for use with no connection." },
   v2Class: { href: "/v2/class", title: "Classroom tools", hint: "QR join code and a laser pointer.", purpose: "Show a QR code to join a live class and point at places students hear." },
-  v2Tour: { href: "/v2/tour", title: "Tour of Unseen 2.0", hint: "Seven stops in five minutes.", purpose: "Take a five minute tour of Unseen 2.0: layers, sonar, the blindfold challenge, chemistry and touch exports." },
+  v2Tour: { href: "/v2/tour", title: "Site tour", hint: "Seven stops in five minutes.", purpose: "Take a five minute tour of Unseen 2.0: layers, sonar, the blindfold challenge, chemistry and touch exports." },
 } satisfies Record<string, PageInfo>;
 
 export const pageMetadata = (page: PageInfo): Metadata => ({
