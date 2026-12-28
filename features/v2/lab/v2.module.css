@@ -12,4 +12,7 @@
 .keys { columns: 2 18rem; padding-left: 1.2rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .row select { max-width: 100%; }
-.row label { flex: 0 0 auto; }
+.row label { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; max-width: 100%; position: relative; }
+.scroll table { border-collapse: collapse; }
+.scroll th, .scroll td { padding: 6px 10px; text-align: left; vertical-align: top; }

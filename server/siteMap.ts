@@ -74,6 +74,12 @@ export const STEPS: Record<PageId, string[]> = {
     "Press E to export a 3D print, swell paper, a slate guide or a glue stencil. Alt U switches between English and Urdu.",
   ],
   v2Chemistry: ["Open a molecule to walk it atom by atom. Each element has its own sound.", "To build one, type the atoms and the bonds by number, then check and build."],
+  v2Check: ["It checks the shared diagram again on this device and lists its layers, key points and gaps."],
+  v2Tlx: ["Name the condition and the task, rate each of the six scales from 0 to 100, then save.", "Export CSV gives every session; nothing leaves the device before that."],
+  v2Kit: ["Choose a level and a subject, then make the kit. It downloads as one ZIP."],
+  v2Costs: ["Three tables: running Unseen, making touch diagrams, and what is not measured yet."],
+  v2Syllabus: ["Choose your board. Each lesson shows its class and subject; type the chapter from your own book."],
+  v2Tour: ["Seven links in order, about five minutes. Lite mode is at the end."],
 };
 
 /** Two pages have an address of their own for each topic and each test. */

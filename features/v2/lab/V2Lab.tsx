@@ -27,6 +27,8 @@ import { announceLayer, layerView } from "@/core/v2/layers/layers";
 import { gateScene, type SceneGraph } from "@/core/v2/sceneGraph";
 import { describeEchoes, sonarEchoes } from "@/core/v2/sonar/sonar";
 import { textureGain } from "@/core/v2/textures/textures";
+import { fingerX, tiltStep } from "@/core/v2/motion/tilt";
+import { checkLink } from "@/core/v2/share/checkLink";
 import { earconFor } from "@/core/v2/walk/earcons";
 import { micStarting } from "@/components/lab/audioBus";
 import { arbiter, joinAudioBus } from "../audio/arbiter";
@@ -88,9 +90,37 @@ export function V2Lab() {
   const [said, setSaid] = useState<string>("");
   const [ask, setAsk] = useState("");
   const [listening, setListening] = useState(false);
+  const [tilt, setTilt] = useState(false);
+  const [shareLink, setShareLink] = useState<string | null>(null);
   const engine = useRef<{ explorer: Explorer; audio: AudioRenderer; speech: SpeechBridge; sound: V2Sound; last: ToneFrame | null; raf: number; t0: number; offs: (() => void)[] } | null>(null);
 
   useEffect(() => joinAudioBus(), []);
+
+  /** The tilt marble tray (1.9). */
+  useEffect(() => {
+    if (!tilt) return;
+    let gamma: number | null = null;
+    let last = performance.now();
+    let raf = 0;
+    const onTilt = (ev: DeviceOrientationEvent) => (gamma = ev.gamma);
+    const tick = () => {
+      const e = engine.current;
+      const now = performance.now();
+      if (e && gamma !== null) {
+        const { x } = loaded.doc.space;
+        const nx = tiltStep(e.explorer.position[0], gamma, now - last, x.min, x.max);
+        if (Math.abs(nx - e.explorer.position[0]) > 1e-9) e.explorer.command({ type: "moveTo", x: nx });
+      }
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    addEventListener("deviceorientation", onTilt);
+    raf = requestAnimationFrame(tick);
+    return () => {
+      removeEventListener("deviceorientation", onTilt);
+      cancelAnimationFrame(raf);
+    };
+  }, [tilt, loaded]);
 
   const gate = useMemo(() => (loaded ? gateScene(loaded.doc) : null), [loaded]);
   const scene: SceneGraph | null = gate?.ok ? gate.scene : null;
@@ -356,6 +386,35 @@ export function V2Lab() {
     rec.start();
   }, [lang, say, askNow]);
 
+  /** Finger on glass (1.8): the finger's place across the box is x; the sound follows at once. */
+  const onPointer = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const e = engine.current;
+    if (!e || (ev.pointerType === "mouse" && ev.buttons === 0)) return;
+    const { x } = loaded.doc.space;
+    e.explorer.command({ type: "moveTo", x: fingerX(ev.clientX, ev.currentTarget.getBoundingClientRect(), x.min, x.max) });
+  };
+
+  const toggleTilt = async () => {
+    if (tilt) return setTilt(false);
+    const D = (globalThis as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+    if (!D) return say("This device has no tilt sensor. Use the arrow keys or your finger.");
+    if (D.requestPermission && (await D.requestPermission().catch(() => "denied")) !== "granted") return say("Tilt needs permission. Allow motion and orientation for this site.");
+    if (!engine.current) await start();
+    setTilt(true);
+    say("Tilt on. Hold the phone flat, then tilt left or right to roll along the curve.");
+  };
+
+  const share = async () => {
+    const link = await checkLink(location.origin, loaded.doc);
+    setShareLink(link);
+    try {
+      await navigator.clipboard.writeText(link);
+      say("Check link copied. Send it to your teacher.");
+    } catch {
+      say("Check link made. It is in the box below.");
+    }
+  };
+
   const choose = (value: string) => {
     const [kind, id] = value.split(":") as [string, string];
     stop();
@@ -411,6 +470,9 @@ export function V2Lab() {
             aria-roledescription="sound diagram"
             aria-label={`${loaded.doc.meta.title}. Layer ${layer}. Press Start or any arrow key, then H for the keys.`}
             onKeyDown={onKey}
+            onPointerDown={onPointer}
+            onPointerMove={onPointer}
+            style={{ touchAction: "none" }}
           >
             <ul className={s.status} aria-hidden="true">
               <li>Layer {layer} of 3</li>
@@ -432,7 +494,15 @@ export function V2Lab() {
             <button type="button" onClick={() => void run({ kind: "braille" })}>Braille line (B)</button>
             <button type="button" onClick={() => void run({ kind: "export" })}>Export (E)</button>
             <button type="button" onClick={() => void run({ kind: "language" })}>Language (Alt+U)</button>
+            <button type="button" aria-pressed={tilt} onClick={() => void toggleTilt()}>Tilt to move</button>
+            <button type="button" onClick={() => void share()}>Share a check link</button>
           </div>
+          {shareLink && (
+            <div className={s.row}>
+              <label htmlFor="v2-share">Check link for the teacher</label>
+              <input id="v2-share" type="text" readOnly value={shareLink} onFocus={(ev) => ev.currentTarget.select()} />
+            </div>
+          )}
 
           <form
             className={s.row}

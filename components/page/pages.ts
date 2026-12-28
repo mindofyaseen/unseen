@@ -159,6 +159,12 @@ export const PAGES = {
     hint: "Walk a molecule atom by atom.",
     purpose: "Walk molecules atom by atom by ear, build your own and print them for touch.",
   },
+  v2Check: { href: "/v2/check", title: "Check a shared diagram", hint: "See what a student heard.", purpose: "See the layers, key points and checks of a diagram a student shared." },
+  v2Tlx: { href: "/v2/tlx", title: "Workload recorder", hint: "Rate a task, with no personal data.", purpose: "Record NASA-TLX workload after a task, with no personal data." },
+  v2Kit: { href: "/v2/kit", title: "Teacher kit", hint: "Touch files for a whole subject.", purpose: "Make one ZIP of touch files for a level and a subject." },
+  v2Costs: { href: "/v2/costs", title: "What it costs", hint: "Every number with its source.", purpose: "See what Unseen costs to run, what touch output costs, and what is not measured yet." },
+  v2Syllabus: { href: "/v2/syllabus", title: "Syllabus", hint: "Lessons by board and class.", purpose: "See which class and subject each lesson belongs to on the Punjab, Federal and Sindh boards." },
+  v2Tour: { href: "/v2/tour", title: "Tour of Unseen 2.0", hint: "Seven stops in five minutes.", purpose: "Take a five minute tour of Unseen 2.0: layers, sonar, the blindfold challenge, chemistry and touch exports." },
 } satisfies Record<string, PageInfo>;
 
 export const pageMetadata = (page: PageInfo): Metadata => ({
