@@ -48,3 +48,42 @@ test.describe("Unseen 2.0 pages", () => {
     await expect(page.locator("main p[role=status]")).toContainText(/H2O/);
   });
 });
+
+test.describe("classroom laser pointer (1.10)", () => {
+  test("a student who follows by polling hears each new point once, and not one from before joining", async ({ page }) => {
+    const doc = (await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json()).doc;
+    let pointer = { at: [1, 1], seq: 3 };
+    const snapshot = () => ({ code: "123456", title: "Year 10 maths", doc, params: {}, version: 1, open: true, message: null, pointer });
+    await page.route("**/api/classrooms/123456/join", (r) => r.fulfill({ json: { snapshot: snapshot(), events: null } }));
+    await page.route("**/api/classrooms/123456", (r) => r.fulfill({ json: { snapshot: snapshot() } }));
+    await page.goto("/join?code=123456");
+    await page.getByLabel("Your name").fill("Sara");
+    await page.getByRole("button", { name: "Join class" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Year 10 maths");
+    const heard = (text: string) => page.locator("[aria-live=assertive]", { hasText: text });
+    await page.waitForTimeout(2500);
+    await expect(heard("Teacher points")).toHaveCount(0);
+    pointer = { at: [2, -1], seq: 4 };
+    await expect(heard("Teacher points at x 2, y minus 1")).toHaveCount(1, { timeout: 6000 });
+  });
+
+  test("the teacher sees a QR code and points at a key point", async ({ page }) => {
+    const doc = (await (await page.request.get("/api/curriculum/g9-math-quadratic-graphs")).json()).doc;
+    const sent: unknown[] = [];
+    await page.route("**/api/classrooms/123456", (r) => r.fulfill({ json: { snapshot: { code: "123456", title: "Year 10 maths", doc, params: {}, version: 1, open: true, message: null } } }));
+    await page.route("**/api/classrooms/123456/point", (r) => {
+      sent.push(r.request().postDataJSON());
+      return r.fulfill({ json: { version: 1, seq: 1 } });
+    });
+    await page.goto("/v2/class");
+    await page.getByLabel("Class code").fill("123456");
+    await page.getByRole("button", { name: "Show join code" }).click();
+    await expect(page.getByRole("img", { name: "QR code to join class 123456" })).toBeVisible();
+    await expect(page.locator("main p[role=status]")).toContainText("Class 123456 is open");
+    const first = page.getByRole("button", { name: /^Point at the / }).first();
+    await first.click();
+    await expect(page.locator("main p[role=status]")).toContainText("Students heard it");
+    expect(sent).toHaveLength(1);
+    expect(await axeProblems(page)).toEqual([]);
+  });
+});

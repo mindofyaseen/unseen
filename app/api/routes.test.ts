@@ -186,15 +186,16 @@ describe("the account", () => {
 });
 
 describe("laser pointer (Unseen 2.0, 1.10)", () => {
-  it("lets only the open class's teacher point, and writes nothing", async () => {
+  it("lets only the open class's teacher point, and keeps only the last point", async () => {
     const { POST } = await import("./classrooms/[code]/point/route");
-    query.mockImplementation(async (sql: string) => (sql.includes("from public.classrooms") ? { rows: [{ channel: "c1", version: 4 }] } : { rows: [{ count: 1 }], rowCount: 1 }));
+    query.mockImplementation(async (sql: string) => (sql.includes("update public.classrooms") ? { rows: [{ channel: "c1", version: 4, seq: 2 }] } : { rows: [{ count: 1 }], rowCount: 1 }));
     const ok = await call(POST, { at: [1, 2] }, { code: "123456" });
-    expect(ok).toMatchObject({ status: 200, body: { version: 4 } });
-    const sql = query.mock.calls.map((c) => String(c[0]));
-    expect(sql.some((q) => /owner_id = \$2 and open/.test(q))).toBe(true);
-    expect(sql.some((q) => /^\s*(update|insert|delete)/i.test(q) && q.includes("classrooms"))).toBe(false);
-    query.mockImplementation(async (q: string) => (q.includes("from public.classrooms") ? { rows: [] } : { rows: [{ count: 1 }], rowCount: 1 }));
+    expect(ok).toMatchObject({ status: 200, body: { version: 4, seq: 2 } });
+    const update = query.mock.calls.find((c) => String(c[0]).includes("update public.classrooms"))!;
+    expect(String(update[0])).toMatch(/set pointer = .*where code = \$1 and owner_id = \$2 and open/s);
+    expect(String(update[0])).not.toMatch(/version = /);
+    expect(update[1]).toEqual(["123456", "u1", "[1,2]"]);
+    query.mockImplementation(async (q: string) => (q.includes("update public.classrooms") ? { rows: [] } : { rows: [{ count: 1 }], rowCount: 1 }));
     expect((await call(POST, { at: [1, 2] }, { code: "123456" })).status).toBe(404);
     expect((await call(POST, { at: ["a", 2] }, { code: "123456" })).status).toBe(400);
   });

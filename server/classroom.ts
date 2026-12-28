@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import type { TactileDoc } from "@unseen/tactile-schema";
-import type { ClassEvent, ClassSnapshot, CreateResponse, JoinResponse, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
+import type { ClassEvent, ClassPointer, ClassSnapshot, CreateResponse, JoinResponse, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
 import { newDigitCode, withFreshCode } from "./codes";
 import { query } from "./db";
 import { ApiError, found } from "./errors";
@@ -25,9 +25,10 @@ interface Room {
   version: number;
   open: boolean;
   message: string | null;
+  pointer: ClassPointer | null;
 }
 
-const COLUMNS = "id, code, channel, teacher_channel, title, doc, params, version, open, message";
+const COLUMNS = "id, code, channel, teacher_channel, title, doc, params, version, open, message, pointer";
 const LIVE = "open and expires_at > now()";
 
 const snapshotOf = (r: Room): ClassSnapshot => ({
@@ -38,6 +39,7 @@ const snapshotOf = (r: Room): ClassSnapshot => ({
   version: r.version,
   open: r.open,
   message: r.message,
+  pointer: r.pointer ?? null,
 });
 
 const newChannel = () => randomBytes(16).toString("hex");
@@ -171,18 +173,21 @@ export async function changeClassroom(ownerId: string, code: string, change: Cha
 }
 
 /**
- * The laser pointer (Unseen 2.0, 1.10): the class's teacher points at a place in the diagram. Nothing
- * is written: one read checks the owner and that the class is open, then the students are told.
+ * The laser pointer (Unseen 2.0, 1.10): the class's teacher points at a place in the diagram. The
+ * point is kept on the class (only the last one, with a count), so a student who follows by polling
+ * hears it too; students on realtime hear it at once. The version does not move on.
  */
-export async function pointClassroom(ownerId: string, code: string, at: [number, number]): Promise<{ version: number }> {
-  const { rows } = await query<{ channel: string; version: number }>(
-    "select channel, version from public.classrooms where code = $1 and owner_id = $2 and open and expires_at > now() limit 1",
-    [code, ownerId],
+export async function pointClassroom(ownerId: string, code: string, at: [number, number]): Promise<{ version: number; seq: number }> {
+  const { rows } = await query<{ channel: string; version: number; seq: number }>(
+    `update public.classrooms
+        set pointer = jsonb_build_object('at', $3::jsonb, 'seq', coalesce((pointer ->> 'seq')::int, 0) + 1)
+      where code = $1 and owner_id = $2 and ${LIVE}
+      returning channel, version, (pointer ->> 'seq')::int as seq`,
+    [code, ownerId, JSON.stringify(at)],
   );
-  const room = rows[0];
-  found(room ? 1 : 0);
-  await publish(room!.channel, { type: "point", version: room!.version, at });
-  return { version: room!.version };
+  const room = found(rows[0]);
+  await publish(room.channel, { type: "point", version: room.version, at, seq: room.seq });
+  return { version: room.version, seq: room.seq };
 }
 
 /** What students told the teacher after a given signal, oldest first. For a teacher whose connection dropped. */

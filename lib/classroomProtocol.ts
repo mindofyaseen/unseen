@@ -11,8 +11,8 @@ export type ClassEvent =
   | { type: "doc"; version: number }
   | { type: "message"; version: number; text: string }
   | { type: "end"; version: number }
-  /** Unseen 2.0 laser pointer (1.10): the teacher points at a place. Not stored; it does not move the version on. */
-  | { type: "point"; version: number; at: [number, number] };
+  /** Unseen 2.0 laser pointer (1.10): the teacher points at a place. It does not move the version on. */
+  | { type: "point"; version: number; at: [number, number]; seq: number };
 
 /** Events on the teacher's channel. */
 export type TeacherEvent = { type: "signal"; id: number; name: string; kind: SignalKind; at: string };
@@ -29,6 +29,13 @@ export interface ClassSnapshot {
   open: boolean;
   /** Last teacher message, so a student who joins or reconnects late still hears it. */
   message: string | null;
+  /** Unseen 2.0 laser pointer (1.10): the teacher's last point; seq counts them. */
+  pointer?: ClassPointer | null;
+}
+
+export interface ClassPointer {
+  at: [number, number];
+  seq: number;
 }
 
 export interface EventsConnection {

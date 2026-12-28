@@ -63,6 +63,7 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   const [doc, setDoc] = useState<TactileDoc | null>(null);
   /** The diagram for the laser pointer's words; events can arrive in a listener made before it. */
   const pointerDoc = useRef<TactileDoc | null>(null);
+  const pointerSeq = useRef(0);
   const [values, setValues] = useState<Record<string, number>>({});
   const [messages, setMessages] = useState<Message[]>([]);
   const [status, setStatus] = useState<LiveStatus>("connecting");
@@ -91,8 +92,16 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
     say("The teacher ended the class. Thank you for joining.", "assertive");
   }
 
-  /** A snapshot from joining or a poll. Only a newer version changes anything. */
+  /** Says the teacher's point once: a point already heard, or one from before joining, is not said again. */
+  function hearPoint(at: [number, number], seq: number, announce: boolean) {
+    if (seq <= pointerSeq.current) return;
+    pointerSeq.current = seq;
+    if (announce && pointerDoc.current) say(describePoint(at, pointerDoc.current.space, null), "assertive");
+  }
+
+  /** A snapshot from joining or a poll. Only a newer version changes anything, except the pointer. */
   function apply(snap: ClassSnapshot, announce: boolean) {
+    if (snap.pointer) hearPoint(snap.pointer.at, snap.pointer.seq, announce);
     if (snap.version <= version.current) return;
     version.current = snap.version;
     if (!snap.open) return finish();
@@ -131,11 +140,8 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   }
 
   function onEvent(e: ClassEvent, c: string) {
-    // Unseen 2.0 laser pointer (1.10): said at once, never stored, and it does not move the version on.
-    if (e.type === "point") {
-      if (pointerDoc.current) say(describePoint(e.at, pointerDoc.current.space, null), "assertive");
-      return;
-    }
+    // Unseen 2.0 laser pointer (1.10): said at once, and it does not move the version on.
+    if (e.type === "point") return hearPoint(e.at, e.seq, true);
     if (e.version <= version.current) return;
     if (e.type === "params") {
       version.current = e.version;
