@@ -56,3 +56,20 @@ export function announceLayer(scene: SceneGraph, layer: SceneLayer, lang: "en" |
   if (v.labels) parts.push(plural(v.count.labels, "label", "labels"));
   return `${parts.join(". ")}.`;
 }
+
+/**
+ * The next step a student can take on this layer, said after the layer in the Lab: a newcomer does not
+ * know the keys yet (persona simulator, 2026-12-28). Not part of announceLayer, which other pages list.
+ */
+export function layerHint(scene: SceneGraph, layer: SceneLayer, lang: "en" | "ur" = "en"): string {
+  const walkable = scene.items.some((i) => i.kind === "node");
+  const v = layerView(scene, layer);
+  if (lang === "ur") {
+    if (walkable) return "نقطہ بہ نقطہ چلنے کے لیے T دبائیں، یہاں تک کہ واک موڈ آ جائے۔";
+    if (v.keyPoints && v.count.keyPoints) return "اگلے اہم نقطے کے لیے L دبائیں۔";
+    return layer === 1 && scene.keyPoints.length ? "اہم نقطوں کے لیے 2 دبائیں۔" : "";
+  }
+  if (walkable) return "Press T until walk mode to go from one part to the next.";
+  if (v.keyPoints && v.count.keyPoints) return "Press L for the next key point.";
+  return layer === 1 && scene.keyPoints.length ? "Press 2 to add the key points." : "";
+}

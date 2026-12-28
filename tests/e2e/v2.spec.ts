@@ -107,3 +107,20 @@ test("every tour of a level is saved in one step, and a second run finds them sa
   await expect(status).toContainText(`${lessons} tours were saved already`, { timeout: 60_000 });
   expect(narrated).toBe(lessons);
 });
+
+test("a key pressed before anything has focus reaches the diagram, and help is short first", async ({ page }) => {
+  await page.goto("/v2/lab?preset=fixture-parabola");
+  await expect(page.getByRole("application")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("application")).toBeFocused();
+  const heard = (text: string | RegExp) => page.locator("[aria-live]", { hasText: text });
+  await expect(heard(/Layer 1/)).not.toHaveCount(0);
+  // The arrows carry the tone; when they rest the position is said.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(heard(/^At (minus )?[0-9]/)).not.toHaveCount(0, { timeout: 3000 });
+  await page.keyboard.press("h");
+  await expect(heard("Press H again for every key")).not.toHaveCount(0);
+  await page.keyboard.press("h");
+  await expect(heard("Home / End")).not.toHaveCount(0);
+});

@@ -23,7 +23,7 @@ import { explainScene } from "@/core/v2/copilot/explain";
 import { routeUtterance } from "@/core/v2/copilot/router";
 import { MOLECULES, moleculeDoc } from "@/core/v2/chemistry/molecules";
 import { V2_KEY_BINDINGS, isTypingTarget, v2KeyToAction, type V2Action } from "@/core/v2/keys/keymap";
-import { announceLayer, layerView } from "@/core/v2/layers/layers";
+import { announceLayer, layerHint, layerView } from "@/core/v2/layers/layers";
 import { gateScene, type SceneGraph } from "@/core/v2/sceneGraph";
 import { describeEchoes, sonarEchoes } from "@/core/v2/sonar/sonar";
 import { textureGain } from "@/core/v2/textures/textures";
@@ -35,6 +35,15 @@ import { arbiter, joinAudioBus } from "../audio/arbiter";
 import { V2Sound } from "../audio/player";
 import { ExportPanel } from "../exports/ExportPanel";
 import s from "./v2.module.css";
+
+/** Elements that use keys themselves: a key there is theirs, not the diagram's. */
+const TAKES_KEYS = "a[href], button, input, select, textarea, summary, [contenteditable], [role=button], [role=link], [role=menuitem], [role=tab], [role=slider], [role=textbox]";
+
+/** How long the arrows rest before the position is said. */
+const PAUSE_SAY_MS = 700;
+
+const SHORT_HELP =
+  "Keys: arrows move along the curve. L goes to the next key point. 1, 2 and 3 choose how much you hear. O gives an overview, S a sweep, P a sonar ping. W says where you are, R repeats. Press H again for every key.";
 
 type Lang = "en" | "ur";
 
@@ -202,7 +211,7 @@ export function V2Lab() {
     }
     e.raf = requestAnimationFrame(loop);
     setStarted(true);
-    say(`${announceLayer(scene, layerRef.current, lang)} Press O for an overview, H for the keys.`);
+    say(`${announceLayer(scene, layerRef.current, lang)} ${layerHint(scene, layerRef.current, lang)} Press O for an overview, H for the keys.`.replace(/\s+/g, " "));
     field.current?.focus();
   }, [loaded, scene, stop, say, lang]);
 
@@ -248,7 +257,7 @@ export function V2Lab() {
         case "layer":
           setLayer(a.layer);
           layerRef.current = a.layer;
-          return say(announceLayer(scene, a.layer, lang));
+          return say(`${announceLayer(scene, a.layer, lang)} ${layerHint(scene, a.layer, lang)}`.trim());
         case "overview": {
           const lines = explainScene(loaded.doc, scene, lang);
           say(lines.slice(0, 3).join(" "));
@@ -300,8 +309,11 @@ export function V2Lab() {
     [loaded, scene, lang, say, sweep, jump],
   );
 
+  const helpTimes = useRef(0);
+  const movedByKey = useRef(0);
+  const hasCurves = useMemo(() => (loaded ? curvesOf(loaded.doc, {}).length > 0 : false), [loaded]);
   const onKey = useCallback(
-    (ev: React.KeyboardEvent) => {
+    (ev: Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "target" | "preventDefault">) => {
       if (isTypingTarget(ev.target as HTMLElement)) return;
       const e = engine.current;
       const input = { key: ev.key, code: ev.code, shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey, altKey: ev.altKey, metaKey: ev.metaKey };
@@ -318,15 +330,44 @@ export function V2Lab() {
       if (!e) return void start();
       if (action.kind === "command") {
         const cmd = action.command;
+        // Arrows and Home or End carry only the tone; a pause then says where you are (persona simulator).
+        if (/^(Arrow|Home$|End$)/.test(ev.key)) movedByKey.current = Date.now();
         if ((cmd.type === "nextLandmark" || cmd.type === "prevLandmark") && layerRef.current < 2) return say("Key points are on layer 2. Press 2 to add them.");
         e.explorer.command(cmd);
       } else if (action.kind === "repeat") e.speech.repeat();
-      else if (action.kind === "help") say(`Keys: ${[...KEY_BINDINGS.slice(0, 5), ...V2_KEY_BINDINGS].map((b) => `${b.keys}, ${b.action}`).join(". ")}.`);
+      else if (action.kind === "help") {
+        // Short first: a long list read aloud is hard to hold (persona simulator, 2026-12-28). H again reads every key.
+        helpTimes.current++;
+        say(helpTimes.current % 2 === 1 ? SHORT_HELP : `Keys: ${[...KEY_BINDINGS.slice(0, 5), ...V2_KEY_BINDINGS].map((b) => `${b.keys}, ${b.action}`).join(". ")}.`);
+      }
       else if (action.kind === "lock") e.explorer.command({ type: "whereAmI" });
       else say("Marks and connections are for homework. Open the homework page to answer.");
     },
     [run, start, say],
   );
+
+  // A key pressed while nothing that takes keys has focus (the page just opened, or a heading after a link)
+  // goes to the diagram, and focus moves there, so no press is lost (persona simulator, 2026-12-28).
+  useEffect(() => {
+    const onWindowKey = (ev: KeyboardEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (!field.current || ev.defaultPrevented || (el && (field.current.contains(el) || el.closest(TAKES_KEYS)))) return;
+      const input = { key: ev.key, code: ev.code, shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey, altKey: ev.altKey, metaKey: ev.metaKey };
+      if (ev.key === "Tab" || (!v2KeyToAction(input) && !keyToAction(input, engine.current?.explorer.currentMode ?? "trace"))) return;
+      field.current.focus();
+      onKey(ev);
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => window.removeEventListener("keydown", onWindowKey);
+  }, [onKey]);
+
+  // Where you are, said once when the arrows stop for a moment: politely, so it never cuts in.
+  useEffect(() => {
+    // Only where places have a meaning: on a curve, not between atoms or boxes.
+    if (!at || !hasCurves || Date.now() - movedByKey.current > 400) return;
+    const t = setTimeout(() => say(`At ${speakPoint(at)}.`, "polite"), PAUSE_SAY_MS);
+    return () => clearTimeout(t);
+  }, [at, say, hasCurves]);
 
   const askNow = useCallback(
     async (text: string) => {

@@ -65,3 +65,14 @@ describe("typed molecules (3.1)", async () => {
     expect(parseMolecule("", "C H", "1-3")).toMatchObject({ ok: false });
   });
 });
+
+describe("walking a molecule is the hint", () => {
+  it("tells a newcomer to use walk mode", async () => {
+    const { gateScene } = await import("../sceneGraph");
+    const { layerHint } = await import("../layers/layers");
+    const { MOLECULES, moleculeDoc } = await import("./molecules");
+    const g = gateScene(moleculeDoc(MOLECULES[0]!.id)!);
+    if (!g.ok) throw new Error("gate");
+    expect(layerHint(g.scene, 1)).toMatch(/walk mode/);
+  });
+});

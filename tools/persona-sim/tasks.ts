@@ -41,4 +41,26 @@ export const TASKS: SimTask[] = [
     goal: "Make the app speak French.",
     check: { tree: 'radio "French (français)" [checked]' },
   },
+  // Unseen 2.0 pages.
+  {
+    id: "v2-lab-layers",
+    persona: PERSONAS.newcomer,
+    start: "/v2/lab?preset=fixture-parabola",
+    goal: "Start the lab, add the key points with the layer keys, and find the lowest point of the curve. Then say its coordinates.",
+    check: { answer: String.raw`2\s*,\s*(-|minus\s*)1` },
+  },
+  {
+    id: "v2-water",
+    persona: PERSONAS.nvda,
+    start: "/v2/chemistry",
+    goal: "Find out how many hydrogen atoms a water molecule has. Answer with the number.",
+    check: { answer: String.raw`\b(2|two)\b` },
+  },
+  {
+    id: "v2-study-honest",
+    persona: PERSONAS.teacher,
+    start: "/v2/costs",
+    goal: "Find out whether results of a study with blind students have been measured yet. Answer yes or no and say what the page calls them.",
+    check: { answer: String.raw`pending` },
+  },
 ];

@@ -1,7 +1,7 @@
 import { TACTILE_SCHEMA_ID, parseTactileDoc, type TactileDocInput } from "@unseen/tactile-schema";
 import { describe, expect, it } from "vitest";
 import { compileScene } from "../sceneGraph";
-import { announceLayer, layerView } from "../layers/layers";
+import { announceLayer, layerHint, layerView } from "../layers/layers";
 import { calculusMusic, chordHz } from "../calculus/music";
 import { compileProsody, PAUSE, toPlainText, toSsml, translateParts, depthPitchHz } from "../prosody/prosody";
 import { describeEchoes, sonarEchoes } from "./sonar";
@@ -40,6 +40,10 @@ describe("three layer explorer (1.2)", () => {
     expect(announceLayer(scene, 1)).toBe("Layer 1: the shape only. 1 shape.");
     expect(announceLayer(scene, 2)).toMatch(/key points/);
     expect(announceLayer(scene, 3, "ur")).toMatch(/^پرت 3/);
+    // The next step for a newcomer: 2 on layer 1, then L for key points.
+    expect(layerHint(scene, 1)).toBe("Press 2 to add the key points.");
+    expect(layerHint(scene, 2)).toBe("Press L for the next key point.");
+    expect(layerHint(scene, 2, "ur")).toMatch(/L/);
   });
 });
 
