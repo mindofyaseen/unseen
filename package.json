@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
+    "e2e:live": "playwright test -c playwright.live.config.ts",
     "e2e": "playwright test",
     "eval": "vitest run --config tools/eval/vitest.config.mts",
     "eval:assistant": "vitest run --config tools/eval/vitest.config.mts tools/eval/assistant",
