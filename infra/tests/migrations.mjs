@@ -226,6 +226,27 @@ export async function checkMigrations(db) {
       await refuses("42501", `select public.cleanup_expired()`);
     });
   });
+  // Unseen 2.0 (5.3): an UPDATE or DELETE the role cannot SELECT matches nothing and says nothing,
+  // which hides a broken policy. So a browser role that may change a table must also read it.
+  await check("a browser role that may change a table may also read it", async () => {
+    const { rows } = await db.query(`
+      select c.relname as "table", r.role
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        cross join (values ('anon'), ('authenticated')) as r (role)
+       where n.nspname = 'public' and c.relkind = 'r'
+         and (has_any_column_privilege(r.role, c.oid, 'UPDATE') or has_table_privilege(r.role, c.oid, 'DELETE'))
+         and not has_any_column_privilege(r.role, c.oid, 'SELECT')
+       order by 1, 2`);
+    equal(rows, [], "tables a browser may change but not read");
+  });
+  await check("a change to a row the teacher cannot see leaves it as it was", async () => {
+    await as("b", async () => {
+      await db.query(`update public.diagrams set title = 'Taken' where title = 'Draft of a'`);
+      await db.query(`delete from public.diagrams where title = 'Draft of a'`);
+      equal((await db.query(`select title from public.diagrams where title = 'Draft of a'`)).rows, [], "what b sees of a's draft");
+    });
+    equal((await db.query(`select title from public.diagrams where owner_id = 'a' order by title`)).rows, [{ title: "Draft of a" }, { title: "Public one" }], "a's diagrams after b tried");
+  });
   await check("only a teacher's check publishes a diagram, and the database sets the date", async () => {
     await as("b", async () => {
       await refuses("23514", `update public.diagrams set status = 'published' where title = 'Draft of b'`);
