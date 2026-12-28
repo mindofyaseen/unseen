@@ -1,6 +1,6 @@
 import "server-only";
 import type { ContentBlock, Message, Tool } from "@aws-sdk/client-bedrock-runtime";
-import { parseTactileDoc, tactileJsonSchema, TACTILE_SCHEMA_ID, type SchemaIssue, type TactileDoc } from "@unseen/tactile-schema";
+import { AUTHOR_KEYS, parseTactileDoc, tactileJsonSchema, TACTILE_SCHEMA_ID, type SchemaIssue, type TactileDoc } from "@unseen/tactile-schema";
 import { models } from "../aws";
 import { converseWithFallback } from "./converse";
 
@@ -37,12 +37,26 @@ Rules:
 /** Keywords some Bedrock models' constrained decoders reject; dropping them only loosens the hint. */
 const UNSUPPORTED_KEYS = new Set(["$schema", "propertyNames"]);
 
+/**
+ * Layers, line styles and Braille captions are a person's choice (scene graph v2). A model reading a
+ * photo never decides them, so the tool schema does not offer them.
+ */
+const AUTHOR_ONLY = new Set<string>(AUTHOR_KEYS);
+
 function stripKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripKeys);
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).filter(([k]) => !UNSUPPORTED_KEYS.has(k)).map(([k, v]) => [k, stripKeys(v)]));
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !UNSUPPORTED_KEYS.has(k))
+        .map(([k, v]) => [k, k === "properties" && v && typeof v === "object" ? withoutAuthorKeys(v as Record<string, unknown>) : stripKeys(v)]),
+    );
   }
   return value;
+}
+
+function withoutAuthorKeys(properties: Record<string, unknown>): unknown {
+  return stripKeys(Object.fromEntries(Object.entries(properties).filter(([k]) => !AUTHOR_ONLY.has(k))));
 }
 
 /** The tool schema is guidance for the model; the Zod schema stays the real gate afterwards. */
@@ -55,6 +69,10 @@ export function toolSchema(): Record<string, unknown> {
  * a zero or negative grid step means "no grid", so drop it.
  */
 export function normalizeCandidate(candidate: Record<string, unknown>): Record<string, unknown> {
+  // A model's own layers, line styles or captions are dropped: those are a person's choice.
+  if (Array.isArray(candidate.elements)) {
+    for (const el of candidate.elements) if (el && typeof el === "object") for (const k of AUTHOR_KEYS) delete (el as Record<string, unknown>)[k];
+  }
   const space = candidate.space as { grid?: Record<string, unknown> } | undefined;
   const grid = space?.grid;
   if (grid && typeof grid === "object") {

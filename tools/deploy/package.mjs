@@ -26,6 +26,8 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const FOLDERS = [
   "app",
   "components",
+  "core",
+  "features",
   "lib",
   "migrations",
   "packages",

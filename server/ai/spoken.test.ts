@@ -119,7 +119,7 @@ describe("every free text of a diagram goes through the filter", () => {
       space: { x: { min: 0, max: 1, label: order, unit: order }, y: { min: 0, max: 1, label: order, unit: order } },
       narration: { summary: order, tour: [order] },
       elements: [
-        { ...base, id: "f", type: "function", expr: order, label: order },
+        { ...base, id: "f", type: "function", expr: order, label: order, brailleCaption: order },
         { ...base, id: "e", type: "edge", from: "a", to: "b", value: order, label: order },
         { ...base, id: "l", type: "label", at: [0, 0], text: "x", math: order },
         { ...base, id: "t", type: "label", at: [0, 0], text: order },

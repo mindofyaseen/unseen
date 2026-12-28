@@ -43,12 +43,33 @@ export const Relief = z.object({
   texture: z.string().max(40).optional(),
 });
 
+/**
+ * Scene graph v2 hints (Unseen 2.0). All optional, so every v1 document stays valid. A person sets
+ * them; a model never does (server/ai/extract.ts strips them). Left out, the scene compiler in
+ * core/v2/sceneGraph picks a default from the element's type.
+ */
+export const LAYER_IDS = [1, 2, 3] as const;
+/** 1: the shape alone. 2: with the axes and the key points. 3: everything, with the grid, labels and Braille. */
+export const SceneLayer = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export type SceneLayer = z.infer<typeof SceneLayer>;
+/** How a line is drawn, felt and heard. A gap where a curve is not defined is found by the compiler, not set here. */
+export const SceneLineStyle = z.enum(["solid", "dashed", "dotted"]);
+export type SceneLineStyle = z.infer<typeof SceneLineStyle>;
+/** The element's own words for a Braille label: short, in print letters, numbers and punctuation. */
+export const BrailleCaption = z.string().trim().min(1).max(80);
+
+/** The scene graph v2 keys of an element. A model's output is cleaned of them. */
+export const AUTHOR_KEYS = ["layer", "lineStyle", "brailleCaption"] as const;
+
 const ElementBase = {
   id: Id,
   label: z.string().max(200).optional(),
   /** Timbre override for sonification, for example "sine", "triangle", "bell". */
   sound: z.string().max(40).optional(),
   relief: Relief.optional(),
+  layer: SceneLayer.optional(),
+  lineStyle: SceneLineStyle.optional(),
+  brailleCaption: BrailleCaption.optional(),
 };
 
 export const FunctionElement = z.object({

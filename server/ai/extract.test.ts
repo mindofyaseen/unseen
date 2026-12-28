@@ -23,3 +23,15 @@ describe("toolSchema", () => {
     expect(text).not.toContain("$schema");
   });
 });
+describe("a model never sets layers, line styles or captions", () => {
+  it("does not offer them in the photo tool schema", () => {
+    const text = JSON.stringify(toolSchema());
+    for (const k of ["layer", "lineStyle", "brailleCaption"]) expect(text).not.toContain(`"${k}"`);
+    expect(text).toContain('"label"');
+  });
+
+  it("drops them from a model's answer", () => {
+    const out = normalizeCandidate({ elements: [{ id: "f", type: "function", expr: "x", layer: 3, lineStyle: "dashed", brailleCaption: "x" }] });
+    expect((out.elements as Record<string, unknown>[])[0]).toEqual({ id: "f", type: "function", expr: "x" });
+  });
+});

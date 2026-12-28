@@ -65,6 +65,8 @@ function fieldsOf(doc: TactileDoc): Field[] {
   }
   doc.elements.forEach((e, i) => {
     add(`elements.${i}.label`, e.label, (t) => (e.label = t), () => delete e.label);
+    // A person's Braille caption (scene graph v2) is felt and can be read aloud, so it is filtered too.
+    add(`elements.${i}.brailleCaption`, e.brailleCaption, (t) => (e.brailleCaption = t), () => delete e.brailleCaption);
     if (e.type === "label") {
       add(`elements.${i}.text`, e.text, (t) => (e.text = t), () => remove(e.id));
       add(`elements.${i}.math`, e.math, (t) => (e.math = t), () => delete e.math);
