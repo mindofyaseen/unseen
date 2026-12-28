@@ -40,10 +40,13 @@ describe("three layer explorer (1.2)", () => {
     expect(announceLayer(scene, 1)).toBe("Layer 1: the shape only. 1 shape.");
     expect(announceLayer(scene, 2)).toMatch(/key points/);
     expect(announceLayer(scene, 3, "ur")).toMatch(/^پرت 3/);
+    // One shape is شکل, not the plural.
+    expect(announceLayer(scene, 1, "ur")).toBe("پرت 1، 1 شکل۔");
     // The next step for a newcomer: 2 on layer 1, then L for key points.
     expect(layerHint(scene, 1)).toBe("Press 2 to add the key points.");
-    expect(layerHint(scene, 2)).toBe("Press L for the next key point.");
+    expect(layerHint(scene, 2)).toMatch(/^Press L for the next key point\./);
     expect(layerHint(scene, 2, "ur")).toMatch(/L/);
+    expect(layerHint(scene, 2)).toContain("its lowest or highest point");
   });
 });
 

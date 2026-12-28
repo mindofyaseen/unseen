@@ -1,4 +1,8 @@
 import { URDU_TERMS } from "@unseen/curriculum";
+import { V2_URDU_FIXED, announceLayer, layerHint } from "@/core/v2/layers/layers";
+import { compileScene } from "@/core/v2/sceneGraph";
+import { moleculeDoc } from "@/core/v2/chemistry/molecules";
+import { presetById } from "@unseen/engine";
 import { ASSISTANT_HELP_URDU, LANGUAGE_PACKS, URDU_PAGE_NAMES, URDU_REPLIES, URDU_VOICE_TABLES, VOICE_HELP_URDU } from "@unseen/engine";
 
 /**
@@ -45,6 +49,19 @@ export function urduSheet(tutorLines: Readonly<Record<string, string>> = {}): Sh
   for (const [roman, en] of URDU_VOICE_TABLES.romanPages) rows.push({ area: "voice page names (Roman Urdu)", key: en, english: en, urdu: roman });
   for (const [ur, en] of URDU_TERMS) rows.push({ area: "topic search terms", key: en, english: en, urdu: ur });
   for (const [key, ur] of Object.entries(tutorLines)) rows.push({ area: "tutor fixed lines", key, english: key, urdu: ur });
+  // Unseen 2.0 Lab: the layer words and hints, said for a parabola and a molecule.
+  const parabola = presetById("fixture-parabola");
+  const water = moleculeDoc("chem-water");
+  for (const [name, doc] of [["parabola", parabola?.doc], ["water molecule", water]] as const) {
+    if (!doc) continue;
+    const scene = compileScene(doc);
+    for (const layer of [1, 2, 3] as const) {
+      rows.push({ area: "v2 lab layers", key: `${name}, layer ${layer}`, english: announceLayer(scene, layer), urdu: announceLayer(scene, layer, "ur") });
+      const hint = layerHint(scene, layer);
+      if (hint) rows.push({ area: "v2 lab hints", key: `${name}, layer ${layer}`, english: hint, urdu: layerHint(scene, layer, "ur") });
+    }
+  }
+  for (const [en, ur] of V2_URDU_FIXED) rows.push({ area: "v2 lab fixed lines", key: en, english: en, urdu: ur });
   return rows;
 }
 

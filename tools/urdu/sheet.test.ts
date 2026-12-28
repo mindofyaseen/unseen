@@ -12,7 +12,7 @@ describe("the Urdu review sheet (Unseen 2.0, 5.4)", async () => {
 
   it("has a row for every table the app speaks or understands", () => {
     const areas = new Set(rows.map((r) => r.area));
-    for (const a of ["spoken positions and modes", "math words", "assistant and voice replies", "page names", "help", "voice commands (Urdu script)", "voice commands (Roman Urdu)", "topic search terms", "tutor fixed lines"]) expect(areas, a).toContain(a);
+    for (const a of ["spoken positions and modes", "math words", "assistant and voice replies", "page names", "help", "voice commands (Urdu script)", "voice commands (Roman Urdu)", "topic search terms", "tutor fixed lines", "v2 lab layers", "v2 lab hints", "v2 lab fixed lines"]) expect(areas, a).toContain(a);
     expect(rows.length).toBeGreaterThan(250);
   });
 

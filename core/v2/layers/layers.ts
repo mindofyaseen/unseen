@@ -45,15 +45,16 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function announceLayer(scene: SceneGraph, layer: SceneLayer, lang: "en" | "ur" = "en"): string {
   const v = layerView(scene, layer);
   if (lang === "ur") {
-    const parts = [`پرت ${layer}`, `${v.count.shapes} شکلیں`];
-    if (v.keyPoints) parts.push(`محور اور ${v.count.keyPoints} اہم نقطے`);
-    if (v.labels) parts.push(`جالی اور ${v.count.labels} لیبل`);
+    const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+    const parts = [`پرت ${layer}`, n(v.count.shapes, "شکل", "شکلیں")];
+    if (v.keyPoints) parts.push(`محور اور ${n(v.count.keyPoints, "اہم نقطہ", "اہم نقطے")}`);
+    if (v.labels) parts.push(v.count.labels ? `جالی اور ${v.count.labels} لیبل` : "جالی");
     return `${parts.join("، ")}۔`;
   }
   const name = layer === 1 ? "the shape only" : layer === 2 ? "shape, axes and key points" : "everything, with grid and labels";
   const parts = [`Layer ${layer}: ${name}`, plural(v.count.shapes, "shape", "shapes")];
   if (v.keyPoints) parts.push(plural(v.count.keyPoints, "key point", "key points"));
-  if (v.labels) parts.push(plural(v.count.labels, "label", "labels"));
+  if (v.labels && v.count.labels) parts.push(plural(v.count.labels, "label", "labels"));
   return `${parts.join(". ")}.`;
 }
 
@@ -64,12 +65,17 @@ export function announceLayer(scene: SceneGraph, layer: SceneLayer, lang: "en" |
 export function layerHint(scene: SceneGraph, layer: SceneLayer, lang: "en" | "ur" = "en"): string {
   const walkable = scene.items.some((i) => i.kind === "node");
   const v = layerView(scene, layer);
+  // "Vertex" is a word a newcomer may not know (persona simulator, 2026-12-28).
+  const turns = scene.keyPoints.some((k) => k.kind === "vertex");
   if (lang === "ur") {
     if (walkable) return "نقطہ بہ نقطہ چلنے کے لیے T دبائیں، یہاں تک کہ واک موڈ آ جائے۔";
-    if (v.keyPoints && v.count.keyPoints) return "اگلے اہم نقطے کے لیے L دبائیں۔";
+    if (v.keyPoints && v.count.keyPoints) return `اگلے اہم نقطے کے لیے L دبائیں۔${turns ? " راس وہ جگہ ہے جہاں گراف مڑتا ہے: اس کا سب سے نچلا یا سب سے اونچا نقطہ۔" : ""}`;
     return layer === 1 && scene.keyPoints.length ? "اہم نقطوں کے لیے 2 دبائیں۔" : "";
   }
   if (walkable) return "Press T until walk mode to go from one part to the next.";
-  if (v.keyPoints && v.count.keyPoints) return "Press L for the next key point.";
+  if (v.keyPoints && v.count.keyPoints) return `Press L for the next key point.${turns ? " The vertex is where the curve turns: its lowest or highest point." : ""}`;
   return layer === 1 && scene.keyPoints.length ? "Press 2 to add the key points." : "";
 }
+
+/** Fixed Urdu lines of the v2 Lab, with what they mean, for the Urdu review sheet (5.4). */
+export const V2_URDU_FIXED: readonly (readonly [english: string, urdu: string])[] = [["I will speak Urdu now.", "اب میں اردو بولوں گا۔"]];

@@ -23,7 +23,7 @@ import { explainScene } from "@/core/v2/copilot/explain";
 import { routeUtterance } from "@/core/v2/copilot/router";
 import { MOLECULES, moleculeDoc } from "@/core/v2/chemistry/molecules";
 import { V2_KEY_BINDINGS, isTypingTarget, v2KeyToAction, type V2Action } from "@/core/v2/keys/keymap";
-import { announceLayer, layerHint, layerView } from "@/core/v2/layers/layers";
+import { V2_URDU_FIXED, announceLayer, layerHint, layerView } from "@/core/v2/layers/layers";
 import { gateScene, type SceneGraph } from "@/core/v2/sceneGraph";
 import { describeEchoes, sonarEchoes } from "@/core/v2/sonar/sonar";
 import { textureGain } from "@/core/v2/textures/textures";
@@ -302,7 +302,7 @@ export function V2Lab() {
             // Private mode: the choice lasts for this page only.
           }
           dispatchEvent(new Event(LANG_EVENT));
-          return say(next === "ur" ? "اب میں اردو بولوں گا۔" : "Speaking English now.");
+          return say(next === "ur" ? V2_URDU_FIXED[0]![1] : "Speaking English now.");
         }
       }
     },
