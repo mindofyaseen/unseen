@@ -9,6 +9,7 @@ import { budgetAvailable } from "./budget";
 import { combineConfidence, crosscheck, type CrosscheckResult } from "./crosscheck";
 import { extractTactileDoc, type ExtractUsage } from "./extract";
 import { checkSpokenText } from "./spoken";
+import { logLine } from "../log";
 
 /**
  * The Photo to Tactile job pipeline (ADR-004): short idempotent steps the client drives,
@@ -159,7 +160,7 @@ async function extract(job: JobRow, deadline: number): Promise<JobRow> {
   }
   if (!result.ok) {
     if (result.timedOut) throw new ApiError(503, "model_busy_retry", { retryAfter: 5 });
-    console.warn(JSON.stringify({ msg: "photo not extracted", id: job.id, reason: result.error, issues: result.issues?.slice(0, 10).map((i) => `${i.path} ${i.message}`) }));
+    console.warn(logLine({ msg: "photo not extracted", id: job.id, reason: result.error, issues: result.issues?.slice(0, 10).map((i) => `${i.path} ${i.message}`) }));
     throw new ApiError(422, "extraction_failed");
   }
   const { rows } = await query<JobRow>(`update public.ai_jobs set status = 'extracted', doc = $2, updated_at = now() where id = $1 returning *`, [job.id, result.doc]);
@@ -183,7 +184,7 @@ async function check(job: JobRow, deadline: number): Promise<JobRow> {
   const [spoken, image, budget] = await Promise.all([
     checkSpokenText(repaired, undefined, deadline),
     readImage(job.image_key).catch((error: unknown) => {
-      console.error(JSON.stringify({ msg: "photo not read for review", id: job.id, ...describe(error) }));
+      console.error(logLine({ msg: "photo not read for review", id: job.id, ...describe(error) }));
       return null;
     }),
     budgetAvailable(),
@@ -215,7 +216,7 @@ async function check(job: JobRow, deadline: number): Promise<JobRow> {
       reviewed = answer.ok;
       if (answer.ok) review = answer.result;
     } catch (error) {
-      console.error(JSON.stringify({ msg: "crosscheck failed", id: job.id, ...describe(error) }));
+      console.error(logLine({ msg: "crosscheck failed", id: job.id, ...describe(error) }));
     }
   }
   if (!reviewed) note("warn", "review.missing", "The second model could not look at this photo. A teacher should compare the diagram with it.");

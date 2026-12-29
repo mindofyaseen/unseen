@@ -71,6 +71,17 @@ describe("enforce", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("logs the first refusal of each window once, without the visitor (WA-F14)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const limit = { bucket: "flood", max: 2, windowSec: 60, inMemory: true } as const;
+    for (let i = 0; i < 2; i++) await enforce("ip:secret", limit, now);
+    for (let i = 0; i < 5; i++) await expect(enforce("ip:secret", limit, now)).rejects.toMatchObject({ status: 429 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(warn.mock.calls[0]![0] as string)).toEqual({ msg: "rate limited", bucket: "flood", windowSec: 60 });
+    expect(warn.mock.calls[0]![0]).not.toContain("secret");
+    warn.mockRestore();
+  });
+
   it("keeps money, storage and class codes in the database", () => {
     const shared = ["aiJob", "upload", "tutorQuestion", "assistant", "tourRequest", "pollyDaily", "classJoin", "studyJoin", "submission", "challengeRun"] as const;
     for (const name of shared) expect(LIMITS[name], name).not.toHaveProperty("inMemory");

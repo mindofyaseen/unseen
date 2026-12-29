@@ -1,6 +1,7 @@
 import "server-only";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { z } from "zod";
+import { logLine } from "./log";
 
 /**
  * LTI 1.3 launch (ADR-041): a teacher adds Unseen to Moodle, Canvas, Blackboard, Schoology or
@@ -31,13 +32,13 @@ export function ltiPlatforms(raw = process.env.LTI_PLATFORMS): LtiPlatform[] {
     list = null;
   }
   if (!Array.isArray(list)) {
-    console.error(JSON.stringify({ msg: "LTI_PLATFORMS is not a JSON array" }));
+    console.error(logLine({ msg: "LTI_PLATFORMS is not a JSON array" }));
     return [];
   }
   return list.flatMap((entry, index) => {
     const parsed = Platform.safeParse(entry);
     if (parsed.success) return [parsed.data];
-    console.error(JSON.stringify({ msg: "LTI_PLATFORMS entry ignored", index, fields: parsed.error.issues.map((i) => i.path.join(".")) }));
+    console.error(logLine({ msg: "LTI_PLATFORMS entry ignored", index, fields: parsed.error.issues.map((i) => i.path.join(".")) }));
     return [];
   });
 }

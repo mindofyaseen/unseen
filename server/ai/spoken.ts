@@ -2,6 +2,7 @@ import "server-only";
 import type { TactileDoc } from "@unseen/tactile-schema";
 import { guardInput, guardrailConfig, type GuardOptions, type GuardResult } from "./guardrail";
 import { describe } from "../errors";
+import { logLine } from "../log";
 
 /**
  * Prompt injection defence for text that other people wrote (WA-2): what a model read out of a photo,
@@ -145,7 +146,7 @@ export async function checkSpokenText(input: TactileDoc, guard: Guard = guardInp
       } else guardrail = "passed";
     } catch (error) {
       guardrail = "unchecked";
-      console.error(JSON.stringify({ msg: "spoken text guardrail failed", ...describe(error) }));
+      console.error(logLine({ msg: "spoken text guardrail failed", ...describe(error) }));
     }
   }
   tidy(doc);

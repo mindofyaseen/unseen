@@ -2,6 +2,7 @@ import "server-only";
 import { ApplyGuardrailCommand, type GuardrailContentBlock } from "@aws-sdk/client-bedrock-runtime";
 import { bedrockClient } from "../aws";
 import { ApiError } from "../errors";
+import { logLine } from "../log";
 
 /**
  * Amazon Bedrock Guardrails through the standalone ApplyGuardrail API (amazon-bedrock skill,
@@ -96,7 +97,7 @@ async function run(source: "INPUT" | "OUTPUT", content: GuardrailContentBlock[],
   const intervened = res.action === "GUARDRAIL_INTERVENED";
   const info = reasonsOf(res.assessments);
   // One log line, never the text itself (students' words stay private).
-  console.log(JSON.stringify({ msg: "guardrail", step, source, intervened, reasons: info.reasons, grounding: info.grounding, relevance: info.relevance, latencyMs: Date.now() - t0 }));
+  console.log(logLine({ msg: "guardrail", step, source, intervened, reasons: info.reasons, grounding: info.grounding, relevance: info.relevance, latencyMs: Date.now() - t0 }));
   const masked = res.outputs?.map((o) => o.text ?? "").join("") ?? "";
   // Masking personal details still gives usable text; any other intervention blocks it.
   const blocked = intervened && (info.reasons.length === 0 || info.reasons.some((r) => !r.endsWith(":ANONYMIZED")));

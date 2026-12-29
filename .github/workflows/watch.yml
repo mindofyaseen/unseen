@@ -1,0 +1,45 @@
+name: Watch production
+
+# WA-F08 and WA-F21: the pinger in infra/ops.yaml checks health every 12 hours. This checks more often,
+# in school hours, and checks what a visitor sees: the health of the database, then every page and
+# free route in tools/checks/targets.json against its p95 target. It never calls a paid route (AI, Polly)
+# and uses no CloudWatch alarm slot. A failed scheduled run is emailed by GitHub to whoever last changed
+# this file, so it reaches a person even before the SNS alert emails are confirmed.
+
+on:
+  schedule:
+    # Every 30 minutes, 08:00 to 16:00 in Pakistan (03:00 to 11:00 UTC), Monday to Friday.
+    - cron: "*/30 3-10 * * 1-5"
+    # Once a night, every day.
+    - cron: "15 22 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to check
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: ${{ inputs.url || vars.UNSEEN_WATCH_URL || 'https://unseen.amplify.app' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Health
+        run: |
+          body=$(curl -sS --max-time 30 "$SITE/api/health")
+          echo "$body" | head -c 400; echo
+          echo "$body" | jq -e '.status == "ok" and .checks.database.status == "ok"' > /dev/null
+      - name: Pages and free routes against their targets
+        run: node tools/checks/latency.mjs "$SITE" 5

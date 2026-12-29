@@ -31,6 +31,19 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  # WA-F06: every CloudFormation template is linted, plus Unseen's own rules (infra/rules/unseen.txt:
+  # log retention, encrypted private buckets, a named Lambda architecture).
+  iac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install cfn-lint==1.64.0
+      - run: cfn-lint --custom-rules infra/rules/unseen.txt -- infra/*.yaml
+
   # WA-14: every migration on an empty Postgres, then who may read what, the totals, retention, the
   # storage limits and every SQL statement of the server.
   migrations:

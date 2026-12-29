@@ -1,5 +1,6 @@
 import { route } from "@/server/http";
 import { clearedCookie, ltiPlatforms, publicOrigin, readStateCookie, verifyLaunch } from "@/server/lti";
+import { logLine } from "@/server/log";
 
 export const maxDuration = 15;
 
@@ -8,7 +9,7 @@ const HEADERS = { "cache-control": "no-store", "set-cookie": clearedCookie };
 
 /** A page a student sees in their course, so it says what to do and never why. The reason is logged. */
 function refuse(reason: string) {
-  console.warn(JSON.stringify({ msg: "lti launch refused", reason }));
+  console.warn(logLine({ msg: "lti launch refused", reason }));
   return reason === "keys_unreachable"
     ? new Response("Your course page did not answer. Wait a minute, then open the lesson again from there.", { status: 503, headers: { ...HEADERS, "retry-after": "60" } })
     : new Response("This launch could not be checked. Open the lesson again from your course page.", { status: 400, headers: HEADERS });

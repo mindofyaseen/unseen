@@ -33,8 +33,8 @@ describe("route", () => {
   it("calls a fault that passes unavailable, in the route's own word, and says when to come back", async () => {
     const down = Object.assign(new Error("reset"), { code: "ECONNRESET" });
     expect(await answer(down)).toMatchObject({ status: 503, body: { error: "unavailable" }, retry: "5" });
-    expect((await answer(down, "tutor_unavailable")).body).toEqual({ error: "tutor_unavailable" });
-    expect((await answer(new ApiError(503, "daily_ai_budget_reached"), "tutor_unavailable")).body).toEqual({ error: "daily_ai_budget_reached" });
+    expect((await answer(down, "tutor_unavailable")).body).toEqual({ error: "tutor_unavailable", requestId: expect.stringMatching(/^[0-9a-f]{16}$/) });
+    expect((await answer(new ApiError(503, "daily_ai_budget_reached"), "tutor_unavailable")).body).toMatchObject({ error: "daily_ai_budget_reached" });
   });
 
   it("does not hide a bug behind an outage, and logs where it is without the request", async () => {
@@ -42,6 +42,32 @@ describe("route", () => {
     const line = JSON.parse(log.mock.calls[0]![0] as string) as Record<string, string>;
     expect(line).toMatchObject({ msg: "request failed", route: "test", status: 500, error: "TypeError: x is undefined" });
     expect(line.at).toContain("http.test.ts");
+  });
+
+  it("gives every answer a request id and its server time, and puts the id on the log line (WA-F16)", async () => {
+    const ok = await route("test", () => json({ ok: 1 }))(post("{}"));
+    expect(ok.headers.get("x-request-id")).toMatch(/^[0-9a-f]{16}$/);
+    expect(ok.headers.get("server-timing")).toMatch(/^app;dur=\d+(\.\d)?$/);
+    expect(await ok.json()).toEqual({ ok: 1 });
+
+    const res = await route("test", () => Promise.reject(new TypeError("x")))(post("{}", { "x-request-id": "chosen-by-caller" }));
+    const id = res.headers.get("x-request-id");
+    expect(id).not.toBe("chosen-by-caller");
+    expect(await res.json()).toEqual({ error: "internal_error", requestId: id });
+    expect(JSON.parse(log.mock.calls[0]![0] as string)).toMatchObject({ msg: "request failed", requestId: id });
+
+    const other = await route("test", () => json({}))(post("{}"));
+    expect(other.headers.get("x-request-id")).not.toBe(id);
+  });
+
+  it("keeps a 4xx body as the route chose it", async () => {
+    expect((await route("test", () => Promise.reject(new ApiError(404, "not_found")))(post("{}"))).status).toBe(404);
+    expect(await (await route("test", () => Promise.reject(new ApiError(404, "not_found")))(post("{}"))).json()).toEqual({ error: "not_found" });
+  });
+
+  it("sends a redirect as it is", async () => {
+    const res = await route("test", () => Response.redirect("http://x/next", 303))(post("{}"));
+    expect(res.status).toBe(303);
   });
 
   it("understands what the database refuses", async () => {

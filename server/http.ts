@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { ApiError, describe, isTemporary } from "./errors";
+import { currentRequestId, logLine, newRequestId, withRequestId } from "./log";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -39,24 +40,44 @@ function failure(name: string, error: unknown, unavailable: string): { status: n
         : (STORAGE_RULES[pg?.code ?? ""] ?? (isTemporary(error) ? new ApiError(503, "unavailable", { retryAfter: RETRY_AFTER }) : new ApiError(500, "internal_error")));
   // A refusal we chose ourselves (no backend, budget reached) is not worth a line per request.
   if (known.status >= 500 && (error !== known || known.cause)) {
-    console.error(JSON.stringify({ msg: "request failed", route: name, status: known.status, code: known.code, ...describe(error) }));
+    console.error(logLine({ msg: "request failed", route: name, status: known.status, code: known.code, ...describe(error) }));
   }
   return {
     status: known.status,
-    body: { error: known.code === "unavailable" ? unavailable : known.code, ...known.detail.body },
+    // A server fault carries the request id in the body too, so it can be read out and reported.
+    body: { error: known.code === "unavailable" ? unavailable : known.code, ...known.detail.body, ...(known.status >= 500 && currentRequestId() ? { requestId: currentRequestId() } : {}) },
     headers: known.detail.retryAfter ? { "retry-after": String(known.detail.retryAfter) } : {},
   };
+}
+
+/**
+ * The request id and the time the server spent (WA-F16, WA-F23). Server-Timing lets a browser's
+ * network panel and the latency check tell server time from network time. A response with locked
+ * headers (a redirect) is sent as it is.
+ */
+function stamp(response: Response, requestId: string, started: number): Response {
+  try {
+    response.headers.set("x-request-id", requestId);
+    response.headers.set("server-timing", `app;dur=${(performance.now() - started).toFixed(1)}`);
+  } catch {
+    // Immutable headers: nothing to add.
+  }
+  return response;
 }
 
 /** A route handler: `run` answers or throws, and every failure is answered the same way. */
 export function route<C = unknown>(name: string, run: (request: Request, context: C) => Response | Promise<Response>, unavailable = "unavailable") {
   return async (request: Request, context?: C): Promise<Response> => {
-    try {
-      return await run(request, context as C);
-    } catch (error) {
-      const { status, body, headers } = failure(name, error, unavailable);
-      return json(body, status, headers);
-    }
+    const started = performance.now();
+    const requestId = newRequestId();
+    return withRequestId(requestId, async () => {
+      try {
+        return stamp(await run(request, context as C), requestId, started);
+      } catch (error) {
+        const { status, body, headers } = failure(name, error, unavailable);
+        return stamp(json(body, status, headers), requestId, started);
+      }
+    });
   };
 }
 

@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { query } from "./db";
 import { ApiError } from "./errors";
+import { logLine } from "./log";
 
 /**
  * Fixed-window limits for every public write and every paid call (Bedrock, Polly).
@@ -121,7 +122,7 @@ function salt(): string {
   if (set) return set;
   if (!fallbackSalt) {
     fallbackSalt = randomBytes(24).toString("base64url");
-    console.warn(JSON.stringify({ msg: "UNSEEN_HASH_SALT is not set: visitors get a new hash on every server instance" }));
+    console.warn(logLine({ msg: "UNSEEN_HASH_SALT is not set: visitors get a new hash on every server instance" }));
   }
   return fallbackSalt;
 }
@@ -154,20 +155,23 @@ const MAX_COUNTED = 20_000;
 const counted = new Map<string, { count: number; window: number }>();
 
 /** Count one event in this server instance's memory. The oldest entries leave when the map is full. */
-function hitHere(subject: string, limit: Limit, now: Date): { allowed: boolean } {
+function hitHere(subject: string, limit: Limit, now: Date): { allowed: boolean; count: number } {
   const key = `${limit.bucket}|${subject}`;
   const window = windowStart(now, limit.windowSec).getTime();
   const old = counted.get(key);
   const count = old?.window === window ? old.count + 1 : 1;
   if (!old && counted.size >= MAX_COUNTED) counted.delete(counted.keys().next().value!);
   counted.set(key, { count, window });
-  return { allowed: count <= limit.max };
+  return { allowed: count <= limit.max, count };
 }
 
 /** Counts one event and throws 429 `rate_limited`, with the seconds to wait, once the window is used up. */
 export async function enforce(subject: string, limit: Limit, now = new Date()): Promise<void> {
-  const { allowed } = limit.inMemory ? hitHere(subject, limit, now) : await hit(subject, limit, now);
+  const { allowed, count } = limit.inMemory ? hitHere(subject, limit, now) : await hit(subject, limit, now);
   if (allowed) return;
+  // One line for the first refusal of each visitor in each window (WA-F14): enough for a weekly count,
+  // never a line per request in a flood. The visitor is not named.
+  if (count === limit.max + 1) console.warn(logLine({ msg: "rate limited", bucket: limit.bucket, windowSec: limit.windowSec }));
   const end = windowStart(now, limit.windowSec).getTime() + limit.windowSec * 1000;
   throw new ApiError(429, "rate_limited", { retryAfter: Math.max(1, Math.ceil((end - now.getTime()) / 1000)) });
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { average } from "./challenge";
 import { query } from "./db";
 import { ApiError, describe } from "./errors";
+import { logLine } from "./log";
 
 /**
  * Impact Dashboard numbers (F17). Aggregates only: no names, no ids, no per person rows.
@@ -22,7 +23,7 @@ export async function countImpact(metric: CountedHere, total = 0): Promise<void>
     await query("select public.impact_add($1, 1, $2)", [metric, total]);
   } catch (error) {
     // Without a backend there is nothing to count into, and saying so for each request helps nobody.
-    if (!(error instanceof ApiError)) console.warn(JSON.stringify({ msg: "impact count lost", metric, ...describe(error) }));
+    if (!(error instanceof ApiError)) console.warn(logLine({ msg: "impact count lost", metric, ...describe(error) }));
   }
 }
 

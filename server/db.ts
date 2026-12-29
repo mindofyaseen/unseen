@@ -2,6 +2,7 @@ import "server-only";
 import pg from "pg";
 import { createDatabaseConnector } from "@aws-amplifygen3/db-js";
 import { ApiError } from "./errors";
+import { logLine } from "./log";
 
 /**
  * One shared node-postgres pool per server instance.
@@ -26,7 +27,7 @@ function getPool(): Promise<pg.Pool> {
       query_timeout: 12_000,
     });
     // An idle client died (for example the backend scaled down). The pool replaces it.
-    pool.on("error", (error) => console.warn(JSON.stringify({ msg: "idle database connection lost", error: error.message })));
+    pool.on("error", (error) => console.warn(logLine({ msg: "idle database connection lost", error: error.message })));
     return pool;
   })().catch((error: unknown) => {
     poolPromise = undefined; // let the next request retry instead of caching the failure

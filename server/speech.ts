@@ -9,6 +9,7 @@ import { ApiError, describe } from "./errors";
 import { LIMITS, hit } from "./guard";
 import { countImpact } from "./impact";
 import { isMissing } from "./media";
+import { logLine } from "./log";
 
 /**
  * Natural narration with Amazon Polly (ADR-009, ADR-021): tours, voice samples, page summaries and answers.
@@ -101,7 +102,7 @@ function ensure(key: string, record: () => Promise<{ body: Uint8Array | string; 
     if (await isStored(key)) return "stored";
     const { allowed } = await hit("global", LIMITS.pollyDaily);
     if (!allowed) {
-      console.warn(JSON.stringify({ msg: "polly daily budget reached" }));
+      console.warn(logLine({ msg: "polly daily budget reached" }));
       return "refused";
     }
     const { body, type } = await record();
@@ -125,7 +126,7 @@ const ensureAudio = (key: string, text: string, r: ResolvedVoice) =>
     const started = Date.now();
     const res = await synthesize(text, r, { OutputFormat: "mp3", SampleRate: "24000" });
     const body = await res.AudioStream!.transformToByteArray();
-    console.log(JSON.stringify({ msg: "polly synthesized", voice: r.voice.id, engine: r.engine, style: r.style.id, rate: r.rate, chars: text.length, bytes: body.length, latencyMs: Date.now() - started }));
+    console.log(logLine({ msg: "polly synthesized", voice: r.voice.id, engine: r.engine, style: r.style.id, rate: r.rate, chars: text.length, bytes: body.length, latencyMs: Date.now() - started }));
     await countImpact("narration_made");
     return { body, type: "audio/mpeg" };
   });
@@ -136,7 +137,7 @@ const ensureMarks = (key: string, text: string, r: ResolvedVoice): Promise<Outco
     const res = await synthesize(text, r, { OutputFormat: "json", SpeechMarkTypes: ["sentence", "word"] });
     return { body: JSON.stringify(parsePollyMarks(await res.AudioStream!.transformToString(), text)), type: "application/json" };
   }).catch((error: unknown) => {
-    console.error(JSON.stringify({ msg: "polly marks failed", voice: r.voice.id, ...describe(error) }));
+    console.error(logLine({ msg: "polly marks failed", voice: r.voice.id, ...describe(error) }));
     return "refused";
   });
 
@@ -165,7 +166,7 @@ export async function speakUrl(text: string, choice: Partial<VoiceChoice>, { wit
     const [url, marksUrl] = await Promise.all([sign(key), done[1] === "refused" ? null : sign(marksKey(key))]);
     return { url, made: done[0] === "made", marksUrl };
   } catch (error) {
-    if (!(error instanceof ApiError)) console.error(JSON.stringify({ msg: "polly speech failed", ...describe(error) }));
+    if (!(error instanceof ApiError)) console.error(logLine({ msg: "polly speech failed", ...describe(error) }));
     return null;
   } finally {
     clearTimeout(timer);

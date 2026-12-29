@@ -15,11 +15,11 @@ beforeEach(() => {
 });
 
 describe("the day's AI budget", () => {
-  it("is 5 dollars unless a variable says something else", async () => {
-    query.mockResolvedValue({ rows: [{ cost: "4999999", stopped: false }] });
+  it("is 1 dollar unless a variable says something else", async () => {
+    query.mockResolvedValue({ rows: [{ cost: "999999", stopped: false }] });
     expect(await budgetAvailable(day)).toBe(true);
     expect(query.mock.calls[0]![1]).toEqual([today]);
-    query.mockResolvedValue({ rows: [{ cost: "5000000", stopped: false }] });
+    query.mockResolvedValue({ rows: [{ cost: "1000000", stopped: false }] });
     expect(await budgetAvailable(day)).toBe(false);
     await expect(requireBudget()).rejects.toMatchObject({ status: 503, code: "daily_ai_budget_reached" });
     process.env.UNSEEN_AI_DAILY_BUDGET_USD = "10";

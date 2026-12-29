@@ -2,6 +2,7 @@ import "server-only";
 import { hasBackend, query } from "./db";
 import { describe } from "./errors";
 import { dailyMaintenance, type MaintenanceReport } from "./maintenance";
+import { logLine } from "./log";
 
 export type CheckStatus = "ok" | "error" | "skipped";
 
@@ -28,7 +29,7 @@ async function timed(work: () => Promise<unknown>, timeoutMs: number): Promise<{
     await Promise.race([work(), late]);
     return { status: "ok", latencyMs: took() };
   } catch (error) {
-    console.error(JSON.stringify({ msg: "health check failed", ...describe(error) }));
+    console.error(logLine({ msg: "health check failed", ...describe(error) }));
     return { status: "error", latencyMs: took() };
   } finally {
     clearTimeout(timer);

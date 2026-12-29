@@ -3,6 +3,7 @@ import { ConverseCommand, type ConverseCommandInput, type ConverseCommandOutput 
 import { bedrockClient, costMicros } from "../aws";
 import { isTemporary } from "../errors";
 import { spend } from "./budget";
+import { logLine } from "../log";
 
 /**
  * Every Bedrock call goes through here (WA-3, WA-4).
@@ -69,7 +70,7 @@ export interface CallOptions {
 /** While another model follows, a model gets this share of the time that is left. One that hangs must not use up the turn of the next. */
 const SHARE = 0.6;
 
-const defaultLog = (line: CallLog) => (line.outcome === "ok" ? console.log(JSON.stringify(line)) : console.error(JSON.stringify(line)));
+const defaultLog = (line: CallLog) => (line.outcome === "ok" ? console.log(logLine(line)) : console.error(logLine(line)));
 
 const named = (name: string, message: string) => Object.assign(new Error(message), { name });
 

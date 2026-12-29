@@ -58,6 +58,9 @@ Resources:
   PingerRole:
     Type: AWS::IAM::Role
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       RoleName: !Sub "${AppName}-${EnvName}-pinger"
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -82,6 +85,9 @@ Resources:
   PingerLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       LogGroupName: !Sub "/aws/lambda/${AppName}-${EnvName}-pinger"
       RetentionInDays: 30
 
@@ -89,6 +95,9 @@ Resources:
     Type: AWS::Lambda::Function
     DependsOn: PingerLogGroup
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       FunctionName: !Sub "${AppName}-${EnvName}-pinger"
       Description: Calls /api/health so the backend stays awake, and records a Healthy metric.
       Runtime: nodejs22.x
@@ -133,6 +142,9 @@ Resources:
   SchedulerRole:
     Type: AWS::IAM::Role
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       RoleName: !Sub "${AppName}-${EnvName}-scheduler"
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -235,6 +247,9 @@ Resources:
   AlertTopic:
     Type: AWS::SNS::Topic
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       TopicName: !Sub "${AppName}-${EnvName}-alerts"
       # Not encrypted with the AWS managed key on purpose: alarms and budgets cannot publish to a topic
       # that uses it. Alerts carry no personal data (an alarm name and a state).
@@ -260,6 +275,40 @@ Resources:
             Resource: !Ref AlertTopic
             Condition:
               StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+          # WA-F22: AWS Health events (service issues, scheduled changes, end of support) reach the same topic.
+          - !If
+            - IsProduction
+            - Sid: HealthEventsPublish
+              Effect: Allow
+              Principal: { Service: events.amazonaws.com }
+              Action: sns:Publish
+              Resource: !Ref AlertTopic
+              Condition:
+                ArnEquals: { "aws:SourceArn": !GetAtt HealthEvents.Arn }
+            - !Ref AWS::NoValue
+
+  # WA-F22: one rule for the account, so it lives in the production stack. AWS Health events on the
+  # default bus cost nothing. The message is cut down to what a person needs.
+  HealthEvents:
+    Type: AWS::Events::Rule
+    Condition: IsProduction
+    Properties:
+      Name: !Sub "${AppName}-aws-health"
+      Description: AWS Health events for this account, sent to the alert topic.
+      EventPattern:
+        source: [aws.health]
+      State: ENABLED
+      Targets:
+        - Id: alerts
+          Arn: !Ref AlertTopic
+          InputTransformer:
+            InputPathsMap:
+              service: $.detail.service
+              kind: $.detail.eventTypeCode
+              category: $.detail.eventTypeCategory
+              region: $.region
+              text: $.detail.eventDescription[0].latestDescription
+            InputTemplate: '"AWS Health <category> for <service> in <region> (<kind>): <text>"'
 
   AlertEmailSubscription:
     Type: AWS::SNS::Subscription
@@ -288,6 +337,9 @@ Resources:
   UnhealthyAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       AlarmName: !Sub "${AppName}-${EnvName}-unhealthy"
       AlarmDescription: The health ping failed. The site or its backend is down or paused.
       Namespace: Unseen
@@ -307,6 +359,9 @@ Resources:
   StorageAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       AlarmName: !Sub "${AppName}-${EnvName}-database-storage"
       AlarmDescription: The database is over half of the free plan's 1 GiB. Find the table that grows (docs/ops/RUNBOOK.md) or move to a larger plan.
       Namespace: AWS/AmplifyGen3
@@ -339,6 +394,9 @@ Resources:
   RetentionAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       AlarmName: !Sub "${AppName}-${EnvName}-retention"
       AlarmDescription: The daily deletion of expired data failed. Personal data is kept longer than the Privacy page says until it works again.
       Namespace: Unseen
@@ -357,6 +415,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Condition: IsProduction
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       AlarmName: !Sub "${AppName}-${EnvName}-site-errors"
       AlarmDescription: The site answered 5 or more requests with a server error in 15 minutes.
       Namespace: AWS/AmplifyGen3
@@ -377,6 +438,9 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Condition: IsProduction
     Properties:
+      Tags:
+        - { Key: app, Value: !Ref AppName }
+        - { Key: env, Value: !Ref EnvName }
       AlarmName: !Sub "${AppName}-${EnvName}-backend-errors"
       AlarmDescription: Sign-in or the Data API answered 5 or more requests with a server error in 15 minutes.
       Namespace: AWS/AmplifyGen3

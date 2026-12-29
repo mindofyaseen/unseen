@@ -5,6 +5,7 @@ import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { z } from "zod";
 import { mediaBucket, s3Client } from "./aws";
 import { ApiError, describe } from "./errors";
+import { logLine } from "./log";
 
 /** Image types Bedrock vision models accept, mapped to their Converse format names. */
 export const IMAGE_TYPES = {
@@ -76,6 +77,6 @@ export async function deleteImages(keys: string[]): Promise<void> {
       await s3Client().send(new DeleteObjectsCommand({ Bucket: mediaBucket(), Delete: { Objects: objects.slice(i, i + 1000), Quiet: true } }));
     }
   } catch (error) {
-    console.error(JSON.stringify({ msg: "photos not deleted", count: objects.length, ...describe(error) }));
+    console.error(logLine({ msg: "photos not deleted", count: objects.length, ...describe(error) }));
   }
 }

@@ -6,6 +6,7 @@ import { describe } from "./errors";
 import { LIMITS, hit, windowStart } from "./guard";
 import { libraryDoc } from "./sources";
 import { hasAudio, inLanes, learnStored, speakUrl } from "./speech";
+import { logLine } from "./log";
 
 /**
  * Maintenance (ADR-023), run by the first two health pings (F23) of each day:
@@ -38,7 +39,7 @@ async function cleanUp(until: number): Promise<Counts | null> {
     } while (sum.more && Date.now() + CLEANUP_MS < until);
     return sum;
   } catch (error) {
-    console.error(JSON.stringify({ msg: "cleanup failed", ...describe(error) }));
+    console.error(logLine({ msg: "cleanup failed", ...describe(error) }));
     return null;
   }
 }
@@ -76,10 +77,10 @@ export async function dailyMaintenance(until: number): Promise<MaintenanceReport
     }
     const cleanup = await cleanUp(until);
     const prewarm = await prewarmTours(until);
-    console.log(JSON.stringify({ msg: "daily maintenance", cleanup, prewarm }));
+    console.log(logLine({ msg: "daily maintenance", cleanup, prewarm }));
     return { ran: true, cleanup, prewarm };
   } catch (error) {
-    console.error(JSON.stringify({ msg: "maintenance failed", ...describe(error) }));
+    console.error(logLine({ msg: "maintenance failed", ...describe(error) }));
     return { ran: false };
   }
 }

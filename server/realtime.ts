@@ -5,6 +5,7 @@ import { SignatureV4 } from "@smithy/signature-v4";
 import type { ClassEvent, EventsConnection, TeacherEvent } from "@/lib/classroomProtocol";
 import { region } from "./aws";
 import { describe } from "./errors";
+import { logLine } from "./log";
 
 /**
  * AppSync Events publisher for the Live Classroom (ADR-002, WA-1).
@@ -53,5 +54,5 @@ export async function publish(channel: string, event: ClassEvent | TeacherEvent,
   let failed = await send(to.httpDomain, body, lap);
   if (failed?.again) failed = await send(to.httpDomain, body, lap);
   lap("publish");
-  if (failed) console.error(JSON.stringify({ msg: "class event lost", type: event.type, status: failed.status, error: failed.error }));
+  if (failed) console.error(logLine({ msg: "class event lost", type: event.type, status: failed.status, error: failed.error }));
 }

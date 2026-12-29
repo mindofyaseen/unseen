@@ -1,0 +1,4 @@
+AWS::Logs::LogGroup RetentionInDays IS DEFINED ERROR "Every log group keeps logs for a set time (cost and privacy)"
+AWS::S3::Bucket PublicAccessBlockConfiguration IS DEFINED ERROR "Every bucket blocks public access"
+AWS::S3::Bucket BucketEncryption IS DEFINED ERROR "Every bucket is encrypted at rest"
+AWS::Lambda::Function Architectures IS DEFINED ERROR "Lambda functions name their architecture (arm64 is cheaper)"

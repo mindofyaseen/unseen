@@ -7,6 +7,10 @@
  * and styles, but not out of a shader, which is text inside a script, and nothing touches a file in `public`.
  * So those comments go here, and the package is refused when anything but a comment would change.
  *
+ * Only tested code is packaged (WA-F06): the packaged files must be exactly the commit, and CI must have
+ * passed for that commit on GitHub. In an emergency, UNSEEN_DEPLOY_WITHOUT_CI="<reason>" skips the CI check
+ * with a warning; say why in the incident notes.
+ *
  *   node tools/deploy/package.mjs <new folder outside the repo>
  *   cd <that folder>, then: aws amplifygen3 deploy -e <environment>
  */
@@ -78,6 +82,34 @@ if (out === REPO || out.startsWith(join(REPO, "/")))
   throw new Error("The package belongs outside the repo.");
 if (existsSync(out) && readdirSync(out).length)
   throw new Error(`${out} is not empty.`);
+
+const git = (...args) => execFileSync("git", args, { cwd: REPO, encoding: "utf8" }).trimEnd();
+const changed = git("status", "--porcelain", "--", ...FOLDERS, ...FILES);
+if (changed)
+  throw new Error(`Commit or put away these changes first, so the package is a tested commit:
+${changed}`);
+const commit = git("rev-parse", "HEAD");
+const skip = process.env.UNSEEN_DEPLOY_WITHOUT_CI?.trim();
+if (skip) {
+  console.warn(`WARNING: CI not checked for ${commit.slice(0, 7)}. Reason given: ${skip}`);
+} else {
+  let runs;
+  try {
+    runs = JSON.parse(
+      execFileSync("gh", ["run", "list", "--workflow", "CI", "--commit", commit, "--json", "status,conclusion"], {
+        cwd: REPO,
+        encoding: "utf8",
+      }),
+    );
+  } catch (error) {
+    throw new Error(`Could not ask GitHub about CI for ${commit.slice(0, 7)} (is gh signed in?): ${error.message}`);
+  }
+  if (!runs.some((run) => run.status === "completed" && run.conclusion === "success"))
+    throw new Error(
+      `CI has not passed for ${commit.slice(0, 7)}: ${runs.map((r) => r.conclusion || r.status).join(", ") || "no run (push it first)"}.`,
+    );
+  console.log(`CI passed for ${commit.slice(0, 7)}.`);
+}
 
 const known = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
   cwd: REPO,
