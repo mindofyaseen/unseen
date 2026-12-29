@@ -22,6 +22,7 @@ export function TourPage() {
     <main id="main" className={s.page}>
       <h1>Site tour</h1>
       <p>Seven stops, about five minutes. Use headphones: left and right carry meaning. Close your eyes for the blindfold challenge.</p>
+      <p>Short on time? <Link href="/demo">Take the three minute demo</Link>: six stops, each one can play itself.</p>
       <ol>
         {STOPS.map((x, i) => (
           <li key={i}><Link href={x.href}>{x.title}</Link>: {x.say}</li>

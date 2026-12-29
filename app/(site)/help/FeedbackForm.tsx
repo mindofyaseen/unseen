@@ -51,6 +51,7 @@ export function FeedbackForm() {
           <option value="/v2/cloud/track">Cloud practice track</option>
           <option value="/v2/tour-maker">Tour maker</option>
           <option value="/start">Start here</option>
+          <option value="/demo">Three minute demo</option>
         </select>
       </label>
       <fieldset className={s.field}>

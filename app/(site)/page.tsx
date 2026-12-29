@@ -98,6 +98,7 @@ export default function Home() {
             <PlayParabola />
             <div className={s.quiet}>
               <Link href="/start">New here? Start here: five short steps, about two minutes.</Link>
+              <Link href="/demo">Judging Unseen? Take the three minute demo.</Link>
               <a href="#directory">Skip to all pages</a>
               <details className={s.details}>
                 <summary>Describe this graph</summary>

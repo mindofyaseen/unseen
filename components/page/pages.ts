@@ -146,6 +146,7 @@ export const PAGES = {
     hint: "What happens to your work.",
     purpose: "What happens to your work, in short answers.",
   },
+  demo: { href: "/demo", title: "Three minute demo", hint: "Six short stops for judges.", purpose: "The same path as the demo video: Lights Out, a document by ear, checked math, a cloud plan you can hear, an outage drill and what is real today." },
   start: { href: "/start", title: "Start here", hint: "Five short steps for your first visit.", purpose: "Your first two minutes: choose how Unseen speaks, check your headphones, hear a graph and a cloud story, then pick where to go." },
   help: {
     href: "/help",

@@ -30,6 +30,7 @@ export const VOICE_ROUTES = [
   { id: "impact", href: "/impact", label: "Usage numbers", words: ["usage numbers", "usage", "impact", "dashboard", "statistics"] },
   { id: "offline", href: "/offline", label: "Use without internet", words: ["offline", "without internet", "use without internet", "saved lessons", "saved levels", "downloads"] },
   { id: "privacy", href: "/privacy", label: "Privacy", words: ["privacy", "my data"] },
+  { id: "demo", href: "/demo", label: "Three minute demo", words: ["three minute demo", "demo", "the demo"] },
   { id: "firstrun", href: "/start", label: "Start here", words: ["start here", "first run", "first steps", "new here"] },
   { id: "help", href: "/help", label: "Help", words: ["help page", "help", "getting started", "how to use", "keys", "feedback"] },
   { id: "accessibility", href: "/accessibility", label: "Accessibility", words: ["accessibility", "accessibility statement"] },

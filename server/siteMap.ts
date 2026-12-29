@@ -68,6 +68,7 @@ export const STEPS: Record<PageId, string[]> = {
   impact: ["Each number says what it counts and for which time.", "Press [Hear this chart] to listen to a chart. Every chart also has a table."],
   offline: ["The lists say what works on this device now, what needs a download and what needs a connection.", "[Remove offline copy] frees the space of a saved lesson."],
   privacy: ["For everything you share, it says who sees it, what it is for and how it goes away."],
+  demo: ["Six stops, about three minutes. Each stop has Do it for me, so it works without headphones.", "Press S or Skip this step to skip a stop."],
   start: ["Five steps: how Unseen speaks, headphones, a first graph, a cloud story and where next.", "Press S or Skip this step to skip any step."],
   help: ["First steps with a screen reader or without one, then every key.", "At the end, rate a page and press [Send] to tell us what to fix."],
   accessibility: ["What Unseen aims for, how it is tested, and what is not ready yet."],

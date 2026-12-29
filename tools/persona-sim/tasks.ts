@@ -59,6 +59,13 @@ export const TASKS: SimTask[] = [
     check: { answer: String.raw`green leaves` },
   },
   {
+    id: "demo-path",
+    persona: PERSONAS.teacher,
+    start: "/demo",
+    goal: "Go through the demo to the stop about a cloud plan you can hear. After a cache is added, what happens to the echo? Answer in a few words.",
+    check: { answer: "sooner|shrink" },
+  },
+  {
     id: "v2-lab-layers",
     persona: PERSONAS.newcomer,
     start: "/v2/lab?preset=fixture-parabola",

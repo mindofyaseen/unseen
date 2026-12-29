@@ -20,6 +20,7 @@ export const GROUPS: readonly Group[] = [
 /** What helps on every page. */
 export const HELP: readonly PageInfo[] = [
   PAGES.start,
+  PAGES.demo,
   PAGES.help,
   PAGES.v2Tour,
   PAGES.voice,
