@@ -203,19 +203,24 @@ export async function drillClassroom(ownerId: string, code: string, command: Dri
   const drill: ClassDrill = start
     ? { drillId: command.drillId, scenarioId: command.scenarioId, resolved: false, by: null }
     : { drillId: command.drillId, scenarioId: "", resolved: true, by: command.by };
-  const { rows } = await query<{ channel: string; version: number; drill: ClassDrill }>(
-    start
-      ? `update public.classrooms
+  // Two whole statements, not one put together at run time, so the migration test can check each.
+  const args = [code, ownerId, JSON.stringify(drill)];
+  const { rows } = start
+    ? await query<{ channel: string; version: number; drill: ClassDrill }>(
+        `update public.classrooms
             set pointer = coalesce(pointer, jsonb_build_object('at', '[0,0]'::jsonb, 'seq', 0)) || jsonb_build_object('drill', $3::jsonb)
           where code = $1 and owner_id = $2 and ${LIVE}
-          returning channel, version, pointer -> 'drill' as drill`
-      : `update public.classrooms
+          returning channel, version, pointer -> 'drill' as drill`,
+        args,
+      )
+    : await query<{ channel: string; version: number; drill: ClassDrill }>(
+        `update public.classrooms
             set pointer = jsonb_set(pointer, '{drill}', (pointer -> 'drill') || jsonb_build_object('resolved', true, 'by', ($3::jsonb) -> 'by'))
           where code = $1 and owner_id = $2 and ${LIVE}
             and pointer -> 'drill' ->> 'drillId' = ($3::jsonb) ->> 'drillId' and pointer -> 'drill' ->> 'resolved' = 'false'
           returning channel, version, pointer -> 'drill' as drill`,
-    [code, ownerId, JSON.stringify(drill)],
-  );
+        args,
+      );
   const room = rows[0];
   if (!room) {
     const { rows: live } = await query(`select 1 from public.classrooms where code = $1 and owner_id = $2 and ${LIVE} limit 1`, [code, ownerId]);
