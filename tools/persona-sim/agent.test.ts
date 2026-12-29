@@ -38,6 +38,14 @@ describe("Blind Persona Simulator (F20)", () => {
     expect(toSimAction(null)).toBeNull();
   });
 
+  it("reads two plain slips of the model: name for label, and no kind on an activation", () => {
+    expect(toSimAction({ kind: "select", name: "Level", option: "Grade 9" })).toEqual({ kind: "select", label: "Level", option: "Grade 9" });
+    expect(toSimAction({ kind: "fill", name: "Search topics", text: "flow" })).toEqual({ kind: "fill", label: "Search topics", text: "flow" });
+    expect(toSimAction({ role: "radio", name: "French" })).toEqual({ kind: "activate", role: "radio", name: "French" });
+    expect(toSimAction({ role: "textbox", name: "x" })).toBeNull();
+    expect(toSimAction({ kind: "select", label: "French" })).toBeNull();
+  });
+
   it("passes a task when the goal is heard and the model says done", async () => {
     const page = fakePage({ l: "Vertex at 0, minus 4" });
     const report = await runTask(task, page, scripted([{ kind: "press", key: "l" }, { kind: "done", answer: "0, -4" }]));

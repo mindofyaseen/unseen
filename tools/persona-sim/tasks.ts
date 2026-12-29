@@ -16,7 +16,9 @@ export const TASKS: SimTask[] = [
   {
     id: "explore-vertex",
     persona: PERSONAS.nvda,
-    start: "/explore",
+    // The parabola is named, because the page's first diagram can change (it did on 2026-12-28, and the
+    // check then failed a student who gave the right vertex of the other curve).
+    start: "/explore?preset=fixture-parabola",
     goal: "Start exploring the diagram and find the vertex (the turning point) of the parabola. Then say its coordinates.",
     check: { answer: String.raw`2\s*,\s*(-|minus\s*)1` },
   },

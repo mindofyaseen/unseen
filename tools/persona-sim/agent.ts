@@ -36,9 +36,13 @@ export const SIM_LIMITS = { steps: 25, treeChars: 6000, heardChars: 1500, text: 
 /** Turn the model's tool input into a whitelisted action, or null. Never trusts the shape it got. */
 export function toSimAction(raw: unknown): SimAction | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
+  const r = { ...(raw as Record<string, unknown>) };
   const str = (v: unknown, max: number = SIM_LIMITS.text) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
-  switch (r.kind) {
+  // Two slips the simulator model makes often, and whose meaning is plain: "name" for a field's label, and
+  // a role and name with no kind (an activation). Each is still checked like any other action.
+  const kind = r.kind ?? (r.role !== undefined && r.name !== undefined ? "activate" : undefined);
+  if ((kind === "fill" || kind === "select") && r.label === undefined) r.label = r.name;
+  switch (kind) {
     case "press": {
       const key = str(r.key, 20);
       return key && (SIM_KEYS as readonly string[]).includes(key) ? { kind: "press", key } : null;
