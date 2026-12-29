@@ -49,8 +49,8 @@ export interface ReaderState {
 
 export type ReaderAction =
   | { type: "load"; stream: DocumentStream; saved?: ResumeState | null }
-  | { type: "toggle" }
-  | { type: "pause" }
+  | { type: "toggle"; heardMs?: number }
+  | { type: "pause"; heardMs?: number }
   | { type: "heard"; seq: number }
   | { type: "nextBlock" }
   | { type: "previousBlock" }
@@ -91,8 +91,23 @@ function blockStart(stream: DocumentStream, blockIndex: number): ReadingCursor {
   return line ? { blockIndex: line.blockIndex, sentenceIndex: line.sentenceIndex, charOffset: line.start } : startCursor(stream);
 }
 
-function paused(s: ReaderState, stream: DocumentStream, words: string): ReaderState {
-  const saved = pause(stream, s.cursor);
+/** About 160 words a minute, the pace of a calm voice. A short line still takes a moment. */
+export const expectedMs = (text: string): number => Math.max(600, text.split(/\s+/).filter(Boolean).length * 380);
+
+/**
+ * A sentence paused once most of it was heard is not read again on resume: the place moves on to the
+ * next one. S still repeats it on purpose. Without a time (`heardMs`), the place stays where it is.
+ */
+function pauseCursor(s: ReaderState, stream: DocumentStream, heardMs?: number): ReadingCursor {
+  if (heardMs === undefined || s.mode !== "reading" || s.describe || !s.speech?.advance) return s.cursor;
+  if (heardMs < 0.7 * expectedMs(s.speech.text)) return s.cursor;
+  return nextSentence(stream, s.cursor);
+}
+
+function paused(s: ReaderState, stream: DocumentStream, words: string, heardMs?: number): ReaderState {
+  const cursor = pauseCursor(s, stream, heardMs);
+  const saved = pause(stream, cursor);
+  s = { ...s, cursor };
   return { ...s, mode: "paused", saved, describe: null, speech: speak(s, words), status: `Paused at: ${saved.sentenceText || "the end"}` };
 }
 
@@ -109,7 +124,7 @@ export function readerReducer(s: ReaderState, a: ReaderAction): ReaderState {
         // A saved place that does not fit is dropped; reading starts at the top.
       }
     }
-    return { ...fresh, stream: a.stream, cursor: startCursor(a.stream), mode: "ready", speech: speak(s, `${a.stream.title} is open, ${a.stream.blocks.length} parts. Press Space to read.`), status: `${a.stream.title} is open. Press Space to read.` };
+    return { ...fresh, stream: a.stream, cursor: startCursor(a.stream), mode: "ready", speech: speak(s, `${a.stream.title} is open, ${a.stream.blocks.length} parts. Press Space to read, and Space again to pause.`), status: `${a.stream.title} is open. Press Space to read.` };
   }
   if (a.type === "say") return { ...s, speech: speak(s, a.text), status: a.text };
   const stream = s.stream;
@@ -120,7 +135,7 @@ export function readerReducer(s: ReaderState, a: ReaderAction): ReaderState {
 
   switch (a.type) {
     case "toggle":
-      if (s.mode === "reading") return paused(s, stream, "Paused. Press Space to go on.");
+      if (s.mode === "reading") return paused(s, stream, "Paused. Press Space to go on.", a.heardMs);
       if (s.mode === "ended" || s.mode === "ready") return readHere(s, stream, s.mode === "ended" ? startCursor(stream) : s.cursor);
       if (s.saved) {
         try {
@@ -131,7 +146,7 @@ export function readerReducer(s: ReaderState, a: ReaderAction): ReaderState {
       }
       return readHere(s, stream, s.cursor);
     case "pause":
-      return s.mode === "reading" ? paused(s, stream, "Paused. Press Space to go on.") : s;
+      return s.mode === "reading" ? paused(s, stream, "Paused. Press Space to go on.", a.heardMs) : s;
     case "heard":
       if (s.mode !== "reading" || !s.speech?.advance || a.seq !== s.speech.seq) return s;
       if (s.describe) return readHere(s, stream, s.describe.resumeState.cursor);

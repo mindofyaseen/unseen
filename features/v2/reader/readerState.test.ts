@@ -37,6 +37,16 @@ describe("reader state", () => {
     expect(again.speech?.text).toBe(lines[1]!.text);
   });
 
+  it("moves on after a pause that came once most of the sentence was heard", () => {
+    const second = heard(run([{ type: "load", stream }, { type: "toggle" }]));
+    const early = readerReducer(second, { type: "toggle", heardMs: 100 });
+    expect(early.saved?.sentenceText).toBe(lines[1]!.text);
+    const late = readerReducer(second, { type: "toggle", heardMs: 60_000 });
+    expect(late.saved?.sentenceText).toBe(lines[2]!.text);
+    expect(readerReducer(late, { type: "toggle" }).speech?.text).toBe(lines[2]!.text);
+    expect(readerReducer(readerReducer(late, { type: "toggle" }), { type: "repeat" }).speech?.text).toBe(lines[2]!.text);
+  });
+
   it("restores a saved place on load and says where", () => {
     const paused = readerReducer(heard(run([{ type: "load", stream }, { type: "toggle" }])), { type: "pause" });
     const reopened = run([{ type: "load", stream: sampleStream(), saved: paused.saved }]);

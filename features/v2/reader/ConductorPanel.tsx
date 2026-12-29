@@ -4,6 +4,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { DiagramLab } from "@/components/lab/DiagramLab";
 import { createConductor, type Conductor, type ConductorInput, type ConductorOutput, type DiagramHandoff, type ResumeState } from "@/core/v2/reader";
 import s from "../lab/v2.module.css";
+import { V2Sound } from "../audio/player";
+import type { Earcon } from "@/core/v2/walk/earcons";
 
 /** What the page's keys can ask of the Conductor. */
 export interface ConductorControls {
@@ -30,6 +32,20 @@ const STEP_WORDS: Record<ConductorOutput["step"], string> = {
   predict: "Your guess",
   reveal: "The answer",
   resume: "Back to reading",
+};
+
+/**
+ * One short, soft cue per Conductor step, on the C major pentatonic notes, sine and triangle only, so
+ * a student hears where the tour is before the words come. The words alone still carry every step.
+ */
+export const STEP_CUES: Record<ConductorOutput["step"], Earcon> = {
+  overview: { notes: [392, 523.25], wave: "sine", noteMs: 90, kind: "overview" },
+  "layer-1": { notes: [440], wave: "sine", noteMs: 90, kind: "layer 1" },
+  "layer-2": { notes: [523.25], wave: "sine", noteMs: 90, kind: "layer 2" },
+  "layer-3": { notes: [587.33], wave: "sine", noteMs: 90, kind: "layer 3" },
+  predict: { notes: [523.25, 587.33], wave: "triangle", noteMs: 110, kind: "your guess" },
+  reveal: { notes: [523.25, 659.25, 783.99], wave: "triangle", noteMs: 90, kind: "the answer" },
+  resume: { notes: [523.25, 392], wave: "sine", noteMs: 90, kind: "back to reading" },
 };
 
 /**
@@ -62,11 +78,22 @@ export function ConductorPanel({ handoff, say, onResume, controls }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const sound = useRef<V2Sound | null>(null);
+  useEffect(() => () => void sound.current?.close(), []);
+  const cue = (o: ConductorOutput) => {
+    try {
+      void (sound.current ??= new V2Sound()).earcon(STEP_CUES[o.step]).catch(() => undefined);
+    } catch {
+      // No audio on this device: the words carry the step.
+    }
+  };
+
   const send = (input?: ConductorInput) => {
     const c = start.conductor;
     if (!c) return onResume(handoff.resumeState);
     const o = c.next(input);
     setOut(o);
+    cue(o);
     if (o.resume) return onResume(o.resume.resumeState);
     say(spoken(o));
   };

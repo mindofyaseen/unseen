@@ -23,10 +23,14 @@ const OWNED = "input, select, textarea, [contenteditable=true], [role=applicatio
  * Speak aloud is on in the settings). At a diagram the AI Conductor takes over, then hands back
  * the exact place. The place is kept on this device per document, so a reload resumes there.
  */
-export function ReaderClient() {
+/** `embedded`: inside another page (the demo), with no main landmark or page heading of its own. */
+export function ReaderClient({ embedded = false }: { embedded?: boolean } = {}) {
   const { regions, tell } = useSpeaker();
   const [state, dispatch] = useReducer(readerReducer, initialReader);
   const conductor = useRef<ConductorControls | null>(null);
+  // When the current words began, so a pause knows how much of the sentence was heard.
+  const startedAt = useRef(0);
+  const heardMs = () => performance.now() - startedAt.current;
 
   // Speak each new line once; tell the reducer when it has probably been heard.
   const seq = state.speech?.seq;
@@ -34,6 +38,7 @@ export function ReaderClient() {
     if (!state.speech) return;
     const { text, seq } = state.speech;
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    startedAt.current = performance.now();
     void tell(text).then(() => dispatch({ type: "heard", seq }));
     // Only a new seq means new words.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,7 +83,7 @@ export function ReaderClient() {
       const type = READING_KEYS[key];
       if (!type || mode === "empty") return;
       e.preventDefault();
-      dispatch({ type } as ReaderAction);
+      dispatch((type === "toggle" ? { type, heardMs: heardMs() } : { type }) as ReaderAction);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -101,7 +106,7 @@ export function ReaderClient() {
         : op === "next_diagram" ? "nextDiagram"
         : null;
       e.preventDefault();
-      if (type) dispatch({ type } as ReaderAction);
+      if (type) dispatch((type === "toggle" ? { type, heardMs: heardMs() } : { type }) as ReaderAction);
     };
     addEventListener(BRAIN_ACTION_EVENT, onOffer);
     return () => removeEventListener(BRAIN_ACTION_EVENT, onOffer);
@@ -115,8 +120,7 @@ export function ReaderClient() {
   const reading = mode === "reading";
 
   return (
-    <main id="main" className={s.page}>
-      <h1>Document reader</h1>
+    <Shell embedded={embedded}>
       <p>Open a PDF, a photo of a page or a WhatsApp chat. It is read aloud one sentence at a time, and at a diagram the Conductor walks you through it.</p>
       <div id="reader-live">{regions}</div>
       {/* Hidden, not removed, while a diagram is open: a chosen PDF and its pages stay chosen. */}
@@ -179,6 +183,16 @@ export function ReaderClient() {
           {mode === "diagram" && state.handoff && <ConductorPanel key={state.handoff.diagramId} handoff={state.handoff} say={say} onResume={back} controls={conductor} />}
         </section>
       )}
+    </Shell>
+  );
+}
+
+function Shell({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
+  if (embedded) return <div>{children}</div>;
+  return (
+    <main id="main" className={s.page}>
+      <h1>Document reader</h1>
+      {children}
     </main>
   );
 }

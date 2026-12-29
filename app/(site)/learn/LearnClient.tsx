@@ -3,7 +3,7 @@
 import { MathText } from "@/components/ui/MathText";
 import { PAGES } from "@/components/page/pages";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nextStep, stageOf } from "@unseen/curriculum/mastery";
 import { useMembership, useProgress } from "@/components/learn/learner";
@@ -48,7 +48,6 @@ function Filters({ onRead }: { onRead: (filters: string) => void }) {
  * and one action. The filters live in the URL, so Back restores them.
  */
 export function LearnClient({ levels }: { levels: LearnLevel[] }) {
-  const router = useRouter();
   /** The address's own, or null while nobody has read them: then every topic is here. */
   const [filters, setFilters] = useState<string | null>(null);
   const query = new URLSearchParams(filters ?? "");
@@ -88,7 +87,9 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
     const next = new URLSearchParams(filters ?? "");
     if (value) next.set(key, value);
     else next.delete(key);
-    router.replace(`/learn${next.size ? `?${next}` : ""}`, { scroll: false });
+    // The native history call keeps useSearchParams in step without a navigation, so the page is not
+    // rendered again and focus stays on the list a screen reader user just changed.
+    window.history.replaceState(null, "", `/learn${next.size ? `?${next}` : ""}`);
   }
 
   // The matcher needs the whole curriculum, so it loads with the first search (typed, spoken or Urdu).
@@ -303,7 +304,7 @@ export function LearnClient({ levels }: { levels: LearnLevel[] }) {
               onClick={() => {
                 setTyped("");
                 setFound(null);
-                router.replace("/learn", { scroll: false });
+                window.history.replaceState(null, "", "/learn");
               }}
             >
               Clear filters
