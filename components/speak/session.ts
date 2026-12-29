@@ -4,7 +4,9 @@ import { useSyncExternalStore } from "react";
 import { AudioRenderer } from "@unseen/engine";
 import { loadMemory } from "@/components/settings/memory";
 import { loadVoiceSettings } from "@/components/settings/voice";
-import { PAGE_ONLY, describeAction, runAction } from "./actions";
+import { actionLabel } from "@/core/v2/voiceBrain";
+import { PAGE_ONLY, describeAction, runAction, runBrainAction } from "./actions";
+import { applyBrainEvent, brainContext } from "./brain";
 import { ENDING_TEXT, listen, type Listening } from "./recognition";
 import {
   FROM,
@@ -168,10 +170,19 @@ export async function answer(guesses: readonly string[]): Promise<void> {
     memory: loadMemory(),
     language: loadVoiceSettings().speechLanguage,
     ask,
+    context: brainContext(),
   };
   let got = await understand(guesses, use);
   if (turn !== me) return;
   set({ words: got.words });
+  if (got.brain) {
+    const brain = got.brain;
+    const spoken = await runBrainAction(brain, (href) => site?.go(href), location.pathname);
+    if (turn !== me) return;
+    applyBrainEvent({ type: "acted", label: actionLabel(brain) });
+    // The page answered in its own words, so the strip only shows what was understood.
+    return finish({ from: FROM[got.from], text: spoken || describeBrain(brain) }, spoken !== "");
+  }
   let text = act(got);
   if (text === null && got.action?.kind === "askTutor") {
     // No diagram here to answer it: the assistant may still know ("what homework do I have").
@@ -195,6 +206,10 @@ export async function answer(guesses: readonly string[]): Promise<void> {
     );
   finish({ from, text: text || PAGE_ONLY }, true);
 }
+
+/** A brain action in a few words, for the strip. */
+const describeBrain = (a: NonNullable<Understood["brain"]>) =>
+  `${a.kind[0]!.toUpperCase()}${a.kind.slice(1)}: ${a.op.replace(/_/g, " ")}`;
 
 /** Run what was understood: what to say, "" when the page said it, or null when nothing could do it. */
 const act = ({ action, say }: Understood): string | null =>

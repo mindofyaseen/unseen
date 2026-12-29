@@ -152,3 +152,9 @@ describe("design interview", () => {
     for (const s of [...r.strengths, ...r.missingSecurity, ...r.costTraps]) expect(LONG_DASH.test(s)).toBe(false);
   });
 });
+
+describe("mentor everyday words", () => {
+  it("hears steal as well as stolen", () => {
+    expect(resolveProblem("someone may steal my database password")[0]?.serviceId).toBe("secrets-manager");
+  });
+});

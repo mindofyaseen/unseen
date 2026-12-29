@@ -45,6 +45,20 @@ export const TASKS: SimTask[] = [
   },
   // Unseen 2.0 pages.
   {
+    id: "v2-reader-sample",
+    persona: PERSONAS.nvda,
+    start: "/v2/reader",
+    goal: "Open the built in sample document and read it. What is the lowest or highest point of a parabola called? Answer with the word.",
+    check: { answer: String.raw`vertex` },
+  },
+  {
+    id: "v2-lights-out-reading",
+    persona: PERSONAS.teacher,
+    start: "/v2/lights-out",
+    goal: "Start task 3 with the lights off, listen to the short passage and answer its question. Answer with the place the passage names.",
+    check: { answer: String.raw`green leaves` },
+  },
+  {
     id: "v2-lab-layers",
     persona: PERSONAS.newcomer,
     start: "/v2/lab?preset=fixture-parabola",

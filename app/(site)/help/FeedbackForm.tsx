@@ -44,6 +44,13 @@ export function FeedbackForm() {
           <option value="/teacher">For teachers</option>
           <option value="/photo">Photo of a graph</option>
           <option value="/v2/chemistry">Chemistry lab</option>
+          <option value="/v2/reader">Document reader</option>
+          <option value="/v2/scratchpad">Math scratchpad</option>
+          <option value="/v2/cloud">AWS Playground by Ear</option>
+          <option value="/v2/lights-out">Lights Out</option>
+          <option value="/v2/cloud/track">Cloud practice track</option>
+          <option value="/v2/tour-maker">Tour maker</option>
+          <option value="/start">Start here</option>
         </select>
       </label>
       <fieldset className={s.field}>

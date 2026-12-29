@@ -1,0 +1,26 @@
+/* Lights Out. The cover is a plain black sheet: it hides the task from eyes only. The task under it
+   stays in the accessibility tree and keeps keyboard focus. No animation and no flashing. */
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: #000;
+  pointer-events: none;
+}
+.stop {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  min-height: 48px;
+  padding: 10px 20px;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: #000;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  max-width: calc(100vw - 32px);
+}
+.stop:focus-visible { outline: 4px solid #ffbf47; outline-offset: 4px; }

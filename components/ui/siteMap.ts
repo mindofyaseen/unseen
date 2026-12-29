@@ -10,15 +10,16 @@ export interface Group {
 }
 
 export const GROUPS: readonly Group[] = [
-  { main: PAGES.explore, more: [PAGES.v2Lab, PAGES.surface, PAGES.v2Chemistry, PAGES.library] },
-  { main: PAGES.equation, more: [PAGES.photo, PAGES.pageLesson, PAGES.book] },
-  { main: PAGES.learn, more: [PAGES.challenge, PAGES.v2Syllabus, PAGES.v2Offline] },
+  { main: PAGES.explore, more: [PAGES.v2Lab, PAGES.surface, PAGES.v2Chemistry, PAGES.v2Cloud, PAGES.v2TourMaker, PAGES.library] },
+  { main: PAGES.equation, more: [PAGES.photo, PAGES.pageLesson, PAGES.book, PAGES.v2Reader, PAGES.v2Scratchpad] },
+  { main: PAGES.learn, more: [PAGES.challenge, PAGES.v2Syllabus, PAGES.v2Offline, PAGES.v2Track] },
   { main: PAGES.join, more: [PAGES.studyClass, PAGES.homework] },
-  { main: PAGES.teacher, more: [PAGES.v2Class, PAGES.v2Kit, PAGES.v2Check, PAGES.v2Tlx, PAGES.embed, PAGES.impact, PAGES.v2Costs] },
+  { main: PAGES.teacher, more: [PAGES.v2Class, PAGES.v2Kit, PAGES.v2Check, PAGES.v2Tlx, PAGES.embed, PAGES.impact, PAGES.v2Costs, PAGES.v2LightsOut] },
 ];
 
 /** What helps on every page. */
 export const HELP: readonly PageInfo[] = [
+  PAGES.start,
   PAGES.help,
   PAGES.v2Tour,
   PAGES.voice,

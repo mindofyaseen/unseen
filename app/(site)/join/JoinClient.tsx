@@ -23,6 +23,9 @@ import {
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import { failureWords } from "@/components/ui/failures";
 import { describePoint } from "@/core/v2/classroom/pointer";
+import { fixSent, studentDrillStart } from "@/core/v2/cloud/drill";
+import { stepFromSnapshot, stepStudentDrill } from "./drill";
+import { StudentDrill } from "./StudentDrill";
 import s from "@/components/page/paper.module.css";
 
 /** The connection in words, so nobody has to read a colour. */
@@ -75,6 +78,10 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   const docKey = useRef("");
   const lastMessage = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  // Outage drill: a ref for the live channel's callbacks, state for the screen.
+  const [drill, setDrill] = useState(studentDrillStart);
+  const drillNow = useRef(studentDrillStart);
+  const me = useRef("");
 
   useEffect(() => () => channel.current?.close(), []);
 
@@ -99,9 +106,18 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
     if (announce && pointerDoc.current) say(describePoint(at, pointerDoc.current.space, null), "assertive");
   }
 
-  /** A snapshot from joining or a poll. Only a newer version changes anything, except the pointer. */
+  function hearDrill(step: ReturnType<typeof stepStudentDrill>, announce: boolean) {
+    if (step.state === drillNow.current) return;
+    drillNow.current = step.state;
+    setDrill(step.state);
+    if (announce) for (const line of step.lines) say(line, "assertive");
+  }
+
+  /** A snapshot from joining or a poll. Only a newer version changes anything, except the pointer and the drill. */
   function apply(snap: ClassSnapshot, announce: boolean) {
     if (snap.pointer) hearPoint(snap.pointer.at, snap.pointer.seq, announce);
+    // A drill is always said, even one already running when the student joins.
+    hearDrill(stepFromSnapshot(drillNow.current, snap, Date.now(), me.current), true);
     if (snap.version <= version.current) return;
     version.current = snap.version;
     if (!snap.open) return finish();
@@ -142,6 +158,9 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
   function onEvent(e: ClassEvent, c: string) {
     // Unseen 2.0 laser pointer (1.10): said at once, and it does not move the version on.
     if (e.type === "point") return hearPoint(e.at, e.seq, true);
+    // The outage drill keeps the version too.
+    if (e.type === "trigger_outage" || e.type === "outage_resolved")
+      return hearDrill(stepStudentDrill(drillNow.current, [e], Date.now(), me.current), true);
     if (e.version <= version.current) return;
     if (e.type === "params") {
       version.current = e.version;
@@ -186,6 +205,8 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
         }),
       });
     version.current = -1;
+    drillNow.current = studentDrillStart;
+    setDrill(studentDrillStart);
     docKey.current = "";
     lastMessage.current = null;
     setMessages([]);
@@ -194,6 +215,7 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
     setSent(IDLE);
     setStatus(body.events ? "connecting" : "polling");
     setJoined({ code: c, name: name.trim() });
+    me.current = name.trim();
     apply(body.snapshot, false);
     setState(IDLE);
     say(
@@ -398,6 +420,17 @@ export function JoinClient({ initialCode = "" }: { initialCode?: string }) {
               />
             </section>
           )}
+
+          <StudentDrill
+            code={joined.code}
+            name={joined.name}
+            state={drill}
+            say={say}
+            onSent={(id) => {
+              drillNow.current = fixSent(drillNow.current, id);
+              setDrill(drillNow.current);
+            }}
+          />
 
           <section className={s.danger} aria-label="Leave">
             <p className={s.row}>

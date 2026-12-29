@@ -16,11 +16,15 @@ import type {
   ClassSnapshot,
   CreateResponse,
   SignalKind,
+  StudentFixEvent,
+  TeacherChannelEvent,
   TeacherEvent,
 } from "@/lib/classroomProtocol";
 import { LiveChannel, type LiveStatus } from "@/lib/liveChannel";
 import { call } from "./api";
 import { DiagramPicker } from "./DiagramPicker";
+import { DrillPanel } from "./DrillPanel";
+import { isFixEvent } from "./drill";
 import { PRESETS, docOf, type DiagramRow } from "./library";
 import s from "@/components/page/paper.module.css";
 import t from "./teacher.module.css";
@@ -79,7 +83,8 @@ export function LiveSection({ library }: { library: DiagramRow[] | null }) {
   const [sent, setSent] = useState<RequestState>(IDLE);
   const [ask, setAsk] = useState<"end" | "delete" | null>(null);
   const [asking, setAsking] = useState<RequestState>(IDLE);
-  const channel = useRef<LiveChannel<TeacherEvent> | null>(null);
+  const channel = useRef<LiveChannel<TeacherChannelEvent> | null>(null);
+  const fixes = useRef<((e: StudentFixEvent) => void) | null>(null);
   const lastId = useRef(0);
   const pending = useRef<Record<string, number>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,9 +160,10 @@ export function LiveSection({ library }: { library: DiagramRow[] | null }) {
     });
     say(`Live class started. The code is ${spaced(code)}.`);
     channel.current?.close();
-    const ch = new LiveChannel<TeacherEvent>({
+    const ch = new LiveChannel<TeacherChannelEvent>({
       connection: events,
-      onEvent: (e) => signals([e]),
+      // A student's drill fix goes to the drill panel, never to the signal cards.
+      onEvent: (e) => (isFixEvent(e) ? fixes.current?.(e) : signals([e])),
       onStatus: setStatus,
       poll: async () => {
         const res = await fetch(
@@ -429,6 +435,8 @@ export function LiveSection({ library }: { library: DiagramRow[] | null }) {
           )}
         </section>
       )}
+
+      {room && <DrillPanel code={room.code} say={say} fixesRef={fixes} />}
 
       {room && (
         <section className={t.apart} aria-labelledby="live-manage-h">

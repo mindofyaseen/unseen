@@ -7,6 +7,8 @@ import {
   type VoiceAction,
 } from "@unseen/engine";
 import { failureWords } from "@/components/ui/failures";
+import { VOICE_KINDS, route, type BrainContext } from "@/core/v2/voiceBrain";
+import type { PageBrainAction } from "./actions";
 
 /**
  * From words to an answer (ADR-022, ADR-028). The free grammar first: "next point" needs no server.
@@ -31,6 +33,8 @@ export interface Understood {
   action?: VoiceAction;
   /** What the assistant said, when it said something itself. */
   say?: string;
+  /** A voice brain action for a page (reader, scratchpad, live class, playground). */
+  brain?: PageBrainAction;
 }
 
 export interface Reply {
@@ -67,11 +71,20 @@ export async function understand(
     language: SpeechLanguage;
     /** Sends a request to the assistant; null when it could not be reached. */
     ask: (body: Record<string, unknown>) => Promise<Reply | null>;
+    /** The voice brain's context. Without it only the old grammar is used. */
+    context?: BrainContext;
   },
 ): Promise<Understood> {
+  const ctx = use.context;
   const known = (g: string) =>
-    memoryIntent(g) !== null || parseVoiceCommand(g, use) !== null;
+    memoryIntent(g) !== null ||
+    parseVoiceCommand(g, use) !== null ||
+    (ctx !== undefined && route(g, ctx, use).tier !== 2);
   const words = (guesses.find(known) ?? guesses[0] ?? "").slice(0, 300);
+  if (ctx) {
+    const brain = fromBrain(words, ctx, use);
+    if (brain) return brain;
+  }
   // "Continue where I left off" needs the lessons remembered in this browser: the assistant answers it.
   const action = memoryIntent(words) ? null : parseVoiceCommand(words, use);
   if (action)
@@ -81,6 +94,25 @@ export async function understand(
       action,
     };
   return askAssistant(words, use);
+}
+
+const VOICE_KIND_LIST: readonly string[] = VOICE_KINDS;
+
+/**
+ * The voice brain first (`route`). Tier 1 with a page action runs it; a tier 0 reply is spoken. A
+ * phrase the old grammar knows keeps its old meaning, and tier 2 goes on to the assistant as before.
+ */
+function fromBrain(
+  words: string,
+  ctx: BrainContext,
+  use: Parameters<typeof parseVoiceCommand>[1],
+): Understood | null {
+  const r = route(words, ctx, use);
+  if (r.tier === 1 && !VOICE_KIND_LIST.includes(r.action.kind))
+    return { words, from: "command", brain: r.action as PageBrainAction };
+  if (r.tier === 0 && words.trim() && parseVoiceCommand(words, use) === null && memoryIntent(words) === null)
+    return { words, from: "none", say: r.reply };
+  return null;
 }
 
 /** Ask the assistant directly: a phrase the grammar does not know, or a question no page took. */

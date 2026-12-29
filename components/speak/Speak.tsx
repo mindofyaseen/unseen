@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSpeaker } from "@/components/learn/useSpeaker";
 import { useVoiceSettings } from "@/components/settings/voice";
@@ -10,6 +10,7 @@ import { leavePage } from "@/components/ui/origin";
 import { Said } from "@/components/ui/Said";
 import { useShortcut } from "@/components/ui/shortcuts";
 import { useSheet } from "@/components/ui/useSheet";
+import { brainNavigated, listenForBrainEvents } from "./brain";
 import { useCanListen } from "./recognition";
 import {
   answer,
@@ -74,6 +75,10 @@ export function SpeakStrip() {
   const pressed = useRef(0);
   const on = phase === "asking" || phase === "listening";
 
+  // One voice brain context per session: pages report with the "unseen:brain" event.
+  const path = usePathname();
+  useEffect(() => listenForBrainEvents(), []);
+  useEffect(() => void brainNavigated(path ?? "/"), [path]);
   useEffect(
     () =>
       connect({

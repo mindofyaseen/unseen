@@ -223,7 +223,11 @@ export function soundDuration(id: SoundId): number {
  * Kept free of any renderer state so pages and tests can call it directly.
  */
 export function renderSound(ctx: BaseAudioContext, id: SoundId, opts: { dest: AudioNode; wet?: AudioNode; pan?: number; when?: number; volume?: number }): void {
-  const spec = SOUND_LIBRARY[id];
+  renderSpec(ctx, SOUND_LIBRARY[id], opts);
+}
+
+/** Plays any sound made of the same layers, for example one event of a cloud plan's breathing score. */
+export function renderSpec(ctx: BaseAudioContext, spec: SoundSpec, opts: { dest: AudioNode; wet?: AudioNode; pan?: number; when?: number; volume?: number }): void {
   const t0 = opts.when ?? ctx.currentTime + 0.005;
   const out = ctx.createStereoPanner();
   out.pan.value = Math.max(-1, Math.min(1, opts.pan ?? 0));

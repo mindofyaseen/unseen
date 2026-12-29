@@ -69,7 +69,7 @@ export {
   type ReviewOutcome,
   type ReviewQuestion,
 } from "./questions";
-export { SOUND_LIBRARY, renderSound, soundDuration, soundForCue, soundForScore, type Layer, type SoundId, type SoundSpec } from "./sounds";
+export { SOUND_LIBRARY, renderSound, renderSpec, soundDuration, soundForCue, soundForScore, type Layer, type SoundId, type SoundSpec } from "./sounds";
 export { circuitLandmarks, parseValue, solveCircuit, speakQuantity, type CircuitSolution, type ComponentResult } from "./circuit";
 export { docFromBarChart, docFromTree, letterName, measurePolygon, polygonLandmarks, type BarChartInput, type PolygonMeasures, type TreeNodeInput } from "./shapes";
 export { extractValue, repairTactileDoc, type RepairAction, type RepairOptions, type RepairResult } from "./repair";

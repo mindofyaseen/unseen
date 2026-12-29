@@ -169,7 +169,7 @@ const P = (id: string, serviceIds: string[], phrases: string[], keywords: string
 
 /** The fixed map from everyday words to catalog ids. Order breaks ties. */
 export const PROBLEMS: readonly Problem[] = [
-  P("password-stolen", ["secrets-manager"], ["password stolen", "passwords safe", "hide the password", "password in the code"], ["password", "secret", "stolen", "leak"], "Secrets Manager keeps passwords in a locked safe, so they never sit in your code."),
+  P("password-stolen", ["secrets-manager"], ["password stolen", "passwords safe", "hide the password", "password in the code"], ["password", "secret", "stolen", "steal", "leak"], "Secrets Manager keeps passwords in a locked safe, so they never sit in your code."),
   P("slow-far-away", ["cloudfront"], ["slow far away", "far away", "other countries", "slow for people abroad"], ["far", "abroad", "country", "countries", "slow", "distance"], "CloudFront keeps copies near each visitor, so far away people wait less."),
   P("too-many-visitors", ["sqs", "elastic-load-balancing"], ["too many visitors", "too many people", "busy evening", "traffic spike"], ["many", "crowd", "busy", "spike", "visitor", "overload"], "A queue holds work in a calm line and a load balancer shares visitors across several servers."),
   P("users-log-in", ["cognito"], ["log in", "sign in", "sign up", "user accounts"], ["login", "signin", "account", "member"], "Cognito lets people sign in and tells your app who is calling."),

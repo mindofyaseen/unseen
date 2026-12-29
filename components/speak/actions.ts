@@ -16,6 +16,7 @@ import {
   type Command,
   type VoiceAction,
 } from "@unseen/engine";
+import type { BrainAction } from "@/core/v2/voiceBrain";
 import { stopAllAudio } from "@/components/lab/audioBus";
 import { LOCAL_DOC_EVENT, LOCAL_DOC_KEY } from "@/components/lab/localDoc";
 import {
@@ -200,4 +201,78 @@ export function describeAction(action: VoiceAction): string {
     default:
       return confirmAction(action);
   }
+}
+
+/**
+ * The voice brain's new actions (reader, scratchpad, live class and playground) belong to the pages
+ * that hold them. They are offered with a window event, and the page that takes one either calls
+ * `preventDefault()` while handling it or calls `detail.take(say)` within `BRAIN_WAIT_MS`:
+ *
+ *   addEventListener("unseen:brain-action", (e) => { const { action } = e.detail; ...; e.preventDefault() })
+ *
+ * `say` (or `detail.say`) is what to speak; leave it out when the page speaks for itself.
+ */
+export const BRAIN_ACTION_EVENT = "unseen:brain-action";
+export const BRAIN_WAIT_MS = 300;
+export type PageBrainAction = Extract<
+  BrainAction,
+  { kind: "reader" | "scratchpad" | "classroom" | "playground" }
+>;
+export interface BrainOffer {
+  action: PageBrainAction;
+  say?: string;
+  /** A page that answers a moment later says so here. */
+  take: (say?: string) => void;
+}
+
+/** The page that owns each kind, for when no page on screen took the action. */
+export const BRAIN_OWNERS: Record<
+  PageBrainAction["kind"],
+  { href: string; name: string }
+> = {
+  reader: { href: "/v2/reader", name: "the reader page" },
+  scratchpad: { href: "/v2/scratchpad", name: "the scratchpad page" },
+  playground: { href: "/v2/cloud", name: "the cloud playground" },
+  classroom: { href: "/join", name: "the live class page" },
+};
+
+/** True for the brain's own kinds, which no VoiceAction has. */
+export const isPageBrainAction = (a: BrainAction): a is PageBrainAction =>
+  a.kind in BRAIN_OWNERS;
+
+/**
+ * Offer a brain action to the page. Resolves with what to say ("" when the page speaks for itself).
+ * When no page takes it, Speak opens the page that owns it and says so calmly; on that page already
+ * (it is still loading) it asks to try again.
+ */
+export function runBrainAction(
+  action: PageBrainAction,
+  go: (href: string) => void,
+  here: string,
+  wait = BRAIN_WAIT_MS,
+): Promise<string> {
+  return new Promise((resolve) => {
+    let done = false;
+    const end = (text: string) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(text);
+    };
+    const detail: BrainOffer = {
+      action,
+      take: (say) => end(say ?? detail.say ?? ""),
+    };
+    const timer = setTimeout(() => {
+      const owner = BRAIN_OWNERS[action.kind];
+      if (here.replace(/\/+$/, "") === owner.href)
+        return end(`${owner.name[0]!.toUpperCase()}${owner.name.slice(1)} is still getting ready. Please say it again in a moment.`);
+      go(owner.href);
+      end(`That works on ${owner.name}. Opening it now. Say it again there.`);
+    }, wait);
+    const left = dispatchEvent(
+      new CustomEvent(BRAIN_ACTION_EVENT, { detail, cancelable: true }),
+    );
+    if (!left) end(detail.say ?? "");
+  });
 }
