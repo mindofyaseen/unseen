@@ -55,8 +55,11 @@ function stripKeys(value: unknown): unknown {
   return value;
 }
 
+/** Per kind confidence is the server's verdict after the check (Module 6.2), never the model's. */
+const SERVER_ONLY = new Set(["categoryConfidence"]);
+
 function withoutAuthorKeys(properties: Record<string, unknown>): unknown {
-  return stripKeys(Object.fromEntries(Object.entries(properties).filter(([k]) => !AUTHOR_ONLY.has(k))));
+  return stripKeys(Object.fromEntries(Object.entries(properties).filter(([k]) => !AUTHOR_ONLY.has(k) && !SERVER_ONLY.has(k))));
 }
 
 /** The tool schema is guidance for the model; the Zod schema stays the real gate afterwards. */
@@ -73,6 +76,8 @@ export function normalizeCandidate(candidate: Record<string, unknown>): Record<s
   if (Array.isArray(candidate.elements)) {
     for (const el of candidate.elements) if (el && typeof el === "object") for (const k of AUTHOR_KEYS) delete (el as Record<string, unknown>)[k];
   }
+  const meta = candidate.meta as Record<string, unknown> | undefined;
+  if (meta && typeof meta === "object") delete meta.categoryConfidence;
   const space = candidate.space as { grid?: Record<string, unknown> } | undefined;
   const grid = space?.grid;
   if (grid && typeof grid === "object") {

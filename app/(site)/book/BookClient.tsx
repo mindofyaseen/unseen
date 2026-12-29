@@ -227,6 +227,11 @@ export function BookClient() {
         Choose the pages of a textbook PDF that you want to hear. Unseen reads
         the text, says the equations in words and describes every diagram.
       </p>
+      {/* Said before a file is chosen too: the persona simulator found a teacher who could not learn the limit. */}
+      <p id="book-limits" className={s.muted}>
+        One run reads at most {BOOK_LIMITS.pagesPerRun} pages, from a PDF of
+        up to {BOOK_LIMITS.maxBytes / 1_000_000} megabytes.
+      </p>
 
       <form className={m.compose} onSubmit={start} aria-label="The book">
         <label className={s.field}>
@@ -237,6 +242,7 @@ export function BookClient() {
             accept="application/pdf,.pdf"
             onChange={(e) => void choose(e.target.files?.[0] ?? null)}
             disabled={running}
+            aria-describedby="book-limits"
           />
         </label>
         {!file && (

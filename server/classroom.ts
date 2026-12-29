@@ -1,7 +1,8 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import type { TactileDoc } from "@unseen/tactile-schema";
-import type { ClassEvent, ClassPointer, ClassSnapshot, CreateResponse, JoinResponse, SignalKind, TeacherEvent } from "@/lib/classroomProtocol";
+import type { DrillCommand, StudentFix } from "@/core/v2/cloud/drill";
+import type { ClassDrill, ClassEvent, ClassPointer, ClassSnapshot, CreateResponse, JoinResponse, SignalKind, StudentFixEvent, TeacherEvent } from "@/lib/classroomProtocol";
 import { newDigitCode, withFreshCode } from "./codes";
 import { query } from "./db";
 import { ApiError, found } from "./errors";
@@ -25,7 +26,8 @@ interface Room {
   version: number;
   open: boolean;
   message: string | null;
-  pointer: ClassPointer | null;
+  /** The pointer column also keeps the outage drill under "drill". A seq of 0 means no point yet. */
+  pointer: (ClassPointer & { drill?: ClassDrill }) | null;
 }
 
 const COLUMNS = "id, code, channel, teacher_channel, title, doc, params, version, open, message, pointer";
@@ -39,7 +41,8 @@ const snapshotOf = (r: Room): ClassSnapshot => ({
   version: r.version,
   open: r.open,
   message: r.message,
-  pointer: r.pointer ?? null,
+  pointer: r.pointer && r.pointer.seq > 0 ? { at: r.pointer.at, seq: r.pointer.seq } : null,
+  ...(r.pointer?.drill ? { drill: r.pointer.drill } : {}),
 });
 
 const newChannel = () => randomBytes(16).toString("hex");
@@ -180,7 +183,7 @@ export async function changeClassroom(ownerId: string, code: string, change: Cha
 export async function pointClassroom(ownerId: string, code: string, at: [number, number]): Promise<{ version: number; seq: number }> {
   const { rows } = await query<{ channel: string; version: number; seq: number }>(
     `update public.classrooms
-        set pointer = jsonb_build_object('at', $3::jsonb, 'seq', coalesce((pointer ->> 'seq')::int, 0) + 1)
+        set pointer = coalesce(pointer, '{}'::jsonb) || jsonb_build_object('at', $3::jsonb, 'seq', coalesce((pointer ->> 'seq')::int, 0) + 1)
       where code = $1 and owner_id = $2 and ${LIVE}
       returning channel, version, (pointer ->> 'seq')::int as seq`,
     [code, ownerId, JSON.stringify(at)],
@@ -188,6 +191,53 @@ export async function pointClassroom(ownerId: string, code: string, at: [number,
   const room = found(rows[0]);
   await publish(room.channel, { type: "point", version: room.version, at, seq: room.seq });
   return { version: room.version, seq: room.seq };
+}
+
+/**
+ * Outage drill (AWS Playground by Ear): the class's teacher starts or ends one. The drill is kept in
+ * the pointer column under "drill" (no new column), so a student who polls hears it too. A new drill
+ * replaces the last one. The version does not move on, as with the pointer.
+ */
+export async function drillClassroom(ownerId: string, code: string, command: DrillCommand): Promise<{ version: number; drill: ClassDrill }> {
+  const start = command.action === "trigger";
+  const drill: ClassDrill = start
+    ? { drillId: command.drillId, scenarioId: command.scenarioId, resolved: false, by: null }
+    : { drillId: command.drillId, scenarioId: "", resolved: true, by: command.by };
+  const { rows } = await query<{ channel: string; version: number; drill: ClassDrill }>(
+    start
+      ? `update public.classrooms
+            set pointer = coalesce(pointer, jsonb_build_object('at', '[0,0]'::jsonb, 'seq', 0)) || jsonb_build_object('drill', $3::jsonb)
+          where code = $1 and owner_id = $2 and ${LIVE}
+          returning channel, version, pointer -> 'drill' as drill`
+      : `update public.classrooms
+            set pointer = jsonb_set(pointer, '{drill}', (pointer -> 'drill') || jsonb_build_object('resolved', true, 'by', ($3::jsonb) -> 'by'))
+          where code = $1 and owner_id = $2 and ${LIVE}
+            and pointer -> 'drill' ->> 'drillId' = ($3::jsonb) ->> 'drillId' and pointer -> 'drill' ->> 'resolved' = 'false'
+          returning channel, version, pointer -> 'drill' as drill`,
+    [code, ownerId, JSON.stringify(drill)],
+  );
+  const room = rows[0];
+  if (!room) {
+    const { rows: live } = await query(`select 1 from public.classrooms where code = $1 and owner_id = $2 and ${LIVE} limit 1`, [code, ownerId]);
+    found(live.length);
+    throw new ApiError(409, "no_drill");
+  }
+  const event: ClassEvent = start
+    ? { type: "trigger_outage", version: room.version, drillId: command.drillId, scenarioId: command.scenarioId }
+    : { type: "outage_resolved", version: room.version, drillId: command.drillId, by: command.by };
+  await publish(room.channel, event);
+  return { version: room.version, drill: room.drill };
+}
+
+/**
+ * A student sends a fix for the class's open drill; only the teacher hears it. Fixes are not stored
+ * (the signals table holds four kinds), so the teacher's polling fallback does not list them.
+ */
+export async function submitFix(room: Room, name: string, { drillId, fix }: StudentFix): Promise<void> {
+  const drill = room.pointer?.drill;
+  if (!drill || drill.drillId !== drillId || drill.resolved) throw new ApiError(409, "no_drill");
+  const event: StudentFixEvent = { type: "student_fix_submitted", id: randomInt(1, 2 ** 47), name, drillId, fix, at: new Date().toISOString() };
+  await publish(room.teacher_channel, event);
 }
 
 /** What students told the teacher after a given signal, oldest first. For a teacher whose connection dropped. */

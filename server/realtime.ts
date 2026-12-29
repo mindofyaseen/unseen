@@ -2,7 +2,7 @@ import "server-only";
 import { Sha256 } from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { SignatureV4 } from "@smithy/signature-v4";
-import type { ClassEvent, EventsConnection, TeacherEvent } from "@/lib/classroomProtocol";
+import type { ClassEvent, EventsConnection, TeacherChannelEvent } from "@/lib/classroomProtocol";
 import { region } from "./aws";
 import { describe } from "./errors";
 import { logLine } from "./log";
@@ -47,7 +47,7 @@ async function send(domain: string, body: string, lap: (name: string) => void): 
  * does no harm, because events carry a version or an id. Never throws: the state in Postgres is the
  * truth, and clients read it when they connect.
  */
-export async function publish(channel: string, event: ClassEvent | TeacherEvent, lap: (name: string) => void = () => {}): Promise<void> {
+export async function publish(channel: string, event: ClassEvent | TeacherChannelEvent, lap: (name: string) => void = () => {}): Promise<void> {
   const to = connectionFor(channel);
   if (!to) return;
   const body = JSON.stringify({ channel: to.channel, events: [JSON.stringify(event)] });

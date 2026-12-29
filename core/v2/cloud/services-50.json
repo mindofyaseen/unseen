@@ -1,0 +1,2191 @@
+{
+  "modelNote": "Every latency, capacity and cost value here is a teaching model chosen to make the trade offs easy to hear. They are not measurements of AWS and real numbers vary.",
+  "services": [
+    {
+      "id": "ec2",
+      "name": "EC2",
+      "family": "compute",
+      "concept": "compute-server",
+      "analogy": "A rented kitchen you run yourself: you pick the stove and pay for every hour the lights are on.",
+      "oneLine": "A virtual computer you rent by the hour and look after yourself.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 500,
+      "costTier": "per_hour",
+      "idleCostScore": 4,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door",
+        "disk"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "server-down",
+          "plain": "The one server stops and every visitor waits.",
+          "fix": "Run two copies behind a load balancer."
+        },
+        {
+          "id": "patches-missed",
+          "plain": "Nobody updates the server and old holes stay open.",
+          "fix": "Turn on automatic updates or move the work to Lambda."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "elastic compute cloud",
+        "server",
+        "virtual machine",
+        "vm",
+        "instance"
+      ]
+    },
+    {
+      "id": "lambda",
+      "name": "Lambda",
+      "family": "compute",
+      "concept": "compute-worker",
+      "analogy": "A delivery rider who only comes when you ring and is paid per trip.",
+      "oneLine": "Runs a small piece of code each time something asks, then stops.",
+      "latency": {
+        "typicalMs": 25,
+        "coldMs": 1200
+      },
+      "throughputRps": 1000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "cold-start",
+          "plain": "The first call after a quiet spell waits while the worker wakes up.",
+          "fix": "Keep a little steady traffic or accept a slower first call."
+        },
+        {
+          "id": "throttled",
+          "plain": "Too many calls at once and the extra ones are turned away.",
+          "fix": "Put a queue in front or ask for a higher limit."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "function",
+        "serverless",
+        "worker",
+        "aws lambda"
+      ]
+    },
+    {
+      "id": "amplify",
+      "name": "Amplify",
+      "family": "compute",
+      "concept": "hosting",
+      "analogy": "A ready built shopfront in the market: you bring the goods and the shop is already standing.",
+      "oneLine": "Hosts a website or web app and puts it online with one push.",
+      "latency": {
+        "typicalMs": 30
+      },
+      "throughputRps": 20000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "edge",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "api-door",
+        "realtime-api",
+        "compute-worker",
+        "sign-in",
+        "storage",
+        "monitoring"
+      ],
+      "blocked": [
+        {
+          "to": "database",
+          "reason": "A website should never hold the database password. Let it call an API door and a worker instead."
+        }
+      ],
+      "failureModes": [
+        {
+          "id": "bad-build",
+          "plain": "A broken update goes live and the page shows an error.",
+          "fix": "Roll back to the last good version."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "hosting",
+        "website",
+        "web app",
+        "amplify hosting"
+      ]
+    },
+    {
+      "id": "ecs",
+      "name": "ECS",
+      "family": "compute",
+      "concept": "container",
+      "analogy": "A foreman who keeps the right number of lunch boxes packed the same way and ready to go.",
+      "oneLine": "Runs and restarts containers, which are apps packed with everything they need.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 800,
+      "costTier": "per_hour",
+      "idleCostScore": 3,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "one-task",
+          "plain": "Only one copy runs, so a crash stops the service.",
+          "fix": "Ask for at least two tasks in different zones."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "elastic container service",
+        "containers",
+        "docker"
+      ]
+    },
+    {
+      "id": "eks",
+      "name": "EKS",
+      "family": "compute",
+      "concept": "container",
+      "analogy": "A head chef who speaks the kitchen language every cook in the world already knows.",
+      "oneLine": "Runs Kubernetes, the popular open system for managing many containers.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 2000,
+      "costTier": "per_hour",
+      "idleCostScore": 5,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "too-complex",
+          "plain": "Many moving parts and a small team cannot keep up.",
+          "fix": "Start with ECS or Fargate until you need more."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "kubernetes",
+        "k8s",
+        "elastic kubernetes service"
+      ]
+    },
+    {
+      "id": "fargate",
+      "name": "Fargate",
+      "family": "compute",
+      "concept": "container",
+      "analogy": "Lunch boxes packed for you in someone else's kitchen; you never touch the stove.",
+      "oneLine": "Runs containers without you looking after any servers.",
+      "latency": {
+        "typicalMs": 25
+      },
+      "throughputRps": 600,
+      "costTier": "per_hour",
+      "idleCostScore": 2,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "single-task",
+          "plain": "One task means one crash stops everything.",
+          "fix": "Run two or more tasks."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "serverless containers",
+        "containers without servers"
+      ]
+    },
+    {
+      "id": "elastic-beanstalk",
+      "name": "Elastic Beanstalk",
+      "family": "compute",
+      "concept": "compute-server",
+      "analogy": "A helpful uncle who sets up the whole shop for you and then hands you the keys.",
+      "oneLine": "Sets up servers, scaling and health checks for your app from a single upload.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 500,
+      "costTier": "per_hour",
+      "idleCostScore": 4,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door",
+        "disk"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "single-instance",
+          "plain": "The default plan runs one server, so one fault takes it down.",
+          "fix": "Choose a load balanced plan with two servers."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "beanstalk",
+        "paas",
+        "platform"
+      ]
+    },
+    {
+      "id": "lightsail",
+      "name": "Lightsail",
+      "family": "compute",
+      "concept": "compute-server",
+      "analogy": "A small furnished flat with one monthly rent that covers everything.",
+      "oneLine": "A simple server with a fixed monthly price for small sites.",
+      "latency": {
+        "typicalMs": 25
+      },
+      "throughputRps": 100,
+      "costTier": "per_hour",
+      "idleCostScore": 2,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "email",
+        "ai-model",
+        "ai-guard",
+        "speech",
+        "listening",
+        "vision",
+        "ml-lab",
+        "secrets",
+        "keys",
+        "permissions",
+        "monitoring",
+        "tracing",
+        "compute-worker",
+        "api-door",
+        "realtime-api",
+        "outbound-door",
+        "disk"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "outgrown",
+          "plain": "Traffic grows past what the small plan can carry.",
+          "fix": "Move up a plan or split the work across services."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "simple server",
+        "vps",
+        "wordpress"
+      ]
+    },
+    {
+      "id": "batch",
+      "name": "Batch",
+      "family": "compute",
+      "concept": "batch-jobs",
+      "analogy": "A laundry service that collects a big pile and washes it all overnight.",
+      "oneLine": "Runs large jobs in the background on as many machines as they need.",
+      "latency": {
+        "typicalMs": 60000
+      },
+      "throughputRps": 10,
+      "costTier": "per_hour",
+      "idleCostScore": 0,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "cache",
+        "storage",
+        "warehouse",
+        "graph-database",
+        "shared-files",
+        "archive",
+        "queue",
+        "topic",
+        "event-bus",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "stuck-queue",
+          "plain": "Jobs wait because no machines are allowed to start.",
+          "fix": "Raise the maximum size of the compute pool."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "jobs",
+        "background jobs",
+        "aws batch"
+      ]
+    },
+    {
+      "id": "s3",
+      "name": "S3",
+      "family": "storage",
+      "concept": "storage",
+      "analogy": "A huge warehouse with numbered shelves: drop any box in and get a slip to find it again.",
+      "oneLine": "Stores files of any size and gives each one an address.",
+      "latency": {
+        "typicalMs": 30
+      },
+      "throughputRps": 5500,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "queue",
+        "topic",
+        "event-bus",
+        "archive",
+        "monitoring"
+      ],
+      "blocked": [
+        {
+          "to": "database",
+          "reason": "Files do not write into a database by themselves. Send an event to a worker and let the worker write."
+        }
+      ],
+      "failureModes": [
+        {
+          "id": "left-public",
+          "plain": "The bucket is left open and anyone can read the files.",
+          "fix": "Block public access and serve files through CloudFront."
+        },
+        {
+          "id": "deleted-file",
+          "plain": "A file is deleted by mistake.",
+          "fix": "Turn on versioning so old copies can be brought back."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "simple storage service",
+        "bucket",
+        "files",
+        "object storage"
+      ]
+    },
+    {
+      "id": "s3-glacier",
+      "name": "S3 Glacier",
+      "family": "storage",
+      "concept": "archive",
+      "analogy": "A cold storeroom in the village: almost free to keep things, but fetching them takes a long time.",
+      "oneLine": "Very cheap storage for old files you rarely need; getting them back takes minutes to hours.",
+      "latency": {
+        "typicalMs": 300000
+      },
+      "throughputRps": 1,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "slow-restore",
+          "plain": "Someone needs an old file today and it takes hours to come back.",
+          "fix": "Keep files you may need soon in normal S3."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "glacier",
+        "archive",
+        "cold storage",
+        "backup"
+      ]
+    },
+    {
+      "id": "ebs",
+      "name": "EBS",
+      "family": "storage",
+      "concept": "disk",
+      "analogy": "The hard drive bolted inside one rented kitchen; it only works with the stove it is fixed to.",
+      "oneLine": "A disk attached to one server, kept even when the server restarts.",
+      "latency": {
+        "typicalMs": 2
+      },
+      "throughputRps": 3000,
+      "costTier": "always_on",
+      "idleCostScore": 2,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "zone-lost",
+          "plain": "The disk lives in one zone, so a zone problem takes it away.",
+          "fix": "Take regular snapshots."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "elastic block store",
+        "disk",
+        "volume",
+        "hard drive"
+      ]
+    },
+    {
+      "id": "efs",
+      "name": "EFS",
+      "family": "storage",
+      "concept": "shared-files",
+      "analogy": "A shared cupboard in the hallway that every flat in the building can open.",
+      "oneLine": "A shared folder many servers can read and write at the same time.",
+      "latency": {
+        "typicalMs": 10
+      },
+      "throughputRps": 3000,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "slow-small-files",
+          "plain": "Thousands of tiny files make every read slow.",
+          "fix": "Group small files or keep them in S3."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "elastic file system",
+        "shared folder",
+        "nfs",
+        "network drive"
+      ]
+    },
+    {
+      "id": "rds",
+      "name": "RDS",
+      "family": "storage",
+      "concept": "database",
+      "analogy": "A neatly ruled ledger kept by a munshi who files every entry in the right column.",
+      "oneLine": "A managed table database such as PostgreSQL or MySQL.",
+      "latency": {
+        "typicalMs": 15
+      },
+      "throughputRps": 1500,
+      "costTier": "always_on",
+      "idleCostScore": 5,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": true,
+      "canConnectTo": [
+        "monitoring",
+        "keys"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "single-zone",
+          "plain": "One copy in one zone, so a zone problem stops the database.",
+          "fix": "Turn on a standby copy in a second zone."
+        },
+        {
+          "id": "too-many-connections",
+          "plain": "Too many workers connect at once and new ones are refused.",
+          "fix": "Use a connection pool such as RDS Proxy."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "relational database",
+        "sql",
+        "postgres",
+        "postgresql",
+        "mysql"
+      ]
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "family": "storage",
+      "concept": "database",
+      "analogy": "The same ledger copied into six safes across three buildings, kept by a faster munshi.",
+      "oneLine": "A faster cloud built table database that keeps six copies of your data.",
+      "latency": {
+        "typicalMs": 10
+      },
+      "throughputRps": 3000,
+      "costTier": "always_on",
+      "idleCostScore": 6,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": true,
+      "canConnectTo": [
+        "monitoring",
+        "keys",
+        "compute-worker",
+        "ml-lab",
+        "ai-model"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "writer-busy",
+          "plain": "All writes go to one main copy and it gets busy.",
+          "fix": "Send reads to reader copies and keep writes small."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "aurora postgres",
+        "aurora mysql",
+        "sql",
+        "relational"
+      ]
+    },
+    {
+      "id": "dynamodb",
+      "name": "DynamoDB",
+      "family": "storage",
+      "concept": "database",
+      "analogy": "A token counter at a busy bank: give your number and the right file is in your hand at once.",
+      "oneLine": "A fast key and value database that grows on its own and charges per request.",
+      "latency": {
+        "typicalMs": 10
+      },
+      "throughputRps": 4000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "stream",
+        "monitoring",
+        "keys"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "hot-key",
+          "plain": "Everyone asks for the same item and that one spot slows down.",
+          "fix": "Spread the keys or add a cache."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "dynamo",
+        "nosql",
+        "key value",
+        "table"
+      ]
+    },
+    {
+      "id": "elasticache",
+      "name": "ElastiCache",
+      "family": "storage",
+      "concept": "cache",
+      "analogy": "A small notebook by the shop till with today's prices, so you never walk to the storeroom for them.",
+      "oneLine": "Keeps popular answers in fast memory so the database is asked less often.",
+      "latency": {
+        "typicalMs": 2
+      },
+      "throughputRps": 50000,
+      "costTier": "always_on",
+      "idleCostScore": 3,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "stale-data",
+          "plain": "The notebook still shows yesterday's price.",
+          "fix": "Give every saved answer an expiry time."
+        },
+        {
+          "id": "cache-node-lost",
+          "plain": "The single cache node stops and every request hits the database.",
+          "fix": "Run a replica in a second zone."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "cache",
+        "redis",
+        "valkey",
+        "memcached",
+        "memory"
+      ]
+    },
+    {
+      "id": "redshift",
+      "name": "Redshift",
+      "family": "storage",
+      "concept": "warehouse",
+      "analogy": "A census office that adds up millions of forms overnight to answer big questions.",
+      "oneLine": "A data warehouse for big reports over huge amounts of data.",
+      "latency": {
+        "typicalMs": 400
+      },
+      "throughputRps": 50,
+      "costTier": "always_on",
+      "idleCostScore": 8,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": true,
+      "canConnectTo": [
+        "storage",
+        "monitoring",
+        "ml-lab"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "used-as-app-db",
+          "plain": "Visitors wait because a report engine is used for every small read.",
+          "fix": "Keep app reads in DynamoDB or RDS and use Redshift for reports."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "data warehouse",
+        "analytics",
+        "reports"
+      ]
+    },
+    {
+      "id": "neptune",
+      "name": "Neptune",
+      "family": "storage",
+      "concept": "graph-database",
+      "analogy": "A family tree drawn on the wall, showing who is linked to whom.",
+      "oneLine": "A database for links between things, such as friends of friends.",
+      "latency": {
+        "typicalMs": 30
+      },
+      "throughputRps": 1000,
+      "costTier": "always_on",
+      "idleCostScore": 6,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": true,
+      "canConnectTo": [
+        "monitoring",
+        "ml-lab",
+        "storage"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "deep-walks",
+          "plain": "Questions that walk very far along links get slow.",
+          "fix": "Limit how many steps one question may take."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "graph database",
+        "graph",
+        "relationships"
+      ]
+    },
+    {
+      "id": "vpc",
+      "name": "VPC",
+      "family": "network",
+      "concept": "private-network",
+      "analogy": "A walled housing society with its own gate and guards.",
+      "oneLine": "Your own private network in the cloud, fenced off from everyone else.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "subnet",
+        "internet-door",
+        "outbound-door",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "open-rules",
+          "plain": "A rule lets the whole internet into a private part.",
+          "fix": "Allow only the doors you need."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "virtual private cloud",
+        "private network",
+        "network"
+      ]
+    },
+    {
+      "id": "subnets",
+      "name": "Subnets (public and private)",
+      "family": "network",
+      "concept": "subnet",
+      "analogy": "Streets inside the society: some face the main road and some are quiet lanes at the back.",
+      "oneLine": "Slices of your private network; public ones face the internet and private ones do not.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-server",
+        "container",
+        "compute-worker",
+        "database",
+        "cache",
+        "shared-files",
+        "load-balancer",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "one-zone",
+          "plain": "Every subnet sits in one zone, so one zone problem stops everything.",
+          "fix": "Make subnets in at least two zones."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "subnet",
+        "public subnet",
+        "private subnet"
+      ]
+    },
+    {
+      "id": "internet-gateway",
+      "name": "Internet Gateway",
+      "family": "network",
+      "concept": "internet-door",
+      "analogy": "The main gate of the society that opens onto the public road.",
+      "oneLine": "Connects the public part of your network to the internet.",
+      "latency": {
+        "typicalMs": 1
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "subnet",
+        "load-balancer",
+        "compute-server",
+        "outbound-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "missing-route",
+          "plain": "The gate exists but no road points to it, so nothing gets in or out.",
+          "fix": "Add a route from the public subnet to the gateway."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "igw",
+        "gateway",
+        "internet"
+      ]
+    },
+    {
+      "id": "nat-gateway",
+      "name": "NAT Gateway",
+      "family": "network",
+      "concept": "outbound-door",
+      "analogy": "A one way back door: people inside can step out to the shop but strangers cannot walk in.",
+      "oneLine": "Lets private servers reach the internet without being reachable from it.",
+      "latency": {
+        "typicalMs": 5
+      },
+      "throughputRps": 10000,
+      "costTier": "always_on",
+      "idleCostScore": 4,
+      "zone": "private",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "internet-door",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "silent-bill",
+          "plain": "It charges every hour and for every byte, even when nobody is using the app.",
+          "fix": "Use endpoints for AWS services or turn it off in test setups."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "nat",
+        "outbound",
+        "egress"
+      ]
+    },
+    {
+      "id": "route-53",
+      "name": "Route 53",
+      "family": "network",
+      "concept": "dns",
+      "analogy": "The phone directory that turns a shop name into a street address.",
+      "oneLine": "Turns a name like unseen dot app into the address of your app.",
+      "latency": {
+        "typicalMs": 5
+      },
+      "throughputRps": 100000,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "edge",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "cdn",
+        "hosting",
+        "load-balancer",
+        "api-door",
+        "realtime-api",
+        "compute-server"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "wrong-record",
+          "plain": "The name points to an old address and visitors reach nothing.",
+          "fix": "Check records and use short cache times while changing them."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "dns",
+        "domain",
+        "domain name"
+      ]
+    },
+    {
+      "id": "cloudfront",
+      "name": "CloudFront",
+      "family": "network",
+      "concept": "cdn",
+      "analogy": "Branches of a sweet shop in every town, so a box of sweets is never far away.",
+      "oneLine": "Keeps copies of your pages and files close to visitors all over the world.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 100000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "edge",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "hosting",
+        "load-balancer",
+        "api-door",
+        "compute-worker",
+        "compute-server",
+        "container",
+        "monitoring"
+      ],
+      "blocked": [
+        {
+          "to": "database",
+          "reason": "A content network hands out pages and files. Let an API door and a worker reach the database."
+        }
+      ],
+      "failureModes": [
+        {
+          "id": "stale-copy",
+          "plain": "Visitors still see an old page after an update.",
+          "fix": "Clear the cached copies or use versioned file names."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "cdn",
+        "content delivery network",
+        "edge"
+      ]
+    },
+    {
+      "id": "api-gateway",
+      "name": "API Gateway",
+      "family": "network",
+      "concept": "api-door",
+      "analogy": "The front counter where every order is checked and passed to the right person.",
+      "oneLine": "The front door for your API: it receives requests, checks them and passes them on.",
+      "latency": {
+        "typicalMs": 15
+      },
+      "throughputRps": 10000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "container",
+        "compute-server",
+        "load-balancer",
+        "queue",
+        "topic",
+        "event-bus",
+        "workflow",
+        "stream",
+        "storage",
+        "dynamodb",
+        "sign-in",
+        "monitoring",
+        "tracing"
+      ],
+      "blocked": [
+        {
+          "to": "rds",
+          "reason": "API Gateway cannot speak to a table database directly. Put a Lambda worker between them to check the request and hold the password."
+        },
+        {
+          "to": "aurora",
+          "reason": "API Gateway cannot speak to a table database directly. Put a Lambda worker between them to check the request and hold the password."
+        }
+      ],
+      "failureModes": [
+        {
+          "id": "no-limits",
+          "plain": "One noisy caller sends too many requests and slows everyone.",
+          "fix": "Set a request limit for each caller."
+        },
+        {
+          "id": "timeout",
+          "plain": "The work behind the door takes too long and the caller gives up.",
+          "fix": "Keep work short or reply at once and finish the rest through a queue."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "api",
+        "rest api",
+        "http api",
+        "endpoint",
+        "door"
+      ]
+    },
+    {
+      "id": "elastic-load-balancing",
+      "name": "Elastic Load Balancing (ALB)",
+      "family": "network",
+      "concept": "load-balancer",
+      "analogy": "A traffic warden at a busy crossing who sends each car down the shortest lane.",
+      "oneLine": "Shares incoming visitors across several servers and skips the ones that are sick.",
+      "latency": {
+        "typicalMs": 5
+      },
+      "throughputRps": 20000,
+      "costTier": "always_on",
+      "idleCostScore": 3,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-server",
+        "container",
+        "compute-worker",
+        "monitoring"
+      ],
+      "blocked": [
+        {
+          "to": "database",
+          "reason": "A load balancer shares visitors between servers. It does not speak to a database; a server does that."
+        }
+      ],
+      "failureModes": [
+        {
+          "id": "one-target",
+          "plain": "There is only one server behind it, so sharing does nothing.",
+          "fix": "Put two or more servers behind it."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "alb",
+        "load balancer",
+        "elb",
+        "application load balancer"
+      ]
+    },
+    {
+      "id": "appsync",
+      "name": "AppSync",
+      "family": "network",
+      "concept": "realtime-api",
+      "analogy": "A live cricket commentary line: everyone tuned in hears each update the moment it happens.",
+      "oneLine": "A live API that pushes updates to every connected screen at once.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 5000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "public",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "database",
+        "ai-model",
+        "sign-in",
+        "topic",
+        "monitoring",
+        "tracing"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "dropped-connection",
+          "plain": "A phone goes into a tunnel and misses updates.",
+          "fix": "Reconnect and fetch what was missed."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "graphql",
+        "realtime",
+        "live updates",
+        "websocket",
+        "events"
+      ]
+    },
+    {
+      "id": "sqs",
+      "name": "SQS",
+      "family": "integration",
+      "concept": "queue",
+      "analogy": "A token line at the clinic: every patient gets a number and waits a turn, so the doctor is never crushed.",
+      "oneLine": "A waiting line for work, so a busy moment never overwhelms the worker.",
+      "latency": {
+        "typicalMs": 15
+      },
+      "throughputRps": 30000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "container",
+        "compute-server",
+        "batch-jobs",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "poison-message",
+          "plain": "One bad message fails again and again and blocks others.",
+          "fix": "Send repeat failures to a dead letter queue."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "queue",
+        "simple queue service",
+        "message queue",
+        "line"
+      ]
+    },
+    {
+      "id": "sns",
+      "name": "SNS",
+      "family": "integration",
+      "concept": "topic",
+      "analogy": "The school bell: one ring and every class knows at once.",
+      "oneLine": "Sends one message to many listeners at the same time.",
+      "latency": {
+        "typicalMs": 30
+      },
+      "throughputRps": 30000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "queue",
+        "compute-worker",
+        "email",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "no-listener",
+          "plain": "A message is sent but nobody is listening, so it is lost.",
+          "fix": "Add a queue as a listener to keep a copy."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "notifications",
+        "topic",
+        "pub sub",
+        "push",
+        "simple notification service"
+      ]
+    },
+    {
+      "id": "eventbridge",
+      "name": "EventBridge",
+      "family": "integration",
+      "concept": "event-bus",
+      "analogy": "The post office sorting room that reads each letter and sends it to the right house.",
+      "oneLine": "Routes events to the right listeners by rules and can run things on a timetable.",
+      "latency": {
+        "typicalMs": 50
+      },
+      "throughputRps": 10000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "queue",
+        "topic",
+        "workflow",
+        "stream",
+        "container",
+        "batch-jobs",
+        "api-door",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "rule-mismatch",
+          "plain": "A rule is spelt wrong and events go nowhere.",
+          "fix": "Test rules with a sample event."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "events",
+        "event bus",
+        "scheduler",
+        "cron",
+        "rules"
+      ]
+    },
+    {
+      "id": "step-functions",
+      "name": "Step Functions",
+      "family": "integration",
+      "concept": "workflow",
+      "analogy": "A recipe card that says do this, then that and what to do if the milk boils over.",
+      "oneLine": "Runs a list of steps in order, with retries and choices when something fails.",
+      "latency": {
+        "typicalMs": 100
+      },
+      "throughputRps": 2000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "container",
+        "batch-jobs",
+        "database",
+        "storage",
+        "queue",
+        "topic",
+        "event-bus",
+        "ai-model",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "no-retry",
+          "plain": "One step fails once and the whole job stops.",
+          "fix": "Add retries with a pause between them."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "workflow",
+        "state machine",
+        "orchestration",
+        "steps"
+      ]
+    },
+    {
+      "id": "kinesis",
+      "name": "Kinesis",
+      "family": "integration",
+      "concept": "stream",
+      "analogy": "A fast flowing canal that carries a steady stream of messages to every field downstream.",
+      "oneLine": "Carries a nonstop flow of events, such as clicks or sensor readings, in order.",
+      "latency": {
+        "typicalMs": 70
+      },
+      "throughputRps": 1000,
+      "costTier": "per_hour",
+      "idleCostScore": 2,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "container",
+        "compute-server",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "shard-full",
+          "plain": "Too much data for the lanes you have and new records are refused.",
+          "fix": "Add lanes or use on demand mode."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "stream",
+        "data stream",
+        "real time data",
+        "kinesis data streams"
+      ]
+    },
+    {
+      "id": "ses",
+      "name": "SES",
+      "family": "integration",
+      "concept": "email",
+      "analogy": "A post office counter that sends thousands of letters for you and tells you which came back.",
+      "oneLine": "Sends and receives email for your app.",
+      "latency": {
+        "typicalMs": 200
+      },
+      "throughputRps": 14,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "topic",
+        "event-bus",
+        "storage",
+        "compute-worker"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "bounces",
+          "plain": "Too many emails bounce and sending gets paused.",
+          "fix": "Remove bad addresses and confirm sign ups."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "email",
+        "mail",
+        "simple email service"
+      ]
+    },
+    {
+      "id": "iam",
+      "name": "IAM",
+      "family": "security",
+      "concept": "permissions",
+      "analogy": "The key cabinet in the office: each person gets only the keys for the doors they need.",
+      "oneLine": "Decides which people and services may do what.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "too-much-power",
+          "plain": "A worker gets every permission and one mistake can delete everything.",
+          "fix": "Give each part only the permissions it needs."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "identity and access management",
+        "permissions",
+        "roles",
+        "policies",
+        "access"
+      ]
+    },
+    {
+      "id": "cognito",
+      "name": "Cognito",
+      "family": "security",
+      "concept": "sign-in",
+      "analogy": "The gatekeeper at a wedding who checks names on the guest list and hands out wristbands.",
+      "oneLine": "Handles sign up and sign in for your users and gives them a pass.",
+      "latency": {
+        "typicalMs": 80
+      },
+      "throughputRps": 120,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "compute-worker",
+        "email",
+        "permissions",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "weak-passwords",
+          "plain": "Short passwords let attackers guess their way in.",
+          "fix": "Require longer passwords and offer a second step."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "sign in",
+        "login",
+        "auth",
+        "authentication",
+        "user pool"
+      ]
+    },
+    {
+      "id": "kms",
+      "name": "KMS",
+      "family": "security",
+      "concept": "keys",
+      "analogy": "A bank locker where the master key never leaves the bank.",
+      "oneLine": "Creates and guards the keys that lock your data.",
+      "latency": {
+        "typicalMs": 10
+      },
+      "throughputRps": 5500,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "audit-log"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "key-deleted",
+          "plain": "A key is deleted and the data it locked can never be opened.",
+          "fix": "Use the waiting period before a key is removed."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "key management service",
+        "encryption",
+        "keys"
+      ]
+    },
+    {
+      "id": "secrets-manager",
+      "name": "Secrets Manager",
+      "family": "security",
+      "concept": "secrets",
+      "analogy": "A sealed envelope in the manager's safe that holds the passwords and is changed every month.",
+      "oneLine": "Stores passwords and keys safely and can change them on a schedule.",
+      "latency": {
+        "typicalMs": 20
+      },
+      "throughputRps": 5000,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "keys",
+        "compute-worker"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "password-in-code",
+          "plain": "The password is written in the code and leaks with it.",
+          "fix": "Read it from Secrets Manager when the app starts."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "secrets",
+        "passwords",
+        "credentials"
+      ]
+    },
+    {
+      "id": "waf",
+      "name": "WAF",
+      "family": "security",
+      "concept": "security-wall",
+      "analogy": "A guard at the front door who turns away known troublemakers before they reach the counter.",
+      "oneLine": "A web firewall that blocks bad requests before they reach your app.",
+      "latency": {
+        "typicalMs": 1
+      },
+      "throughputRps": 25000,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "cdn",
+        "api-door",
+        "load-balancer",
+        "realtime-api",
+        "hosting",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "blocks-friends",
+          "plain": "A strict rule blocks real students too.",
+          "fix": "Start rules in count mode and check before blocking."
+        }
+      ],
+      "stage": 1,
+      "aliases": [
+        "web application firewall",
+        "firewall",
+        "security wall"
+      ]
+    },
+    {
+      "id": "shield",
+      "name": "Shield",
+      "family": "security",
+      "concept": "ddos-shield",
+      "analogy": "The flood wall along the river that holds back a sudden rush of water.",
+      "oneLine": "Protects against floods of fake traffic meant to knock your app over.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "edge",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "cdn",
+        "load-balancer",
+        "dns",
+        "internet-door"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "unprotected-origin",
+          "plain": "Attackers skip the wall and hit the server address directly.",
+          "fix": "Only allow traffic that came through CloudFront."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "ddos",
+        "flood protection",
+        "shield standard"
+      ]
+    },
+    {
+      "id": "cloudtrail",
+      "name": "CloudTrail",
+      "family": "security",
+      "concept": "audit-log",
+      "analogy": "The visitors register at reception where everyone signs in with the time.",
+      "oneLine": "Keeps a record of who changed what in your account and when.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "free",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "monitoring",
+        "event-bus"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "log-off",
+          "plain": "The record is switched off, so nobody knows who changed a setting.",
+          "fix": "Keep a trail on in every region."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "audit",
+        "audit log",
+        "history",
+        "trail"
+      ]
+    },
+    {
+      "id": "guardduty",
+      "name": "GuardDuty",
+      "family": "security",
+      "concept": "threat-detection",
+      "analogy": "A night watchman who walks the street and notices when something looks wrong.",
+      "oneLine": "Watches your account for signs of attack and raises an alert.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "per_call",
+      "idleCostScore": 1,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "event-bus",
+        "topic",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "ignored-alerts",
+          "plain": "Alerts arrive but nobody reads them.",
+          "fix": "Send alerts to a topic that emails a person."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "threat detection",
+        "intrusion",
+        "alerts"
+      ]
+    },
+    {
+      "id": "bedrock",
+      "name": "Bedrock",
+      "family": "ai_monitoring",
+      "concept": "ai-model",
+      "analogy": "A very well read tutor you can ask anything, who takes a moment to think before answering.",
+      "oneLine": "Gives your app access to large AI models that read and write text.",
+      "latency": {
+        "typicalMs": 1800
+      },
+      "throughputRps": 10,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "callWeight": 50,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "database",
+        "storage",
+        "compute-worker",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "made-up-answer",
+          "plain": "The model sounds sure but is wrong.",
+          "fix": "Check its answer against your own data and a guardrail."
+        },
+        {
+          "id": "slow-reply",
+          "plain": "Long answers keep the visitor waiting.",
+          "fix": "Cap the answer length and stream the words."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "ai",
+        "llm",
+        "generative ai",
+        "claude",
+        "model"
+      ]
+    },
+    {
+      "id": "bedrock-guardrails",
+      "name": "Bedrock Guardrails",
+      "family": "ai_monitoring",
+      "concept": "ai-guard",
+      "analogy": "A careful class monitor who reads the tutor's answer before it reaches the class.",
+      "oneLine": "Checks what goes into and comes out of an AI model and blocks harmful text.",
+      "latency": {
+        "typicalMs": 200
+      },
+      "throughputRps": 50,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "callWeight": 5,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "ai-model",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "too-strict",
+          "plain": "Safe questions are blocked as unsafe.",
+          "fix": "Tune the filters with real student questions."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "guardrails",
+        "ai safety",
+        "content filter"
+      ]
+    },
+    {
+      "id": "polly",
+      "name": "Polly",
+      "family": "ai_monitoring",
+      "concept": "speech",
+      "analogy": "A newsreader who reads any page aloud in a clear voice.",
+      "oneLine": "Turns text into natural sounding speech.",
+      "latency": {
+        "typicalMs": 300
+      },
+      "throughputRps": 80,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "callWeight": 5,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "repeat-cost",
+          "plain": "The same sentence is turned into speech again and again.",
+          "fix": "Save the audio once and replay it."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "text to speech",
+        "tts",
+        "voice",
+        "speech"
+      ]
+    },
+    {
+      "id": "transcribe",
+      "name": "Transcribe",
+      "family": "ai_monitoring",
+      "concept": "listening",
+      "analogy": "A court stenographer who writes down every spoken word.",
+      "oneLine": "Turns speech into written text.",
+      "latency": {
+        "typicalMs": 1000
+      },
+      "throughputRps": 25,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "callWeight": 10,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "noisy-room",
+          "plain": "Background noise turns words into mistakes.",
+          "fix": "Offer a quiet mode and let the user correct the text."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "speech to text",
+        "stt",
+        "dictation",
+        "transcription"
+      ]
+    },
+    {
+      "id": "rekognition",
+      "name": "Rekognition",
+      "family": "ai_monitoring",
+      "concept": "vision",
+      "analogy": "A sharp eyed shopkeeper who can tell you what is in a photo.",
+      "oneLine": "Finds objects, text and faces in pictures and video.",
+      "latency": {
+        "typicalMs": 500
+      },
+      "throughputRps": 50,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "callWeight": 5,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "wrong-label",
+          "plain": "A picture gets the wrong label.",
+          "fix": "Show how sure the model is and let a person check."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "image recognition",
+        "vision",
+        "computer vision",
+        "photo"
+      ]
+    },
+    {
+      "id": "sagemaker",
+      "name": "SageMaker",
+      "family": "ai_monitoring",
+      "concept": "ml-lab",
+      "analogy": "A workshop with every tool to build and train your own machine from scratch.",
+      "oneLine": "Builds, trains and runs your own machine learning models.",
+      "latency": {
+        "typicalMs": 100
+      },
+      "throughputRps": 200,
+      "costTier": "per_hour",
+      "idleCostScore": 6,
+      "zone": "managed",
+      "asyncOut": false,
+      "multiAz": false,
+      "needsSecret": false,
+      "canConnectTo": [
+        "storage",
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "forgotten-endpoint",
+          "plain": "A test model is left running all month and the bill grows.",
+          "fix": "Stop endpoints you are not using."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "machine learning",
+        "ml",
+        "training",
+        "model hosting"
+      ]
+    },
+    {
+      "id": "cloudwatch",
+      "name": "CloudWatch",
+      "family": "ai_monitoring",
+      "concept": "monitoring",
+      "analogy": "The dashboard in a rickshaw that shows speed and fuel and beeps when something is wrong.",
+      "oneLine": "Collects numbers and logs from your app and raises alarms.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "topic",
+        "event-bus",
+        "compute-worker"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "no-alarm",
+          "plain": "Something breaks at night and nobody hears about it.",
+          "fix": "Set an alarm that sends a message to a person."
+        }
+      ],
+      "stage": 2,
+      "aliases": [
+        "monitoring",
+        "logs",
+        "metrics",
+        "alarms",
+        "dashboard"
+      ]
+    },
+    {
+      "id": "x-ray",
+      "name": "X-Ray",
+      "family": "ai_monitoring",
+      "concept": "tracing",
+      "analogy": "A courier tracking slip that shows every stop a parcel made and how long it waited.",
+      "oneLine": "Follows one request through every part of your app to show where time goes.",
+      "latency": {
+        "typicalMs": 0
+      },
+      "throughputRps": 100000,
+      "costTier": "per_call",
+      "idleCostScore": 0,
+      "zone": "managed",
+      "asyncOut": true,
+      "multiAz": true,
+      "needsSecret": false,
+      "canConnectTo": [
+        "monitoring"
+      ],
+      "blocked": [],
+      "failureModes": [
+        {
+          "id": "no-sampling",
+          "plain": "Tracing every single request costs more than it helps.",
+          "fix": "Trace a small sample of requests."
+        }
+      ],
+      "stage": 3,
+      "aliases": [
+        "tracing",
+        "trace",
+        "xray",
+        "request map"
+      ]
+    }
+  ]
+}

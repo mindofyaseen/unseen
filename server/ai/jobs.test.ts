@@ -189,3 +189,38 @@ describe("the check", () => {
     expect(row).toMatchObject({ status: "extracted", error: null });
   });
 });
+
+describe("geometry from a photo", () => {
+  const triangle = {
+    ...structuredClone(doc),
+    meta: { ...doc.meta, subject: "math.geometry" },
+    elements: [{ id: "abc", type: "polygon", points: [[0, 0], [4, 0], [0, 3]], style: {} }],
+    landmarks: [],
+    params: [],
+  } as unknown as typeof doc;
+
+  it("is never more than low, and a shape only diagram is never high", async () => {
+    Object.assign(row!, { status: "extracted", doc: structuredClone(triangle), models: [QWEN] });
+    const done = await runCheck(ID);
+    expect(done.confidence).toBe("medium");
+    expect(done.doc!.meta.verification.status).toBe("draft");
+    expect(done.doc!.meta.categoryConfidence).toEqual([expect.objectContaining({ category: "geometry", level: "low", suggest: "exact_input" })]);
+    expect(row!.report!.checks.map((c) => c.id)).toContain("geometry.photo");
+    expect(publicJob(row!).doc!.meta.categoryConfidence![0]!.level).toBe("low");
+  });
+
+  it("does not change a graph that was checked well", async () => {
+    extracted();
+    const done = await runCheck(ID);
+    expect(done.confidence).toBe("high");
+    expect(done.doc!.meta.categoryConfidence).toEqual([{ category: "function", level: "high", reason: expect.any(String) }]);
+    expect(row!.report!.checks.map((c) => c.id)).not.toContain("geometry.photo");
+  });
+
+  it("is only judged for photos", async () => {
+    Object.assign(row!, { status: "extracted", doc: { ...structuredClone(triangle), meta: { ...triangle.meta, source: { kind: "manual" } } }, models: [QWEN] });
+    const done = await runCheck(ID);
+    expect(done.confidence).toBe("high");
+    expect(done.doc!.meta.categoryConfidence).toBeUndefined();
+  });
+});

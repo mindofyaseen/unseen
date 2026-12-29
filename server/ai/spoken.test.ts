@@ -94,8 +94,11 @@ describe("checkSpokenText (WA-2)", () => {
 });
 
 describe("every free text of a diagram goes through the filter", () => {
-  /** Strings that hold an id, a fixed word or a key: nothing says them and the tutor does not get them. */
-  const NOT_TEXT = /(^|\.)(schema|id|type|kind|on|from|to|center|component|sound|texture|imageKey|locale|subject|confidence|status|by|at|model|models)$/;
+  /**
+   * Strings that hold an id, a fixed word or a key: nothing says them and the tutor does not get them.
+   * `categoryConfidence.reason` is written by the server after the check and a model cannot set it.
+   */
+  const NOT_TEXT = /(^|\.)(schema|id|type|kind|on|from|to|center|component|sound|texture|imageKey|locale|subject|confidence|status|by|at|model|models)$|^meta\.categoryConfidence\.reason$/;
 
   function paths(schema: Record<string, unknown>, root: Record<string, unknown>, at: string[] = [], depth = 0): string[] {
     if (depth > 12) return [];

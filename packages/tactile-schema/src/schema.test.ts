@@ -106,3 +106,40 @@ describe("json schema", () => {
     expect(JSON.stringify(schema)).toContain("unseen.tactile/v1");
   });
 });
+
+describe("category confidence", () => {
+  const withCategories = (categoryConfidence: unknown) => ({ ...parabola, meta: { ...parabola.meta, categoryConfidence } });
+
+  it("is optional, so older documents stay valid", () => {
+    const r = parseTactileDoc(parabola);
+    expect(r.ok && r.doc.meta.categoryConfidence).toBeUndefined();
+  });
+
+  it("holds one level per kind of content", () => {
+    const list = [
+      { category: "geometry", level: "low", reason: "Shapes from photos are often measured wrong.", suggest: "exact_input" },
+      { category: "function", level: "high", reason: "Same as the whole diagram." },
+    ];
+    const r = parseTactileDoc(withCategories(list));
+    expect(r.ok && r.doc.meta.categoryConfidence).toEqual(list);
+  });
+
+  it("rejects an unknown category, level or suggestion, a missing reason and a category twice", () => {
+    const good = { category: "circuit", level: "medium", reason: "x" };
+    for (const bad of [
+      [{ ...good, category: "music" }],
+      [{ ...good, level: "certain" }],
+      [{ ...good, suggest: "guess" }],
+      [{ category: "circuit", level: "medium" }],
+      [good, good],
+    ]) {
+      expect(parseTactileDoc(withCategories(bad)).ok).toBe(false);
+    }
+  });
+
+  it("appears in the JSON Schema", () => {
+    const text = JSON.stringify(tactileJsonSchema());
+    expect(text).toContain("categoryConfidence");
+    expect(text).toContain("exact_input");
+  });
+});

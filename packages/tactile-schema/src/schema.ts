@@ -223,6 +223,23 @@ export type Task = z.infer<typeof Task>;
 export const Confidence = z.enum(["high", "medium", "low"]);
 export const VerificationStatus = z.enum(["draft", "ai_verified", "teacher_verified"]);
 
+/** The kinds of content a diagram can hold, for per kind confidence. */
+export const ContentCategory = z.enum(["geometry", "function", "circuit", "chart", "other"]);
+export type ContentCategory = z.infer<typeof ContentCategory>;
+
+/**
+ * How sure the pipeline is about one kind of content in the diagram (Module 6.2). Written by the server
+ * after a photo check, never by a model. `suggest` names the next step for a teacher: type the shape
+ * exactly, or check it by hand.
+ */
+export const CategoryConfidence = z.object({
+  category: ContentCategory,
+  level: Confidence,
+  reason: z.string().min(1).max(300),
+  suggest: z.enum(["exact_input", "verify_by_teacher"]).optional(),
+});
+export type CategoryConfidence = z.infer<typeof CategoryConfidence>;
+
 export const Meta = z.object({
   title: z.string().min(1).max(200),
   /** Dotted subject taxonomy, for example "math.functions" or "physics.circuits". */
@@ -235,6 +252,12 @@ export const Meta = z.object({
     })
     .default({ kind: "manual" }),
   confidence: Confidence.default("high"),
+  /** Optional, one entry per kind of content. Older documents have none. */
+  categoryConfidence: z
+    .array(CategoryConfidence)
+    .max(5)
+    .refine((list) => new Set(list.map((c) => c.category)).size === list.length, { message: "each category appears once" })
+    .optional(),
   verification: z
     .object({
       status: VerificationStatus,

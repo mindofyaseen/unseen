@@ -13,6 +13,8 @@ import type { CueKind } from "./sonify";
  * - Direction is meaningful: rising sounds for peaks and good news, falling for minimums and
  *   "try again".
  * - All pitched sounds use C major pentatonic, so they never clash with the musical voice.
+ * - Calm: no sustained buzz, no fast beating, no harsh FM, no long low rumble. The rules live in
+ *   core/v2/neuro/calm.ts and a test checks every sound against them.
  */
 
 export type SoundId =
@@ -108,6 +110,7 @@ export interface SoundSpec {
 
 // C major pentatonic notes used below.
 const N = {
+  E3: 164.81, G3: 196.0,
   C4: 261.63, D4: 293.66, E4: 329.63, G4: 392.0, A4: 440.0,
   C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0,
   C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, A6: 1760.0, C7: 2093.0,
@@ -118,13 +121,15 @@ const bell = (at: number, hz: number, gain = 0.22, decay = 0.9): Layer => ({ kin
 const marimba = (at: number, hz: number, gain = 0.32): Layer => ({ kind: "fm", at, hz, ratio: 4, index: 1.1, decay: 0.35, gain });
 const pluck = (at: number, hz: number, gain = 0.22, decay = 0.25): Layer => ({ kind: "tone", at, hz, wave: "triangle", attack: 0.004, decay, gain });
 const soft = (at: number, hz: number, gain = 0.18, decay = 0.4): Layer => ({ kind: "tone", at, hz, wave: "sine", attack: 0.01, decay, gain });
+const lowTap = (at: number, hz: number, gain = 0.2): Layer => ({ kind: "tone", at, hz, wave: "sine", attack: 0.004, decay: 0.08, gain });
 
 export const SOUND_LIBRARY: Record<SoundId, SoundSpec> = {
   // ---------------------------------------------------------------- explore
   "axis-x": { label: "X-axis click", meaning: "The curve crossed the horizontal axis, where y is zero.", group: "explore", wet: 0.1, layers: [wood(0, 1800), pluck(0, N.G6, 0.08, 0.05)] },
   "axis-y": { label: "Y-axis knock", meaning: "You crossed the vertical axis, where x is zero.", group: "explore", wet: 0.1, layers: [wood(0, 900, 0.6), pluck(0, N.D6, 0.07, 0.05)] },
   grid: { label: "Grid tick", meaning: "You passed a grid line. Count ticks to measure distance.", group: "explore", wet: 0, layers: [{ kind: "noise", at: 0, centerHz: 5000, q: 4, decay: 0.012, gain: 0.18 }] },
-  boundary: { label: "Edge buzz", meaning: "You reached the edge of the diagram.", group: "explore", wet: 0, layers: [{ kind: "tone", at: 0, hz: 110, wave: "sawtooth", attack: 0.005, decay: 0.16, gain: 0.12 }, { kind: "tone", at: 0, hz: 116.5, wave: "sawtooth", attack: 0.005, decay: 0.16, gain: 0.12 }] },
+  // A soft low double tap on wood: a wall you bump into, never a buzz. Same note twice, so it does not beat.
+  boundary: { label: "Edge tap", meaning: "You reached the edge of the diagram.", group: "explore", wet: 0, layers: [wood(0, 320, 0.4), lowTap(0, N.G3), wood(0.11, 320, 0.4), lowTap(0.11, N.G3)] },
   "off-chart": { label: "Off the chart", meaning: "The curve goes above or below what the diagram shows.", group: "explore", wet: 0.2, layers: [{ kind: "noise", at: 0, centerHz: 600, q: 2, decay: 0.25, gain: 0.25, toCenterHz: 2400 }] },
   element: { label: "Next item", meaning: "Focus moved to another curve, shape or component.", group: "explore", wet: 0.25, layers: [pluck(0, N.E5), pluck(0.06, N.A5)] },
   "mode-trace": { label: "Trace mode", meaning: "You now follow a line or curve.", group: "explore", wet: 0.2, layers: [soft(0, N.C5, 0.15, 0.2), soft(0.08, N.G5, 0.15, 0.25)] },
@@ -138,7 +143,7 @@ export const SOUND_LIBRARY: Record<SoundId, SoundSpec> = {
   intercept: { label: "Intercept knock", meaning: "Where the curve meets the vertical axis.", group: "landmarks", wet: 0.3, layers: [marimba(0, N.D5), wood(0.09, 900, 0.4)] },
   intersection: { label: "Crossing chord", meaning: "Two curves cross each other here.", group: "landmarks", wet: 0.5, layers: [bell(0, N.C6, 0.16), bell(0, N.E6, 0.14), bell(0, N.G6, 0.12)] },
   inflection: { label: "Bend shimmer", meaning: "The curve changes how it bends.", group: "landmarks", wet: 0.5, layers: [{ kind: "fm", at: 0, hz: N.A5, ratio: 1.5, index: 3, decay: 0.6, gain: 0.14 }, { kind: "noise", at: 0, centerHz: 7000, q: 6, decay: 0.4, gain: 0.08 }] },
-  node: { label: "Junction blip", meaning: "A junction in a circuit, where wires meet.", group: "landmarks", wet: 0.2, layers: [{ kind: "fm", at: 0, hz: N.A5, ratio: 2, index: 5, decay: 0.12, gain: 0.16 }, { kind: "fm", at: 0.07, hz: N.E6, ratio: 2, index: 5, decay: 0.12, gain: 0.12 }] },
+  node: { label: "Junction blip", meaning: "A junction in a circuit, where wires meet.", group: "landmarks", wet: 0.2, layers: [{ kind: "fm", at: 0, hz: N.A5, ratio: 2, index: 2.5, decay: 0.12, gain: 0.16 }, { kind: "fm", at: 0.07, hz: N.E6, ratio: 2, index: 2.5, decay: 0.12, gain: 0.12 }] },
   corner: { label: "Corner tap", meaning: "A corner of a shape.", group: "landmarks", wet: 0.3, layers: [{ kind: "fm", at: 0, hz: N.G6, ratio: 5.1, index: 1.5, decay: 0.25, gain: 0.18 }] },
   point: { label: "Point bell", meaning: "A marked point of interest.", group: "landmarks", wet: 0.45, layers: [bell(0, N.E6), bell(0.06, N.A6, 0.16)] },
 
@@ -147,7 +152,7 @@ export const SOUND_LIBRARY: Record<SoundId, SoundSpec> = {
   perfect: { label: "Perfect", meaning: "Exactly right.", group: "feedback", wet: 0.5, layers: [bell(0, N.C6, 0.18), bell(0.09, N.E6, 0.18), bell(0.18, N.G6, 0.18), bell(0.27, N.C7, 0.2, 1.4), { kind: "noise", at: 0.27, centerHz: 8000, q: 3, decay: 0.6, gain: 0.05 }] },
   good: { label: "Good", meaning: "Close. Well done.", group: "feedback", wet: 0.4, layers: [marimba(0, N.G5), marimba(0.1, N.C6)] },
   "try-again": { label: "Try again", meaning: "Not quite. You can try again.", group: "feedback", wet: 0.3, layers: [soft(0, N.E5, 0.18, 0.3), soft(0.14, N.C5, 0.18, 0.45)] },
-  error: { label: "Not possible", meaning: "That action is not available here.", group: "feedback", wet: 0.1, layers: [{ kind: "tone", at: 0, hz: 196, wave: "triangle", attack: 0.005, decay: 0.12, gain: 0.2 }, { kind: "tone", at: 0.13, hz: 185, wave: "triangle", attack: 0.005, decay: 0.15, gain: 0.2 }] },
+  error: { label: "Not possible", meaning: "That action is not available here.", group: "feedback", wet: 0.1, layers: [{ kind: "tone", at: 0, hz: N.G3, wave: "triangle", attack: 0.006, decay: 0.12, gain: 0.18 }, { kind: "tone", at: 0.13, hz: N.E3, wave: "triangle", attack: 0.006, decay: 0.15, gain: 0.18 }] },
   confirm: { label: "Confirm", meaning: "Done.", group: "feedback", wet: 0.2, layers: [pluck(0, N.C6, 0.16, 0.12)] },
   help: { label: "Help", meaning: "Help is opening.", group: "feedback", wet: 0.4, layers: [{ kind: "noise", at: 0, centerHz: 800, q: 1.5, decay: 0.3, gain: 0.12, toCenterHz: 4000 }, soft(0.15, N.G5, 0.12, 0.3)] },
 
@@ -158,7 +163,7 @@ export const SOUND_LIBRARY: Record<SoundId, SoundSpec> = {
   countdown: { label: "Countdown", meaning: "The challenge is about to start.", group: "challenge", wet: 0.2, layers: [wood(0, 1400, 0.5), soft(0, N.A5, 0.12, 0.15)] },
   go: { label: "Start chord", meaning: "The challenge has started. The timer is running.", group: "challenge", wet: 0.35, layers: [soft(0, N.C5, 0.18, 0.35), soft(0, N.G5, 0.16, 0.35), soft(0, N.C6, 0.14, 0.4)] },
   warning: { label: "Ten seconds", meaning: "Ten seconds left.", group: "challenge", wet: 0.2, layers: [soft(0, N.A5, 0.2, 0.12), soft(0.18, N.A5, 0.2, 0.12)] },
-  "time-up": { label: "Time up", meaning: "Time is over.", group: "challenge", wet: 0.6, layers: [{ kind: "fm", at: 0, hz: 98, ratio: 1.41, index: 4, decay: 2, gain: 0.3 }] },
+  "time-up": { label: "Time up", meaning: "Time is over.", group: "challenge", wet: 0.6, layers: [soft(0, N.G5, 0.18, 0.6), soft(0.25, N.E5, 0.16, 0.7), soft(0.5, N.C5, 0.16, 1.2), soft(0.5, N.C4, 0.07, 1.2)] },
 
   // ---------------------------------------------------------------- classroom, homework, AI
   join: { label: "Joined", meaning: "You joined the live class.", group: "class", wet: 0.4, layers: [marimba(0, N.C5), marimba(0.1, N.E5), marimba(0.2, N.G5)] },

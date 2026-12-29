@@ -35,3 +35,11 @@ describe("a model never sets layers, line styles or captions", () => {
     expect((out.elements as Record<string, unknown>[])[0]).toEqual({ id: "f", type: "function", expr: "x" });
   });
 });
+
+describe("a model never sets the per kind confidence", () => {
+  it("is not offered in the tool schema and is dropped from an answer", () => {
+    expect(JSON.stringify(toolSchema())).not.toContain("categoryConfidence");
+    const out = normalizeCandidate({ meta: { title: "t", categoryConfidence: [{ category: "geometry", level: "high", reason: "trust me" }] } });
+    expect(out.meta).toEqual({ title: "t" });
+  });
+});

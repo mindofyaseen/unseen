@@ -6,6 +6,7 @@ import { query } from "../db";
 import { ApiError, describe, found, isTemporary } from "../errors";
 import { readImage } from "../media";
 import { budgetAvailable } from "./budget";
+import { categoryConfidence } from "./categories";
 import { combineConfidence, crosscheck, type CrosscheckResult } from "./crosscheck";
 import { extractTactileDoc, type ExtractUsage } from "./extract";
 import { checkSpokenText } from "./spoken";
@@ -222,10 +223,21 @@ async function check(job: JobRow, deadline: number): Promise<JobRow> {
   if (!reviewed) note("warn", "review.missing", "The second model could not look at this photo. A teacher should compare the diagram with it.");
 
   const capped = usedFallback || spoken.dropped.length > 0 || spoken.guardrail === "unchecked";
-  const confidence = combineConfidence(report.confidence, spoken.doc.meta.confidence, review, capped);
+  const combined = combineConfidence(report.confidence, spoken.doc.meta.confidence, review, capped);
+  // Module 6.2: shapes read from a photo are often wrong, so geometry gets its own honest level.
+  // Only for photos: an equation, a template or a person's own drawing is exact.
+  const fromPhoto = spoken.doc.meta.source?.kind === "photo";
+  const kinds = fromPhoto ? categoryConfidence(spoken.doc, combined) : null;
+  const confidence = kinds?.overall ?? combined;
+  if (kinds?.geometry) note("warn", "geometry.photo", kinds.categories.find((c) => c.category === "geometry")!.reason);
   const doc: TactileDoc = {
     ...spoken.doc,
-    meta: { ...spoken.doc.meta, confidence, verification: { status: confidence === "high" ? "ai_verified" : "draft", report: { summary: report.summary } } },
+    meta: {
+      ...spoken.doc.meta,
+      confidence,
+      ...(kinds ? { categoryConfidence: kinds.categories } : {}),
+      verification: { status: confidence === "high" ? "ai_verified" : "draft", report: { summary: report.summary } },
+    },
   };
   return finish(job.id, { doc, report, crosscheck: review, confidence }, usage);
 }

@@ -275,8 +275,10 @@ export function DiagramLab({
   );
   useEffect(() => engine?.setProfile(profile), [engine, profile]);
 
-  // Arrow keys before Start say how to start, instead of silence (the Blind Persona Simulator found
-  // students pressing arrows on a page that never answered).
+  // An arrow key before Start starts exploring, since that is what the learner asked for. The Blind
+  // Persona Simulator found students pressing arrows again and again on a Lab that only told them how
+  // to start. The latest `begin` is kept in a ref so the listener never calls a stale one.
+  const beginRef = useRef<(focus?: boolean) => Promise<void>>(async () => {});
   useEffect(() => {
     if (active || !engine) return;
     let last = 0;
@@ -291,16 +293,16 @@ export function DiagramLab({
         return;
       if (Date.now() - last < 4000) return;
       last = Date.now();
-      engine.say(
-        "The Lab is not started yet. Press Start exploring, then the arrow keys move along the diagram.",
-        "assertive",
-      );
+      e.preventDefault();
+      engine.say("Starting the Lab. The arrow keys now move along the diagram.", "assertive");
+      void beginRef.current(true);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [active, engine]);
 
   /** `focus` is false when it was started by voice: focus stays where the learner is. */
+  beginRef.current = begin;
   async function begin(focus = true) {
     if (!engine) return;
     setOutcome(null);

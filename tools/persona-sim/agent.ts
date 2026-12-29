@@ -145,7 +145,9 @@ export async function runTask(task: SimTask, page: SimPage, model: SimModel, max
     const action = toSimAction(reply.raw);
     messages.push({ role: "assistant", text: JSON.stringify(reply.raw ?? null).slice(0, 400) });
     if (!action) {
-      steps.push({ step, action: null, heard: [], problem: "The model chose an action outside the whitelist." });
+      // The refused input is kept (short) so a report shows what the model tried, not only that it failed.
+      const tried = JSON.stringify(reply.raw ?? null).slice(0, 160);
+      steps.push({ step, action: null, heard: [], problem: `The model chose an action outside the whitelist: ${tried}` });
       obs = { ...obs, heard: ["(That action is not allowed. Use one of the listed actions.)"] };
       continue;
     }
