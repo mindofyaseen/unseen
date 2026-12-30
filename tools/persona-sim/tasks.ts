@@ -66,6 +66,13 @@ export const TASKS: SimTask[] = [
     check: { answer: "sooner|shrink" },
   },
   {
+    id: "desk-working",
+    persona: PERSONAS.nvda,
+    start: "/v2/desk",
+    goal: "Open the sample homework, then in your working add the step 2x + 4 = 10 and the step 2x = 6, and copy your working for WhatsApp.",
+    check: { heard: "Copied" },
+  },
+  {
     id: "v2-lab-layers",
     persona: PERSONAS.newcomer,
     start: "/v2/lab?preset=fixture-parabola",

@@ -112,7 +112,7 @@ export function ReaderClient({ embedded = false }: { embedded?: boolean } = {}) 
     return () => removeEventListener(BRAIN_ACTION_EVENT, onOffer);
   }, [mode]);
   useEffect(() => {
-    if (state.stream) reportBrain({ type: "open_document", id: state.stream.id, kind: "pdf" });
+    if (state.stream) reportBrain({ type: "open_document", id: state.stream.id, kind: "pdf", title: state.stream.title });
   }, [state.stream]);
 
   const stream = state.stream;

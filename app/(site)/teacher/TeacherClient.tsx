@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AccountSection,
@@ -11,6 +12,7 @@ import { HomeworkSection } from "@/components/teacher/HomeworkSection";
 import { LibrarySection } from "@/components/teacher/LibrarySection";
 import { useMyDiagrams } from "@/components/teacher/library";
 import { LiveSection } from "@/components/teacher/LiveSection";
+import { QuickStart } from "@/components/teacher/QuickStart";
 import { StudySection, useClasses } from "@/components/teacher/StudySection";
 import {
   TestsSection,
@@ -46,6 +48,8 @@ export function TeacherClient({ options }: { options: PracticeOptions }) {
   const query = useSearchParams();
   const phone = useMedia("(max-width: 767px)");
   const account = useAccount();
+  // Whether a live class is open, for the five minute guide; LiveSection owns the class itself.
+  const [liveOpen, setLiveOpen] = useState(false);
   const { rows, reload } = useMyDiagrams();
   const classes = useClasses();
   // Back to the last section used in this tab when the address does not name one (Design Plan, "Structure").
@@ -75,6 +79,12 @@ export function TeacherClient({ options }: { options: PracticeOptions }) {
   return (
     <main id="main" className={s.main}>
       <h1 className={s.title}>{PAGES.teacher.title}</h1>
+      <QuickStart
+        account={account}
+        ready={!!ready}
+        liveOpen={liveOpen}
+        go={(next) => go({ section: next })}
+      />
       {account.user === undefined ? (
         <p className={s.lede}>Checking your sign-in.</p>
       ) : !account.user ? (
@@ -139,7 +149,7 @@ export function TeacherClient({ options }: { options: PracticeOptions }) {
               <HomeworkSection account={account} library={rows} />
             </section>
             <section hidden={section !== "live"} aria-label="Live class">
-              <LiveSection library={rows} />
+              <LiveSection library={rows} onOpenChange={setLiveOpen} />
             </section>
             <section hidden={section !== "classes"} aria-label="Study classes">
               <StudySection

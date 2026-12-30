@@ -43,6 +43,15 @@ export const BUILT_IN: readonly Page[] = [
   listed(PAGES.voice, " Natural voices need a connection."),
   listed(PAGES.privacy),
   listed(PAGES.help),
+  listed(PAGES.start),
+  listed(PAGES.demo),
+  listed(PAGES.v2Reader, " The sample and a WhatsApp chat are read on this device; a PDF or a page photo needs a connection."),
+  listed(PAGES.v2Desk, " A WhatsApp chat works offline; a PDF needs a connection."),
+  listed(PAGES.v2Scratchpad),
+  listed(PAGES.v2Cloud),
+  listed(PAGES.v2Track),
+  listed(PAGES.v2TourMaker),
+  listed(PAGES.v2LightsOut),
 ];
 
 /** What needs the internet whatever is saved: the AI, the server and other people. */

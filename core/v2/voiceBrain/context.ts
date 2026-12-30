@@ -66,7 +66,7 @@ export function parseBrainContext(value: unknown): BrainContext | null {
 /** What can happen in a session. Each event changes the context in one known way. */
 export type BrainEvent =
   | { type: "navigate"; page: RouteId }
-  | { type: "open_document"; id: string; kind: DocumentKind }
+  | { type: "open_document"; id: string; kind: DocumentKind; /** For pages beside the reader; the context does not keep it. */ title?: string }
   | { type: "read_position"; blockIndex: number; charOffset: number }
   | { type: "close_document" }
   | { type: "enter_diagram"; id: string; layer?: Layer }

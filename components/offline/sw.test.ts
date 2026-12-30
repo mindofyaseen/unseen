@@ -16,6 +16,15 @@ const PAGES = [
   "/offline",
   "/privacy",
   "/help",
+  "/v2/reader",
+  "/v2/scratchpad",
+  "/v2/cloud",
+  "/v2/cloud/track",
+  "/v2/tour-maker",
+  "/v2/lights-out",
+  "/start",
+  "/demo",
+  "/v2/desk",
 ];
 const uses = (...files: string[]) =>
   files.map((f) => `<script src="/_next/static/${f}"></script>`).join("");

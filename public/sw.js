@@ -18,6 +18,15 @@ const PAGES = [
   "/offline",
   "/privacy",
   "/help",
+  "/v2/reader",
+  "/v2/scratchpad",
+  "/v2/cloud",
+  "/v2/cloud/track",
+  "/v2/tour-maker",
+  "/v2/lights-out",
+  "/start",
+  "/demo",
+  "/v2/desk",
 ];
 /** Kept when asked for, besides those: the lessons. */
 const LESSON = /^\/learn\/[a-z0-9-]+$/;

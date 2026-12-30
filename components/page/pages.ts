@@ -180,6 +180,7 @@ export const PAGES = {
     purpose: "Walk molecules atom by atom by ear, build your own and print them for touch.",
   },
   v2Reader: { href: "/v2/reader", title: "Document reader", hint: "Hear a PDF or a chat, line by line.", purpose: "Hear a PDF, a page photo or a WhatsApp chat sentence by sentence, and explore its diagrams with the Conductor." },
+  v2Desk: { href: "/v2/desk", title: "Homework desk", hint: "Hear homework, solve it, send working.", purpose: "Hear your homework from a WhatsApp chat or a PDF, solve it step by step beside it, then copy your working to send to your teacher." },
   v2Scratchpad: { href: "/v2/scratchpad", title: "Math scratchpad", hint: "Write working, hear any step again.", purpose: "Write math working step by step, hear any step again on one key and check that each step follows." },
   v2Cloud: { href: "/v2/cloud", title: "AWS Playground by Ear", hint: "Learn the cloud by ear.", purpose: "Hear stories about the cloud, build small apps by keyboard, link parts, run them, hear them breathe and ask a mentor for the right part." },
   v2Track: { href: "/v2/cloud/track", title: "Cloud practice track", hint: "Cloud basics by sound, spaced out.", purpose: "Practice cloud basics by sound: spaced questions, a guess before each answer and progress by domain." },

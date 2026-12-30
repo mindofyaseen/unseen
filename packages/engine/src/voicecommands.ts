@@ -38,6 +38,7 @@ export const VOICE_ROUTES = [
   { id: "layers", href: "/v2/lab", label: "Layered lab", words: ["layered lab", "layers", "layer lab"] },
   { id: "chemistry", href: "/v2/chemistry", label: "Chemistry lab", words: ["chemistry lab", "chemistry", "molecules", "molecule"] },
   { id: "reader", href: "/v2/reader", label: "Document reader", words: ["document reader", "open the reader", "read my pdf", "reader"] },
+  { id: "desk", href: "/v2/desk", label: "Homework desk", words: ["homework desk", "open the desk", "desk"] },
   { id: "scratchpad", href: "/v2/scratchpad", label: "Math scratchpad", words: ["math scratchpad", "open scratchpad", "scratchpad"] },
   { id: "cloud", href: "/v2/cloud", label: "AWS Playground by Ear", words: ["aws playground by ear", "cloud playground", "aws playground", "playground", "learn the cloud", "cloud"] },
   { id: "track", href: "/v2/cloud/track", label: "Cloud practice track", words: ["cloud practice track", "cloud practice", "practice track", "career track"] },

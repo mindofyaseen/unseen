@@ -65,13 +65,15 @@ interface Card {
 /** What the class sees, and since when. */
 const sharedNow = (title: string) => ({ title, at: Date.now() });
 
-export function LiveSection({ library }: { library: DiagramRow[] | null }) {
+export function LiveSection({ library, onOpenChange }: { library: DiagramRow[] | null; onOpenChange?: (open: boolean) => void }) {
   const { regions, say } = useSpeaker();
   const [source, setSource] = useState(`preset:${firstWithValues.doc.id}`);
   const [room, setRoom] = useState<{
     code: string;
     snapshot: ClassSnapshot;
   } | null>(null);
+  const isOpen = room !== null;
+  useEffect(() => onOpenChange?.(isOpen), [isOpen, onOpenChange]);
   const [shared, setShared] = useState<{ title: string; at: number } | null>(
     null,
   );

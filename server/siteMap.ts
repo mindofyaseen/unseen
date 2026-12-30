@@ -80,6 +80,7 @@ export const STEPS: Record<PageId, string[]> = {
   ],
   v2Chemistry: ["Open a molecule to walk it atom by atom. Each element has its own sound.", "To build one, type the atoms and the bonds by number, then check and build."],
   v2Reader: ["Open a PDF, a page photo or a WhatsApp chat. Space reads and pauses, N and P move by block, S repeats and D goes to the next diagram.", "At a diagram the Conductor guides you, then brings you back to the same sentence."],
+  v2Desk: ["Open the homework on the left. F6 moves between the homework and your working.", "Add each step, then Copy for WhatsApp sends your working as text."],
   v2Scratchpad: ["Type or say a step and press Add. Each step is checked against the one before it.", "Alt 1 to Alt 9 read a step again, Alt 0 reads them all."],
   v2Cloud: ["Level 0 is four short stories. Then build small apps by keyboard, link the parts and run them.", "Press Play my plan to hear it breathe; ask the mentor when you are stuck."],
   v2Track: ["Start a session for five questions. Make your guess, then hear why. Questions you miss come back sooner.", "Practice only: it does not certify anyone."],
