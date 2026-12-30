@@ -25,7 +25,7 @@ export type SimAction =
   | { kind: "giveUp"; reason: string };
 
 export const SIM_KEYS = [
-  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Enter", "Space", "Escape", "Tab", "Shift+Tab",
+  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Enter", "Space", "Escape", "Tab", "Shift+Tab", "F6", "Shift+F6",
   "l", "L", "k", "K", "d", "D", "w", "W", "t", "T", "n", "N", "p", "P", "r", "R", "h", "H", "?", "1", "2", "3", "4", "5",
 ] as const;
 
