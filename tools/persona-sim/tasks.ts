@@ -49,7 +49,7 @@ export const TASKS: SimTask[] = [
     persona: PERSONAS.nvda,
     start: "/v2/reader",
     goal: "Open the built in sample document and read it. What is the lowest or highest point of a parabola called? Answer with the word.",
-    check: { answer: String.raw`vertex` },
+    check: { answer: String.raw`\bvertex\b` },
   },
   {
     id: "v2-lights-out-reading",
