@@ -81,6 +81,14 @@ export function Desk() {
     return () => removeEventListener("keydown", onKey);
   }, [say]);
 
+  // A screen reader user who goes straight into the homework never hears the intro, so the way to the
+  // working is said once when a homework opens, after the reader's own first words.
+  useEffect(() => {
+    if (homework.id === NONE.id) return;
+    const t = window.setTimeout(() => say("Tip: F6 takes you to your working, and back."), 2500);
+    return () => window.clearTimeout(t);
+  }, [homework.id, say]);
+
   const storageKey = `unseen.desk.${homework.id}`;
   const pad = useScratchpad(storageKey);
 
