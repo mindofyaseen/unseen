@@ -32,7 +32,7 @@ Screen readers cannot read visual diagrams, and tactile Braille embossers are co
 
 ## Craft and execution
 
-- TypeScript monorepo: `@unseen/tactile-schema`, `@unseen/engine`, `@unseen/braille` and `@unseen/relief`, with 1693 unit tests across the repo (2026-12-29).
+- TypeScript monorepo: `@unseen/tactile-schema`, `@unseen/engine`, `@unseen/braille` and `@unseen/relief`, with 1702 unit tests across the repo (2026-12-30).
 - Postgres with row level security on every table, Better Auth, and server-side grading so scores cannot be forged.
 - Live end to end checks on the deployed app, measured latency with `Server-Timing`, and a full Well-Architected review (2026-12-29) whose code fixes are in.
 - Audio carries every feature alone; everything works with the keyboard and a screen reader.
