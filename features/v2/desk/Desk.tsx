@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { BRAIN_ACTION_EVENT, type BrainOffer } from "@/components/speak/actions";
 import { BRAIN_EVENT } from "@/components/speak/brain";
 import { checkStep } from "@/core/v2/scratchpad";
 import { ReaderClient } from "../reader/ReaderClient";
@@ -89,6 +90,14 @@ export function Desk() {
     return () => window.clearTimeout(t);
   }, [homework.id, say]);
 
+  // Two voices at once cannot be followed: moving into the working pauses the reading. The reader
+  // takes the same pause the voice brain offers; Space in the homework goes on from the same place.
+  const pauseReading = (e: React.FocusEvent<HTMLElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    const offer: BrainOffer = { action: { kind: "reader", op: "pause_reading" }, take: () => undefined };
+    dispatchEvent(new CustomEvent(BRAIN_ACTION_EVENT, { detail: offer, cancelable: true }));
+  };
+
   const storageKey = `unseen.desk.${homework.id}`;
   const pad = useScratchpad(storageKey);
 
@@ -138,7 +147,7 @@ export function Desk() {
         </h2>
         <ReaderClient embedded />
       </section>
-      <section aria-labelledby="desk-working" ref={workingSection}>
+      <section aria-labelledby="desk-working" ref={workingSection} onFocus={pauseReading}>
         <h2 id="desk-working" ref={working} tabIndex={-1}>
           My working
         </h2>
