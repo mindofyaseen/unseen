@@ -30,10 +30,16 @@ export function playwrightSimPage(page: Page): SimPage {
       await page.waitForLoadState("domcontentloaded");
       // Give announcements a moment to land, as a listener would.
       await page.waitForTimeout(700);
-      const heard = await page.evaluate(() => {
-        const w = window as unknown as { __heard?: string[] };
-        const out = w.__heard ? w.__heard.splice(0) : [];
-        return out;
+      const take = () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __heard?: string[] };
+          return w.__heard ? w.__heard.splice(0) : [];
+        });
+      // A link or a filter may navigate while we listen: wait for the new page and listen again.
+      const heard = await take().catch(async () => {
+        await page.waitForLoadState("domcontentloaded");
+        await page.waitForTimeout(700);
+        return take().catch(() => [] as string[]);
       });
       // A screen reader reads the control that gets focus, so a focus change is heard too.
       const focus = await page
