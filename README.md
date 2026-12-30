@@ -27,14 +27,14 @@ Screen readers cannot read visual diagrams, and tactile Braille embossers are co
 - **Hearing a graph:** pitch is height, the left and right ears are position, and distinct sounds mark peaks, zeros and crossings. Landmarks are computed from the math, not guessed.
 - **Photo to Tactile:** a vision model reads a textbook photo into Tactile JSON, a second model checks it blind, and the app shows an honest confidence.
 - **Equation to Tactile:** exact, verified diagrams with no AI at all.
-- **Touch copies:** our own UEB and Nemeth Braille translator and one millimetre layout shared by swell paper, embosser PDF and a 3D printable STL ([ADR-018](docs/DECISIONS.md), [ADR-019](docs/DECISIONS.md)).
+- **Touch copies:** our own UEB and Nemeth Braille translator and one millimetre layout shared by swell paper, embosser PDF and a 3D printable STL (decision records ADR-018 and ADR-019).
 - **Live Inclusive Classroom:** the teacher moves a graph and every blind student hears it change, over AWS AppSync Events with a server-side channel lock.
 
 ## Craft and execution
 
 - TypeScript monorepo: `@unseen/tactile-schema`, `@unseen/engine`, `@unseen/braille` and `@unseen/relief`, with 1693 unit tests across the repo (2026-12-29).
 - Postgres with row level security on every table, Better Auth, and server-side grading so scores cannot be forged.
-- Live end to end checks on the deployed app, measured latency with `Server-Timing`, and Well-Architected reviews at every milestone ([docs/WELL_ARCHITECTED.md](docs/WELL_ARCHITECTED.md)).
+- Live end to end checks on the deployed app, measured latency with `Server-Timing`, and a full Well-Architected review (2026-12-29) whose code fixes are in.
 - Audio carries every feature alone; everything works with the keyboard and a screen reader.
 
 ## Usefulness and impact
@@ -47,7 +47,7 @@ The Blindfold Challenge lets any sighted visitor feel the problem in one minute:
 
 ## Built with the AWS Agent Toolkit
 
-The coding agents that built Unseen loaded the matching AWS Agent Toolkit skill before any AWS work: `aws-amplify` for hosting, Postgres and secrets, `amazon-bedrock` for model calls, `aws-serverless` for scheduled and event work and `aws-well-architected-review` for reviews at each milestone. Commands and limits came from those skills, not from guesses. Three examples in this repo:
+The coding agents that built Unseen loaded the matching AWS Agent Toolkit skill before any AWS work: `aws-amplify` for hosting, Postgres and secrets, `amazon-bedrock` for model calls, `aws-serverless` for scheduled and event work and `aws-well-architected-review` for the architecture review. Commands and limits came from those skills, not from guesses. Three examples in this repo:
 
 - **The rule itself.** [CLAUDE.md](CLAUDE.md) tells every agent to "Load the matching Agent Toolkit skill before AWS work" and never to mix Amplify Gen 2 and Gen 3 commands.
 - **Infrastructure as code.** [infra/environment.yaml](infra/environment.yaml) defines the per environment media bucket, the AppSync Events API and its class namespace and the Amplify environment role. [infra/ops.yaml](infra/ops.yaml) adds the budget, CloudWatch alarms and the SNS alert topic.
@@ -55,14 +55,7 @@ The coding agents that built Unseen loaded the matching AWS Agent Toolkit skill 
 
 ## Docs
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Tactile JSON schema](docs/TACTILE_SCHEMA.md)
-- [Decision log](docs/DECISIONS.md)
-- [Features and roadmap](docs/FEATURES.md)
-- [Frontend handoff](docs/API_HANDOFF.md)
-- [Hackathon submission checklist](docs/SUBMISSION.md)
-- [Demo script](docs/launch/DEMO_SCRIPT.md), [article draft](docs/launch/ARTICLE_DRAFT.md) and [user session kit](docs/launch/SESSION_KIT.md)
-- [Product master plan (PDF)](docs/product/unseen-product-master-plan.pdf)
+The design docs (architecture, the Tactile JSON schema, the decision log, the feature list, the frontend handoff and the launch kit) are kept in a private folder while the hackathon runs. The code is the public source of truth: `packages/tactile-schema` holds the schema, `server/` the backend and `infra/` the CloudFormation.
 
 ## License
 

@@ -27,11 +27,16 @@ function subscribeDone(f: () => void) {
   };
 }
 
-/** S skips a stop, except while typing or inside an embedded tool that has its own keys. */
-const skipKey = (e: globalThis.KeyboardEvent) => {
+/**
+ * N goes to the next stop, B back and S skips, except while typing or inside an embedded tool that has
+ * its own keys. The persona simulator showed a screen reader user tries N first.
+ */
+const KEYS: Record<string, DemoAction["type"]> = { n: "next", b: "back", s: "skip" };
+const demoKey = (e: globalThis.KeyboardEvent): DemoAction["type"] | null => {
   const t = e.target as HTMLElement;
-  return (e.key === "s" || e.key === "S") && !e.ctrlKey && !e.altKey && !e.metaKey &&
-    !t.closest("input, textarea, select, [contenteditable=true], [data-demo-keys]");
+  if (e.ctrlKey || e.altKey || e.metaKey) return null;
+  if (t.closest("input, textarea, select, [contenteditable=true], [data-demo-keys]")) return null;
+  return KEYS[e.key.toLowerCase()] ?? null;
 };
 
 /** The judges' path: six short stops in about three minutes, each one can be skipped. */
@@ -77,9 +82,10 @@ export function DemoPath() {
   useEffect(() => {
     if (showDone) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (!skipKey(e)) return;
+      const type = demoKey(e);
+      if (!type) return;
       e.preventDefault();
-      goRef.current({ type: "skip" });
+      goRef.current({ type } as DemoAction);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -89,7 +95,7 @@ export function DemoPath() {
   return (
     <main id="main" className={s.page}>
       <h1>Three minute demo</h1>
-      <p>The same path as the demo video: six short stops. Sound helps, but every stop also shows its words, so it works without headphones.</p>
+      <p>The same path as the demo video: six short stops. Sound helps, but every stop also shows its words, so it works without headphones. Keys: N for the next stop, B to go back and S to skip, or use the buttons under each stop.</p>
       <p aria-live="polite" role="status" className={s.sr}>{said}</p>
       {speaker.regions}
       {showDone ? (

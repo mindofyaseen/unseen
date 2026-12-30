@@ -77,4 +77,13 @@ test.describe("demo path", () => {
     await expect(stopHeading(page, "Hear a cloud plan breathe")).toBeFocused();
     expect(errors).toEqual([]);
   });
+
+  test("N and B move between stops, as a screen reader user tries first", async ({ page }) => {
+    await page.goto("/demo");
+    await stopHeading(page, "Lights out").focus();
+    await page.keyboard.press("n");
+    await expect(said(page)).toHaveText("Step 2 of 6: A document by ear.");
+    await page.keyboard.press("b");
+    await expect(said(page)).toHaveText("Step 1 of 6: Lights out.");
+  });
 });
