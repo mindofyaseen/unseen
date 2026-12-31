@@ -69,8 +69,8 @@ export const TASKS: SimTask[] = [
     id: "studio-mission",
     persona: PERSONAS.nvda,
     start: "/v2/cloud/studio",
-    goal: "Choose the school audio library mission, then ask the coach why one part is in your plan.",
-    check: { heard: "audio library" },
+    goal: "Choose the school audio library mission, then ask the coach why the worker part is in your plan, and answer with what the coach told you.",
+    check: { heard: "audio library", answer: String.raw`work|request|code|run|answer|lesson|record|file` },
   },
   {
     id: "desk-working",

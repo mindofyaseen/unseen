@@ -159,7 +159,8 @@ export async function askCoach(input: { graph: Graph; question: string; history:
   const answer = text(res.input.answer, 600);
   const meta = { modelId: res.modelId, costMicros: res.costMicros };
   const checked = answer ? await guardOutput(answer, "coach_output", { groundingSource: `${facts}\n${mission?.story ?? ""}`, query: plainQuestion(question, input.graph), deadline }) : null;
-  if (!checked || checked.blocked) return { answer: NOT_SURE, outcome: "not_grounded", ...meta };
+  // With a mission open, the ladder's own hint is true and gives nothing away, so it stands in for a refused answer.
+  if (!checked || checked.blocked) return { answer: mission && rung ? hintFor(mission.hints, rung) : NOT_SURE, outcome: "not_grounded", ...meta };
   if (mission && rung && rung < 3) {
     const lower = checked.text.toLowerCase();
     if (secretWords(input.missionId, input.graph).some((w) => lower.includes(w.toLowerCase()))) {

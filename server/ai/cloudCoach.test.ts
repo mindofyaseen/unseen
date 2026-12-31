@@ -141,3 +141,12 @@ describe("plainQuestion", () => {
     expect(plainQuestion("Hello", mission.plan)).toBe("Hello");
   });
 });
+
+describe("askCoach with a hint level", () => {
+  it("says the mission's hint when the answer is not grounded", async () => {
+    converse.mockResolvedValue(reply({ answer: "Something." }));
+    guardOut.mockResolvedValue({ intervened: true, blocked: true, text: "", reasons: ["grounding"] });
+    const r = await askCoach({ graph: mission.plan, question: "What is missing?", history: [], missionId: mission.id, rung: 2, deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "not_grounded", answer: mission.hints[1] });
+  });
+});
