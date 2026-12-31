@@ -10,6 +10,7 @@ const STOPS = [
   { href: "/challenge", title: "Blindfold challenge", say: "Find the top of a hidden curve by sound alone, then see how close you came." },
   { href: "/v2/chemistry", title: "Chemistry lab", say: "Walk water or ethanol atom by atom; each element has its own sound." },
   { href: "/v2/lab?preset=fixture-parabola", title: "Make it touchable", say: "Press E for a watertight 3D print, swell paper, a slate guide or a glue stencil." },
+  { href: "/v2/cloud/studio", title: "Cloud studio", say: "Choose a mission or tell the AI coach your own idea, then find the missing part and take a challenge." },
   { href: "/v2/kit", title: "Teacher kit", say: "One ZIP of touch files for a whole subject." },
   { href: "/v2/tlx", title: "Measure the workload", say: "The NASA-TLX recorder, with no personal data." },
   { href: "/v2/costs", title: "What it costs", say: "Every number with its source; study numbers stay pending until recorded." },

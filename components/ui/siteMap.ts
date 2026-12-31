@@ -10,7 +10,7 @@ export interface Group {
 }
 
 export const GROUPS: readonly Group[] = [
-  { main: PAGES.explore, more: [PAGES.v2Lab, PAGES.surface, PAGES.v2Chemistry, PAGES.v2Cloud, PAGES.v2TourMaker, PAGES.library] },
+  { main: PAGES.explore, more: [PAGES.v2Lab, PAGES.surface, PAGES.v2Chemistry, PAGES.v2Cloud, PAGES.v2Studio, PAGES.v2TourMaker, PAGES.library] },
   { main: PAGES.equation, more: [PAGES.photo, PAGES.pageLesson, PAGES.book, PAGES.v2Reader, PAGES.v2Desk, PAGES.v2Scratchpad] },
   { main: PAGES.learn, more: [PAGES.challenge, PAGES.v2Syllabus, PAGES.v2Offline, PAGES.v2Track] },
   { main: PAGES.join, more: [PAGES.studyClass, PAGES.homework] },

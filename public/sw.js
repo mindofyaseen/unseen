@@ -27,6 +27,7 @@ const PAGES = [
   "/start",
   "/demo",
   "/v2/desk",
+  "/v2/cloud/studio",
 ];
 /** Kept when asked for, besides those: the lessons. */
 const LESSON = /^\/learn\/[a-z0-9-]+$/;

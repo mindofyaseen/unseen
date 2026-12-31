@@ -29,7 +29,7 @@ describe("assistant and voice replies in Urdu (ADR-062)", () => {
 
   it("names every page in Urdu when opening it", () => {
     // Pages added since 2026-12-28 have no Urdu name until a native speaker reviews one; they keep the English name.
-    const englishForNow = new Set(["Help", "Accessibility", "Terms of use", "Layered lab", "Chemistry lab", "Syllabus", "Offline tours of a level", "Classroom tools", "Teacher kit", "Check a shared diagram", "Workload recorder", "What it costs", "Site tour", "Document reader", "Math scratchpad", "AWS Playground by Ear", "Lights Out", "Cloud practice track", "Tour maker", "Start here", "Three minute demo", "Homework desk"]);
+    const englishForNow = new Set(["Help", "Accessibility", "Terms of use", "Layered lab", "Chemistry lab", "Syllabus", "Offline tours of a level", "Classroom tools", "Teacher kit", "Check a shared diagram", "Workload recorder", "What it costs", "Site tour", "Document reader", "Math scratchpad", "AWS Playground by Ear", "Lights Out", "Cloud practice track", "Tour maker", "Start here", "Three minute demo", "Homework desk", "Cloud studio"]);
     for (const r of VOICE_ROUTES) {
       const name = englishForNow.has(r.label) ? r.label : URDU_PAGE_NAMES[r.label];
       expect(name, r.label).toBeDefined();

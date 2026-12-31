@@ -83,7 +83,7 @@ describe("enforce", () => {
   });
 
   it("keeps money, storage and class codes in the database", () => {
-    const shared = ["aiJob", "upload", "tutorQuestion", "assistant", "tourRequest", "pollyDaily", "classJoin", "studyJoin", "submission", "challengeRun"] as const;
+    const shared = ["aiJob", "upload", "tutorQuestion", "cloudCoach", "assistant", "tourRequest", "pollyDaily", "classJoin", "studyJoin", "submission", "challengeRun"] as const;
     for (const name of shared) expect(LIMITS[name], name).not.toHaveProperty("inMemory");
   });
 

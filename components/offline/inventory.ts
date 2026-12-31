@@ -50,6 +50,7 @@ export const BUILT_IN: readonly Page[] = [
   listed(PAGES.v2Scratchpad),
   listed(PAGES.v2Cloud),
   listed(PAGES.v2Track),
+  listed(PAGES.v2Studio, " Missions, building, hints and challenges work offline; the AI coach needs a connection."),
   listed(PAGES.v2TourMaker),
   listed(PAGES.v2LightsOut),
 ];

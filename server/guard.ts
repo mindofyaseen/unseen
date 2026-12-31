@@ -54,6 +54,8 @@ export const LIMITS = {
   fixedSpeech: { bucket: "fixed_speech", max: 1200, windowSec: 3600, inMemory: true },
   /** AI Tutor questions per network per hour. Paid Bedrock and guardrail calls; a class shares one network. */
   tutorQuestion: { bucket: "tutor_question", max: 300, windowSec: 3600 },
+  /** Cloud studio coach turns per network per hour: paid Bedrock and guardrail calls; a class shares one network. */
+  cloudCoach: { bucket: "cloud_coach", max: 300, windowSec: 3600 },
   /** Assistant turns per network per hour (ADR-028). Simple commands cost nothing; others make one or two model calls. */
   assistant: { bucket: "assistant", max: 600, windowSec: 3600 },
   /** Touch copy download beacons per network per hour (Impact Dashboard counts). */

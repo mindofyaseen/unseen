@@ -46,6 +46,7 @@ export function FeedbackForm() {
           <option value="/v2/chemistry">Chemistry lab</option>
           <option value="/v2/reader">Document reader</option>
           <option value="/v2/desk">Homework desk</option>
+          <option value="/v2/cloud/studio">Cloud studio</option>
           <option value="/v2/scratchpad">Math scratchpad</option>
           <option value="/v2/cloud">AWS Playground by Ear</option>
           <option value="/v2/lights-out">Lights Out</option>

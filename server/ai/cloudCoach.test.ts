@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("../db", () => ({ query: vi.fn() }));
+
+const converse = vi.fn();
+vi.mock("./converse", () => ({ converseWithFallback: (o: unknown) => converse(o) }));
+const guardIn = vi.fn();
+const guardOut = vi.fn();
+vi.mock("./guardrail", async (orig) => ({ ...(await orig<typeof import("./guardrail")>()), guardInput: (...a: unknown[]) => guardIn(...a), guardOutput: (...a: unknown[]) => guardOut(...a) }));
+
+const { askCoach, buildByWords, explainFix, ideaToPlan, teachBack } = await import("./cloudCoach");
+const { MISSIONS, holeOut, RUBRIC, rubricFor } = await import("@/core/v2/cloud/coach");
+const { validateGraph } = await import("@/core/v2/cloud/graph");
+
+const pass = (text: string) => ({ intervened: false, blocked: false, text, reasons: [] });
+const reply = (input: Record<string, unknown>) => ({
+  modelId: "us.amazon.nova-2-lite-v1:0",
+  chainIndex: 0,
+  costMicros: 40,
+  response: { output: { message: { role: "assistant", content: [{ toolUse: { name: "reply", toolUseId: "t", input } }] } } },
+});
+const deadline = () => Date.now() + 20_000;
+const mission = MISSIONS[0]!;
+
+beforeEach(() => {
+  converse.mockReset();
+  guardIn.mockReset().mockImplementation(async (t: string) => pass(t));
+  guardOut.mockReset().mockImplementation(async (t: string) => pass(t));
+});
+
+describe("askCoach", () => {
+  it("answers from the plan and sets maxTokens", async () => {
+    converse.mockResolvedValue(reply({ answer: "The kitchen does the work." }));
+    const r = await askCoach({ graph: mission.plan, question: "What does this part do?", history: [], deadline: deadline() });
+    expect(r).toMatchObject({ answer: "The kitchen does the work.", outcome: "answered" });
+    const req = (converse.mock.calls[0]![0] as { build: (m: string) => { inferenceConfig: { maxTokens: number } } }).build("m");
+    expect(req.inferenceConfig.maxTokens).toBe(600);
+  });
+
+  it("refuses words the guardrail blocks, with no model call", async () => {
+    guardIn.mockResolvedValue({ intervened: true, blocked: true, text: "I cannot help with that.", reasons: [] });
+    const r = await askCoach({ graph: mission.plan, question: "bad", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("blocked_input");
+    expect(converse).not.toHaveBeenCalled();
+  });
+
+  it("says it is not sure when the answer is not grounded", async () => {
+    converse.mockResolvedValue(reply({ answer: "Made up." }));
+    guardOut.mockResolvedValue({ intervened: true, blocked: true, text: "", reasons: ["grounding"] });
+    const r = await askCoach({ graph: mission.plan, question: "Why?", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("not_grounded");
+  });
+
+  it("below hint level 3 replaces an answer that names the missing part with the mission's hint", async () => {
+    const { half, removed } = holeOut(mission.plan, mission.holes);
+    const name = removed[0]!.service!;
+    converse.mockResolvedValue(reply({ answer: `Add ${name} here.` }));
+    const r = await askCoach({ graph: half, question: "What is missing?", history: [], missionId: mission.id, rung: 1, deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "withheld", answer: mission.hints[0] });
+  });
+});
+
+describe("ideaToPlan", () => {
+  it("a mission needs no model and leaves its holes", async () => {
+    const r = await ideaToPlan({ missionId: mission.id, deadline: deadline() });
+    expect(converse).not.toHaveBeenCalled();
+    expect(r.from).toBe("mission");
+    expect(r.half.nodes.length).toBeLessThan(r.full.nodes.length);
+    expect(r.missing.length).toBeGreaterThan(0);
+  });
+
+  it("keeps a valid plan from the model and holes it", async () => {
+    converse.mockResolvedValue(reply({ title: "My plan", nodes: mission.plan.nodes, edges: mission.plan.edges }));
+    const r = await ideaToPlan({ idea: "a library of recorded lessons", deadline: deadline() });
+    expect(r.from).toBe("ai");
+    expect(validateGraph(r.full).ok).toBe(true);
+    expect(validateGraph(r.half).ok).toBe(true);
+  });
+
+  it("tries one repair, then uses the nearest mission and says so", async () => {
+    converse.mockResolvedValue(reply({ title: "x", nodes: [{ id: "a", service: "no-such-service" }], edges: [] }));
+    const r = await ideaToPlan({ idea: "a shop that takes orders", deadline: deadline() });
+    expect(converse).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ from: "mission", outcome: "fallback" });
+    expect(r.said).toContain("nearest mission");
+  });
+});
+
+describe("buildByWords", () => {
+  it("applies the steps the playground allows and gives a reason for the rest", async () => {
+    converse.mockResolvedValue(reply({ ops: [{ op: "add", service: "no-such-service" }, { op: "rename", id: mission.plan.nodes[0]!.id, label: "Students" }] }));
+    const r = await buildByWords({ graph: mission.plan, words: "add a thing and call the visitor students", deadline: deadline() });
+    expect(r.refused).toHaveLength(1);
+    expect(r.done).toHaveLength(1);
+    expect(r.said.length).toBeGreaterThan(0);
+  });
+
+  it("with no steps, it says how to ask", async () => {
+    converse.mockResolvedValue(reply({ ops: [] }));
+    const r = await buildByWords({ graph: mission.plan, words: "hello", deadline: deadline() });
+    expect(r.graph).toEqual(mission.plan);
+    expect(r.said).toMatch(/add a cache/i);
+  });
+});
+
+describe("explainFix", () => {
+  it("the verdict comes from the playground even when the model fails", async () => {
+    converse.mockRejectedValue(new Error("down"));
+    const r = await explainFix({ before: mission.plan, after: mission.plan, deadline: deadline() });
+    expect(r.outcome).toBe("fallback");
+    expect(r.verdict.fixed).toBe(false);
+  });
+});
+
+describe("teachBack", () => {
+  it("keeps only point ids from the rubric", async () => {
+    const key = rubricFor("cache" as never)!;
+    const ids = RUBRIC[key].points.map((p) => p.id);
+    converse.mockResolvedValue(reply({ points: [ids[0], "made-up"], answer: "Good start." }));
+    const r = await teachBack({ concept: "cache" as never, words: "it keeps answers close", deadline: deadline() });
+    expect(r.shown).toEqual([ids[0]]);
+    expect(r.missing).toHaveLength(ids.length - 1);
+  });
+});
+
+describe("salvage", () => {
+  it("drops unknown parts and refused links but keeps a plan with a visitor", async () => {
+    const { salvage } = await import("./cloudCoach");
+    const plan = { nodes: [...mission.plan.nodes, { id: "ghost", service: "no-such-service" }], edges: [...mission.plan.edges, { from: "ghost", to: mission.plan.nodes[0]!.id }] };
+    expect(validateGraph(salvage(plan)).ok).toBe(true);
+    expect(validateGraph(salvage({ nodes: [{ id: "a", service: "lambda" }], edges: [] })).ok).toBe(false);
+  });
+});
+
+describe("plainQuestion", () => {
+  it("adds the real name of a part named by its plan id", async () => {
+    const { plainQuestion } = await import("./cloudCoach");
+    const n = mission.plan.nodes.find((x) => x.service)!;
+    expect(plainQuestion(`Why is the ${n.id} here?`, mission.plan)).toContain(" is ");
+    expect(plainQuestion("Hello", mission.plan)).toBe("Hello");
+  });
+});

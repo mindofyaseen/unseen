@@ -3,7 +3,7 @@ import { axeProblems, pageErrors, tooWide } from "./helpers";
 
 /** Unseen 2.0 standalone pages (item 5.5): axe, width and a keyboard only journey. */
 test.describe("Unseen 2.0 pages", () => {
-  for (const path of ["/v2/lab", "/v2/lab?molecule=chem-water", "/v2/chemistry", "/v2/tlx", "/v2/kit", "/v2/costs", "/v2/syllabus", "/v2/tour", "/v2/check", "/v2/class", "/v2/offline", "/v2/reader", "/v2/scratchpad", "/v2/cloud", "/v2/lights-out", "/v2/cloud/track", "/v2/tour-maker", "/demo", "/v2/desk"]) {
+  for (const path of ["/v2/lab", "/v2/lab?molecule=chem-water", "/v2/chemistry", "/v2/tlx", "/v2/kit", "/v2/costs", "/v2/syllabus", "/v2/tour", "/v2/check", "/v2/class", "/v2/offline", "/v2/reader", "/v2/scratchpad", "/v2/cloud", "/v2/lights-out", "/v2/cloud/track", "/v2/tour-maker", "/demo", "/v2/desk", "/v2/cloud/studio"]) {
     test(`${path} passes axe and fits a phone`, async ({ page }) => {
       const errors = pageErrors(page);
       await page.goto(path);

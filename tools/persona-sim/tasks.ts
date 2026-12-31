@@ -66,6 +66,13 @@ export const TASKS: SimTask[] = [
     check: { answer: "sooner|shrink" },
   },
   {
+    id: "studio-mission",
+    persona: PERSONAS.nvda,
+    start: "/v2/cloud/studio",
+    goal: "Choose the school audio library mission, then ask the coach why one part is in your plan.",
+    check: { heard: "audio library" },
+  },
+  {
     id: "desk-working",
     persona: PERSONAS.nvda,
     start: "/v2/desk",

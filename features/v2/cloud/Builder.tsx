@@ -11,7 +11,8 @@ import type { PanelProps } from "./useCloud";
 const label = (g: CloudGraph, n: CloudNode) => (g.nodes.filter((m) => partName(m) === partName(n)).length > 1 ? `${partName(n)}, ${n.id}` : partName(n));
 
 /** Level 1: guided builds. Find a part, add it, link parts and hear the plan run. */
-export function Builder(props: PanelProps) {
+/** `heading` replaces the level's own heading where the builder sits inside another page's section. */
+export function Builder(props: PanelProps & { heading?: string }) {
   const { graph, setGraph, say, progress, setProgress } = props;
   const [pick, setPick] = useState(0);
   const [query, setQuery] = useState("");
@@ -66,7 +67,7 @@ export function Builder(props: PanelProps) {
 
   return (
     <div>
-      <h2>Level 1: First Live Build</h2>
+      {props.heading === undefined ? <h2>Level 1: First Live Build</h2> : props.heading ? <h3>{props.heading}</h3> : null}
       <label htmlFor="cloud-build">Build</label>
       <select id="cloud-build" className={s.field} value={pick} onChange={(e) => choose(Number(e.target.value))}>
         {BUILDS.map((b, i) => (

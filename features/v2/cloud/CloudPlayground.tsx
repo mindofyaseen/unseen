@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useRef, type KeyboardEvent } from "react";
 import { isUnlocked, LEVELS, type Level } from "@/core/v2/cloud";
@@ -40,6 +41,9 @@ export function CloudPlayground() {
       <p>
         Learn how the cloud works by listening and building. Nothing here touches real AWS. Every part, link and result is
         said out loud, and your plan stays on this device.
+      </p>
+      <p>
+        Want to build your own app with an AI coach? <Link href="/v2/cloud/studio">Open Cloud studio</Link>.
       </p>
       <div role="tablist" aria-label="Levels" className={s.buttons}>
         {LEVELS.map((l, i) => {

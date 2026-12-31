@@ -14,6 +14,7 @@ const PAGES: [string, string][] = [
   ["/start", "Start here"],
   ["/demo", "Three minute demo"],
   ["/v2/desk", "Homework desk"],
+  ["/v2/cloud/studio", "Cloud studio"],
 ];
 
 test("the 2.0 pages open with no connection after the first visit", async ({ page }) => {
