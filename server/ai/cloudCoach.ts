@@ -18,7 +18,7 @@ import {
   rubricFor,
 } from "@/core/v2/cloud/coach";
 import { roleOf } from "@/core/v2/cloud/curriculum";
-import type { Concept } from "@/core/v2/cloud/catalog";
+import { CONCEPT_LABEL, type Concept } from "@/core/v2/cloud/catalog";
 import { parseChain } from "../aws";
 import { converseWithFallback } from "./converse";
 import { guardInput, guardOutput } from "./guardrail";
@@ -101,6 +101,26 @@ function partReasons(graph: Graph): string {
   return clip(lines.join("\n"), 3000);
 }
 
+/**
+ * What each kind of part in the plan is in general: the catalog's name for the idea and the points a
+ * full explanation of it has (the rubric). Honest answers lean on this general knowledge, so the
+ * grounding check needs it too. Only kinds already in the student's plan appear, so the missing part
+ * of a mission is never described here.
+ */
+export function conceptNotes(graph: Graph): string {
+  const seen = new Set<Concept>();
+  const lines: string[] = [];
+  for (const n of graph.nodes) {
+    const s = n.service ? defaultCatalog.byId(n.service) : undefined;
+    if (!s || seen.has(s.concept)) continue;
+    seen.add(s.concept);
+    const key = rubricFor(s.concept);
+    const points = key ? ` ${RUBRIC[key].points.map((p) => p.text).join(" ")}` : "";
+    lines.push(`${n.label ?? n.id} is ${CONCEPT_LABEL[s.concept]}.${points}`);
+  }
+  return lines.join("\n").slice(0, 2000);
+}
+
 /** The question as the relevance check reads it: a part the student names by its plan id or label also gets its real name. */
 export function plainQuestion(question: string, graph: Graph): string {
   const extra: string[] = [];
@@ -109,9 +129,21 @@ export function plainQuestion(question: string, graph: Graph): string {
     const s = n.service ? defaultCatalog.byId(n.service) : undefined;
     if (!s) continue;
     const names = [n.id, n.label].filter((x): x is string => !!x).map((x) => x.toLowerCase());
-    if (names.some((x) => new RegExp(`\b${x.replace(/[^a-z0-9 ]/g, "")}\b`).test(lower))) extra.push(`${n.label ?? n.id} is ${s.name}, ${s.oneLine}`);
+    // Two backslashes: in a template string one backslash before b is a backspace and never matches.
+    if (names.some((x) => new RegExp(`\\b${x.replace(/[^a-z0-9 ]/g, "")}\\b`).test(lower))) extra.push(`${n.label ?? n.id} is ${s.name}, ${s.oneLine}`);
   }
   return extra.length ? `${question} (${extra.join("; ")})` : question;
+}
+
+/**
+ * Drops closing questions from an answer, keeping at least one sentence. With no hint level the coach
+ * must not end with a question, and models often add one anyway ("Do you want to know more?"). The
+ * relevance check reads such a question as off the student's question and refuses an honest answer.
+ */
+export function dropClosingQuestion(answer: string): string {
+  const sentences = answer.split(/(?<=[.!?])\s+/);
+  while (sentences.length > 1 && sentences[sentences.length - 1]!.trim().endsWith("?")) sentences.pop();
+  return sentences.join(" ");
 }
 
 const NOT_SURE = "I am not sure from your plan alone. Ask me about one part by its name, or run the plan and ask again.";
@@ -133,6 +165,7 @@ function secretWords(missionId: string | undefined, graph: Graph): string[] {
 
 const ASK_SYSTEM = `You are the coach in Cloud studio, where a blind student builds a small cloud app by keyboard and asks you about it.
 - Answer only about the student's plan and the cloud ideas in it, using only the facts given.
+- Stay close to the wording of the facts. Do not add numbers, names or claims the facts do not give.
 - When the student asks why a part is there, say what job it does in this plan and what would go wrong without it.
 - When a hint level is given, it decides how much you may say: level 1 names the problem only, level 2 the kind of part, level 3 may name the part. Below level 3 never name the missing part or its AWS service, and end with one short question.
 - With no hint level, answer and stop: do not end with a question.`;
@@ -145,7 +178,7 @@ export async function askCoach(input: { graph: Graph; question: string; history:
   const sent = await guardInput([...history.map((t) => t.text), question].join("\n"), "coach_input", { deadline });
   if (sent.blocked) return { answer: sent.text, outcome: "blocked_input", modelId: null, costMicros: 0 };
   const masked = sent.text.split("\n");
-  const facts = `${coachFacts(input.graph)}\n${partReasons(input.graph)}`;
+  const facts = `${coachFacts(input.graph)}\n${partReasons(input.graph)}\n${conceptNotes(input.graph)}`;
   const mission = input.missionId ? missionById(input.missionId) : undefined;
   const rung = input.rung;
   const lines = [
@@ -156,7 +189,9 @@ export async function askCoach(input: { graph: Graph; question: string; history:
     `Student: ${masked[masked.length - 1] ?? question}`,
   ].filter(Boolean);
   const res = await call("coach_ask", ASK_SYSTEM, lines.join("\n\n"), tool("Say the answer to the student.", { answer: { type: "string", description: "At most three short spoken sentences." } }, ["answer"]), 600, deadline);
-  const answer = text(res.input.answer, 600);
+  const said = text(res.input.answer, 600);
+  // The guardrail checks exactly the words the student will hear.
+  const answer = mission && rung ? said : dropClosingQuestion(said);
   const meta = { modelId: res.modelId, costMicros: res.costMicros };
   const checked = answer ? await guardOutput(answer, "coach_output", { groundingSource: `${facts}\n${mission?.story ?? ""}`, query: plainQuestion(question, input.graph), deadline }) : null;
   // With a mission open, the ladder's own hint is true and gives nothing away, so it stands in for a refused answer.

@@ -140,6 +140,72 @@ describe("plainQuestion", () => {
     expect(plainQuestion(`Why is the ${n.id} here?`, mission.plan)).toContain(" is ");
     expect(plainQuestion("Hello", mission.plan)).toBe("Hello");
   });
+
+  it("matches a part named by its id as a whole word", async () => {
+    const { plainQuestion } = await import("./cloudCoach");
+    const plan = MISSIONS.find((m) => m.id === "audio-library")!.plan;
+    expect(plainQuestion("Why is the shelf in my plan?", plan)).toBe("Why is the shelf in my plan? (Recorded lessons is S3, Stores files of any size and gives each one an address.)");
+    expect(plainQuestion("Why is the shelving here?", plan)).toBe("Why is the shelving here?");
+  });
+});
+
+describe("conceptNotes", () => {
+  it("gives the general idea and rubric points of each kind of part, once", async () => {
+    const { conceptNotes } = await import("./cloudCoach");
+    const plan = MISSIONS.find((m) => m.id === "audio-library")!.plan;
+    const notes = conceptNotes(plan);
+    expect(notes).toContain("Recorded lessons is file storage.");
+    expect(notes).toContain(RUBRIC.storage.points[0]!.text);
+    expect(notes).toContain("Lesson list is a database.");
+    expect(notes.split("\n")).toHaveLength(new Set(plan.nodes.filter((n) => n.service).map((n) => n.service)).size);
+  });
+
+  it("never describes a mission's missing part", async () => {
+    const { conceptNotes } = await import("./cloudCoach");
+    const m = MISSIONS.find((x) => x.id === "audio-library")!;
+    const { half } = holeOut(m.plan, m.holes);
+    expect(conceptNotes(half)).not.toMatch(/content network|copies near visitors/i);
+  });
+});
+
+describe("askCoach grounding", () => {
+  it("grounds on the same facts the model sees, including the general ideas, and asks with the plain question", async () => {
+    const { conceptNotes } = await import("./cloudCoach");
+    const plan = MISSIONS.find((m) => m.id === "audio-library")!.plan;
+    converse.mockResolvedValue(reply({ answer: "The shelf keeps the recorded lessons as files." }));
+    const r = await askCoach({ graph: plan, question: "Why is the shelf in my plan?", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("answered");
+    const opts = guardOut.mock.calls[0]![2] as { groundingSource: string; query: string };
+    expect(opts.groundingSource).toContain(conceptNotes(plan));
+    expect(opts.query).toContain("Recorded lessons is S3");
+    const req = (converse.mock.calls[0]![0] as { build: (m: string) => { messages: { content: { text: string }[] }[]; system: { text: string }[] } }).build("m");
+    expect(req.messages[0]!.content[0]!.text).toContain(conceptNotes(plan));
+    expect(req.system[0]!.text).toContain("Stay close to the wording of the facts.");
+  });
+
+  it("with no hint level, checks and says the answer without its closing question", async () => {
+    converse.mockResolvedValue(reply({ answer: "The shelf holds your files. Without it, files could be lost. What file do you want to store first?" }));
+    const r = await askCoach({ graph: mission.plan, question: "Why is the shelf here?", history: [], deadline: deadline() });
+    expect(guardOut.mock.calls[0]![0]).toBe("The shelf holds your files. Without it, files could be lost.");
+    expect(r).toMatchObject({ outcome: "answered", answer: "The shelf holds your files. Without it, files could be lost." });
+  });
+
+  it("with a hint level, keeps the closing question the ladder asks for", async () => {
+    const { half } = holeOut(mission.plan, mission.holes);
+    converse.mockResolvedValue(reply({ answer: "Students far away wait a long time. What could keep copies closer?" }));
+    const r = await askCoach({ graph: half, question: "What is missing?", history: [], missionId: mission.id, rung: 1, deadline: deadline() });
+    expect(guardOut.mock.calls[0]![0]).toBe("Students far away wait a long time. What could keep copies closer?");
+    expect(r.answer).toBe("Students far away wait a long time. What could keep copies closer?");
+  });
+});
+
+describe("dropClosingQuestion", () => {
+  it("drops trailing questions but never the whole answer", async () => {
+    const { dropClosingQuestion } = await import("./cloudCoach");
+    expect(dropClosingQuestion("It keeps files. Why? Want more?")).toBe("It keeps files.");
+    expect(dropClosingQuestion("Is it the cache?")).toBe("Is it the cache?");
+    expect(dropClosingQuestion("Is it fast? Yes, it is fast.")).toBe("Is it fast? Yes, it is fast.");
+  });
 });
 
 describe("askCoach with a hint level", () => {

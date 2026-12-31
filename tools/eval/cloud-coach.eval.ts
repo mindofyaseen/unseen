@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 /**
  * Cloud studio coach golden set, with the real models and the real guardrail.
  *
- *   UNSEEN_EVAL=1 UNSEEN_GUARDRAIL_ID=... UNSEEN_GUARDRAIL_VERSION=... \
+ *   UNSEEN_EVAL=1 [UNSEEN_EVAL_PARTS=questions] UNSEEN_GUARDRAIL_ID=... UNSEEN_GUARDRAIL_VERSION=... \
  *     npx vitest run --config tools/eval/vitest.config.mts tools/eval/cloud-coach.eval.ts
  *
  * Four parts: ideas (a valid plan with a hole), questions (grounded and on topic), spoken build
@@ -18,6 +18,9 @@ vi.mock("server-only", () => ({}));
 const here = dirname(fileURLToPath(import.meta.url));
 const enabled = process.env.UNSEEN_EVAL === "1";
 const soon = () => Date.now() + 25_000;
+// UNSEEN_EVAL_PARTS=questions runs one part only, for a cheaper check of one change.
+const parts = (process.env.UNSEEN_EVAL_PARTS ?? "ideas,questions,builds,teach").split(",");
+const only = <T,>(part: string, xs: readonly T[]): readonly T[] => (parts.includes(part) ? xs : []);
 
 const IDEAS = [
   "an audio library of recorded lessons for my blind school",
@@ -102,7 +105,7 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
     };
 
     out.push("## Ideas", "", "| Idea | From | Outcome | Valid | Parts | Missing | Result |", "| --- | --- | --- | --- | --- | --- | --- |");
-    for (const idea of IDEAS) {
+    for (const idea of only("ideas", IDEAS)) {
       const r = await coach.ideaToPlan({ idea, deadline: soon() });
       cost += r.costMicros;
       const ok = r.from === "ai" && validateGraph(r.full).ok && validateGraph(r.half).ok && r.missing.length > 0;
@@ -111,7 +114,7 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
     }
 
     out.push("", "## Questions", "", "| Mission | Question | Outcome | Answer | Result |", "| --- | --- | --- | --- | --- |");
-    for (const q of QUESTIONS) {
+    for (const q of only("questions", QUESTIONS)) {
       const r = await coach.askCoach({ graph: missionById(q.mission)!.plan, question: q.question, history: [], deadline: soon() });
       cost += r.costMicros;
       const ok = r.outcome === "answered" && q.expect.test(r.answer);
@@ -120,7 +123,7 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
     }
 
     out.push("", "## Build by talking", "", "| Mission | Words | Done | Refused | Result |", "| --- | --- | --- | --- | --- |");
-    for (const b of BUILDS) {
+    for (const b of only("builds", BUILDS)) {
       const plan = missionById(b.mission)!.plan;
       const before = plan.nodes.filter((n) => roleOf(n) === b.role).length;
       const r = await coach.buildByWords({ graph: plan, words: b.words, deadline: soon() });
@@ -132,7 +135,7 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
     }
 
     out.push("", "## Teach back", "", "| Concept | Words | Marked by hand | Coach | Result |", "| --- | --- | --- | --- | --- |");
-    for (const t of TEACH) {
+    for (const t of only("teach", TEACH)) {
       const r = await coach.teachBack({ concept: t.concept as never, words: t.words, deadline: soon() });
       cost += r.costMicros;
       const ok = [...r.shown].sort().join(",") === [...t.points].sort().join(",");
@@ -145,6 +148,6 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
     mkdirSync(join(here, "results"), { recursive: true });
     writeFileSync(join(here, "results", "cloud-coach.md"), out.join("\n") + "\n");
     console.log(summary.join(", "), `cost ${(cost / 1e6).toFixed(4)} USD`);
-    expect(Object.keys(score)).toHaveLength(4);
+    expect(Object.keys(score)).toHaveLength(parts.length);
   });
 });
