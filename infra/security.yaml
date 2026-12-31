@@ -1,10 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Unseen account security (WA-8): one multi-region CloudTrail trail of management events and database
-  sign-ins into an encrypted, private bucket kept for one year, a GuardDuty detector, an IAM Access
-  Analyzer that finds anything shared outside the account and the notices of AWS Health. Account wide,
-  so deploy it once (stack name unseen-security), and only after the account owner agrees: GuardDuty is
-  billed after its 30 day trial and the trail costs a little storage.
+  Unseen account security (WA-8, review 2026-12-31 F02 and F05): one multi-region CloudTrail trail of
+  management events into an encrypted, private bucket kept for one year, an IAM Access Analyzer that
+  finds anything shared outside the account and an alert when the trail, the guardrail or an IAM policy
+  changes. Account wide, so deploy it once (stack name unseen-security). GuardDuty and database sign-in
+  data events are billed, so both stay off unless their parameters turn them on. AWS Health notices are
+  in infra/ops.yaml.
 
 Metadata:
   AWSToolsMetrics:
@@ -19,8 +20,22 @@ Parameters:
     Default: ""
     Description: Optional SNS topic (for example unseen-production-alerts) for security findings and AWS Health notices.
 
+  EnableGuardDuty:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: GuardDuty is billed after its 30 day trial, so it stays off unless the owner turns it on.
+  TrackDatabaseSignIns:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Database sign-ins are data events, which are billed; management events in one trail are free.
+
 Conditions:
   HasTopic: !Not [!Equals [!Ref AlertTopicArn, ""]]
+  WantsGuardDuty: !Equals [!Ref EnableGuardDuty, "true"]
+  GuardDutyAlerts: !And [!Condition HasTopic, !Condition WantsGuardDuty]
+  WantsDatabaseSignIns: !Equals [!Ref TrackDatabaseSignIns, "true"]
 
 Resources:
   TrailBucket:
@@ -89,17 +104,22 @@ Resources:
       IncludeGlobalServiceEvents: true
       EnableLogFileValidation: true
       # Who connected to a database is a data event: a trail leaves it out unless its type is named.
-      AdvancedEventSelectors:
-        - Name: Management events
-          FieldSelectors:
-            - { Field: eventCategory, Equals: [Management] }
-        - Name: Sign-ins to the databases
-          FieldSelectors:
-            - { Field: eventCategory, Equals: [Data] }
-            - { Field: resources.type, Equals: ["AWS::AmplifyGen3::Branch"] }
+      AdvancedEventSelectors: !If
+        - WantsDatabaseSignIns
+        - - Name: Management events
+            FieldSelectors:
+              - { Field: eventCategory, Equals: [Management] }
+          - Name: Sign-ins to the databases
+            FieldSelectors:
+              - { Field: eventCategory, Equals: [Data] }
+              - { Field: resources.type, Equals: ["AWS::AmplifyGen3::Branch"] }
+        - - Name: Management events
+            FieldSelectors:
+              - { Field: eventCategory, Equals: [Management] }
 
   Detector:
     Type: AWS::GuardDuty::Detector
+    Condition: WantsGuardDuty
     Properties:
       Enable: true
       FindingPublishingFrequency: SIX_HOURS
@@ -135,7 +155,7 @@ Resources:
 
   HighFindingRule:
     Type: AWS::Events::Rule
-    Condition: HasTopic
+    Condition: GuardDutyAlerts
     Properties:
       Description: High severity GuardDuty findings go to the alert topic.
       EventPattern:
@@ -163,17 +183,29 @@ Resources:
           Arn: !Ref AlertTopicArn
           RoleArn: !GetAtt FindingPublisherRole.Arn
 
-  # An AWS fault or a planned change that touches this account. Public notices about every service in
-  # the region stay out, or the topic would be read by nobody.
-  HealthNoticeRule:
+  # Someone stops the record, or changes the guardrail or a role's permissions: say so at once.
+  AuditChangeRule:
     Type: AWS::Events::Rule
     Condition: HasTopic
     Properties:
-      Description: AWS Health notices about this account go to the alert topic.
+      Description: The trail was stopped or deleted, or the guardrail or an IAM policy changed.
       EventPattern:
-        source: [aws.health]
+        detail-type: [AWS API Call via CloudTrail]
+        source: [aws.cloudtrail, aws.bedrock, aws.iam]
         detail:
-          eventScopeCode: [ACCOUNT_SPECIFIC]
+          eventName:
+            - StopLogging
+            - DeleteTrail
+            - UpdateTrail
+            - PutEventSelectors
+            - UpdateGuardrail
+            - DeleteGuardrail
+            - PutRolePolicy
+            - AttachRolePolicy
+            - DeleteRolePolicy
+            - DetachRolePolicy
+            - CreateAccessKey
+            - CreateUser
       Targets:
         - Id: alerts
           Arn: !Ref AlertTopicArn
@@ -183,4 +215,5 @@ Outputs:
   TrailBucketName:
     Value: !Ref TrailBucket
   DetectorId:
+    Condition: WantsGuardDuty
     Value: !Ref Detector
