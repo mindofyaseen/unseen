@@ -48,6 +48,10 @@ test.describe("demo path", () => {
     await expect(page.locator("[data-demo-summary]")).toContainText("The echo comes sooner");
     await press(page, "Play before and after a cache");
     await expect(heard(page)).toContainText("The echo comes sooner");
+    await expect(page.getByRole("link", { name: "Open the Cloud studio" })).toHaveAttribute("href", "/v2/cloud/studio");
+    await expect(page.locator("[data-demo-studio]")).toContainText("The school audio library");
+    await press(page, "Hear the studio steps");
+    await expect(heard(page)).toContainText("The coach needs a connection");
     expect(await axeProblems(page)).toEqual([]);
 
     await press(page, "Next");

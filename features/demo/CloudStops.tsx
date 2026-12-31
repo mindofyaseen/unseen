@@ -1,13 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { renderSpec } from "@unseen/engine";
 import { toSoundSpecs } from "@/core/v2/cloud";
 import s from "../v2/lab/v2.module.css";
 import { cacheComparison, DRILL, drillBriefing, drillFixSay, drillParts, runDrillFix } from "./cloud";
 import type { StopProps } from "./Stops";
+import { STUDIO_HREF, STUDIO_LINES } from "./steps";
 
-/** Stop 4: a small API plan plays before and after a cache, then the difference is said. The words are always shown. */
+/**
+ * Stop 4: a small API plan plays before and after a cache, then the difference is said. It ends with a way into
+ * the Cloud studio, where the judge builds a plan by keyboard. The words are always shown.
+ */
 export function BreatheStop({ speak }: StopProps) {
   const comparison = useMemo(() => cacheComparison(), []);
   const ctx = useRef<AudioContext | null>(null);
@@ -38,6 +43,17 @@ export function BreatheStop({ speak }: StopProps) {
           <li key={line}>{line}</li>
         ))}
       </ul>
+      <h3>Build one yourself</h3>
+      <p>In the Cloud studio a blind student builds a plan by keyboard and an AI coach helps. Try these steps there.</p>
+      <ol aria-label="Steps in the Cloud studio" data-demo-studio>
+        {STUDIO_LINES.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ol>
+      <div className={s.row}>
+        <button type="button" onClick={() => speak(STUDIO_LINES)}>Hear the studio steps</button>
+        <Link href={STUDIO_HREF}>Open the Cloud studio</Link>
+      </div>
     </>
   );
 }

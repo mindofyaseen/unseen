@@ -56,6 +56,17 @@ export const LIGHTS_OUT_SUMMARY = [
 /** The three steps the math stop adds for you. */
 export const MATH_STEPS = ["2x + 4 = 10", "2x = 6", "x = 3"] as const;
 
+/** Stop 4 ends with the Cloud studio: what to try there, in order, short enough to be said aloud. */
+export const STUDIO_HREF = "/v2/cloud/studio";
+export const STUDIO_LINES = [
+  "Choose the mission called The school audio library. You hear its story and that one part is missing.",
+  "Choose What is my plan? to hear every part. Students far from Lahore wait, because nothing keeps copies near them.",
+  "In Find a part, type CloudFront and add it. Then link the student to CloudFront and CloudFront to the recorded lessons.",
+  "Choose Why is this here? to hear what a part does in your plan.",
+  "Choose Give me a hint. There are three hints and each one says a little more.",
+  "The coach needs a connection. Building works offline, and so do the hints.",
+] as const;
+
 /** Stop 6: four honest lines. */
 export const REAL_LINES = [
   "Everything you saw on this path runs in this browser. The drill here is a local simulation.",
