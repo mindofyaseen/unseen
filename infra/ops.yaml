@@ -391,6 +391,31 @@ Resources:
           MetricName: !Sub "RetentionFailures-${EnvName}"
           MetricValue: "1"
 
+  # Review 2026-12-31 F06: how often the model fails and the guardrail steps in, as metrics anyone can
+  # graph. Production only and no alarm: the 10 free alarms are in use, and 2 more custom metrics keep
+  # the account inside the free 10.
+  AiErrors:
+    Type: AWS::Logs::MetricFilter
+    Condition: IsProduction
+    Properties:
+      LogGroupName: !Sub "/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local"
+      FilterPattern: '{ $.msg = "bedrock call" && $.outcome = "error" }'
+      MetricTransformations:
+        - MetricNamespace: Unseen
+          MetricName: !Sub "AiErrors-${EnvName}"
+          MetricValue: "1"
+
+  GuardrailBlocks:
+    Type: AWS::Logs::MetricFilter
+    Condition: IsProduction
+    Properties:
+      LogGroupName: !Sub "/aws/amplifygen3/${AppName}/${EnvName}/runtime-logs.local"
+      FilterPattern: '{ $.msg = "guardrail" && $.intervened IS TRUE }'
+      MetricTransformations:
+        - MetricNamespace: Unseen
+          MetricName: !Sub "GuardrailBlocks-${EnvName}"
+          MetricValue: "1"
+
   RetentionAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

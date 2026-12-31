@@ -23,6 +23,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Review 2026-12-31 F09: every package must carry a valid registry signature, not only a hash.
+      - run: npm audit signatures
       # WA-10: a high or critical advisory in a production dependency fails the build, unless
       # tools/audit/check.mjs lists it with the reason it cannot reach Unseen and a review date.
       - run: node tools/audit/check.mjs
