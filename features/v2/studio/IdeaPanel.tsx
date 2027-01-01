@@ -15,7 +15,7 @@ export function IdeaPanel({ st }: { st: Studio }) {
     const m = MISSIONS.find((x) => x.id === id)!;
     const plan = missionPlan(m);
     st.open(plan);
-    st.say(missionWords(m, plan.missing));
+    st.sayLong(missionWords(m, plan.missing));
   };
 
   const draw = async () => {
@@ -29,7 +29,7 @@ export function IdeaPanel({ st }: { st: Studio }) {
     if (!r.ok) return st.say(r.words);
     const d = r.data;
     st.open({ missionId: d.missionId, title: d.title, graph: d.half, full: d.full, holes: d.holes, missing: d.missing });
-    st.say(d.said);
+    st.sayLong(d.said);
   };
 
   return (

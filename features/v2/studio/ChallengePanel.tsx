@@ -20,7 +20,7 @@ export function ChallengePanel({ st }: { st: Studio }) {
     const ch = pickChallenge(before);
     st.setChallenge({ id: ch.id, before });
     st.setGraph(challengeStart(before, ch));
-    st.say(ch.briefing);
+    st.sayLong(ch.briefing);
   };
 
   const check = async () => {
@@ -28,12 +28,12 @@ export function ChallengePanel({ st }: { st: Studio }) {
     if (!st.challenge || !open) return st.say("There is no challenge yet. Choose Give me a challenge first.");
     const before = st.challenge.before;
     const v = checkFix(before, st.graph, open);
-    st.say(v.summary);
+    st.sayLong(v.summary);
     if (v.fixed) st.setChallenge(null);
     setBusy(true);
     const r = await coach({ mode: "challenge", before, after: st.graph });
     setBusy(false);
-    // The verdict is already said. Without a connection there is nothing more to add.
+    // The verdict is already said, and its rest waits for Say more. Without a connection there is nothing to add.
     if (r.ok && r.data.said) st.say(r.data.said);
   };
 

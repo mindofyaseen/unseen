@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MISSIONS, missionById, RUBRIC } from "@/core/v2/cloud/coach";
 import { errorWords, OFFLINE_WORDS, REST_WORDS } from "./api";
-import { loadStudio, MAX_TURNS, missionPlan, missionWords, newStudio, planWords, saveStudio, studioReducer, teachable, wordsVerdict } from "./useStudio";
+import { loadStudio, MAX_TURNS, missionPlan, missionWords, newStudio, partNames, planWords, saveStudio, splitLong, studioReducer, teachable, wordsVerdict } from "./useStudio";
 
 const library = missionById("audio-library")!;
 const opened = () => studioReducer(newStudio(), { kind: "open", plan: missionPlan(library) });
@@ -66,5 +66,21 @@ describe("studio words", () => {
     expect(wordsVerdict(first, "")).toBe(`You said 0 of ${n} points. Add this: ${RUBRIC[first].points[0]!.text}`);
     const all = RUBRIC[first].points.map((p) => p.words[0]).join(" and ");
     expect(wordsVerdict(first, all)).toContain("Well explained");
+  });
+
+  it("splits long words in Point first mode and says them whole when it is off", () => {
+    const long = planWords(library.plan);
+    expect(splitLong(long, false, [])).toEqual({ core: long, rest: "" });
+    const p = splitLong(long, true, partNames(library.plan));
+    expect(p.core.split(" ").length).toBeLessThanOrEqual(8);
+    expect(p.rest.length).toBeGreaterThan(0);
+    // The coach's own core from the server wins, and the whole answer waits for Say more.
+    expect(splitLong("The shelf holds files.", true, [], "Shelf keeps files")).toEqual({ core: "Shelf keeps files", rest: "The shelf holds files." });
+    expect(splitLong("I am not sure.", true, [])).toEqual({ core: "I am not sure.", rest: "" });
+  });
+
+  it("knows every name a part goes by", () => {
+    const names = partNames(library.plan);
+    expect(names.length).toBeGreaterThanOrEqual(library.plan.nodes.length);
   });
 });

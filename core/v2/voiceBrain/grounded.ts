@@ -66,6 +66,11 @@ const MEANING: Record<BrainActionLabel, string> = {
   "playground.run_simulation": "run the playground simulation",
   "playground.what_if": "ask what happens after a change to the playground",
   "playground.explain_node": "explain the selected part",
+  "playground.walk_path": "in the Cloud studio, give a path through the plan to walk from memory",
+  "playground.check_path": "in the Cloud studio, check the path the student walked",
+  "playground.read_card": "in the Cloud studio, read the Braille card of the plan aloud",
+  "playground.say_more": "in the Cloud studio, say the rest of the last long message",
+  "playground.check_build": "in the Cloud studio, check the sighted builder's build against the orders",
 };
 
 /** The labels the model may choose in this context. */

@@ -7,12 +7,6 @@ export const FAST_STORAGE_KEY = "unseen.v2.cloud.fast";
 export const loadFast = (raw: string | null): boolean => raw === "1";
 export const saveFast = (on: boolean): string => (on ? "1" : "0");
 
-/** What is said first and what waits for "Say more". With no core the whole answer is said at once. */
-export function splitAnswer(answer: string, core: string | undefined, fast: boolean): { first: string; more: string } {
-  if (!fast || !core) return { first: answer, more: "" };
-  return { first: core, more: answer };
-}
-
 let cache: boolean | null = null;
 const listeners = new Set<() => void>();
 const local = () => (typeof window === "undefined" ? null : window.localStorage);

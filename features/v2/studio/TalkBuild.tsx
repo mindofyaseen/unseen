@@ -22,7 +22,7 @@ export function TalkBuild({ st }: { st: Studio }) {
     if (!r.ok) return st.say(r.words);
     const g = validateGraph(r.data.graph);
     if (g.ok) st.setGraph(g.graph);
-    st.say(r.data.said);
+    st.sayLong(r.data.said);
     setWords("");
   };
 

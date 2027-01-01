@@ -6,7 +6,6 @@ import { hintFor, missionById, type HintRung } from "@/core/v2/cloud/coach";
 import s from "../lab/v2.module.css";
 import { partName } from "../cloud/plan";
 import { coach } from "./api";
-import { splitAnswer, useFastListener } from "./fastListener";
 import type { Studio } from "./useStudio";
 
 /** Ask the coach about the plan, ask why a part is there or climb the hint ladder one rung at a time. */
@@ -14,16 +13,12 @@ export function CoachPanel({ st }: { st: Studio }) {
   const [question, setQuestion] = useState("");
   const [part, setPart] = useState("");
   const [busy, setBusy] = useState(false);
-  const [fast, setFast] = useFastListener();
-  // In "Point first" mode: the rest of the last answer, said when the student presses Say more.
-  const [more, setMore] = useState("");
   const chosen = st.graph.nodes.find((n) => n.id === part) ?? st.graph.nodes[0];
 
   /** Asks online. Returns the words to say when the coach could not answer, so the caller can fall back, else null. */
   const ask = async (q: string, rung?: HintRung, quiet = false): Promise<string | null> => {
     setBusy(true);
-    setMore("");
-    const r = await coach({ mode: "ask", graph: st.graph, question: q, history: st.history, missionId: st.missionId ?? undefined, rung, ...(fast ? { brief: true } : {}) });
+    const r = await coach({ mode: "ask", graph: st.graph, question: q, history: st.history, missionId: st.missionId ?? undefined, rung, ...(st.fast ? { brief: true } : {}) });
     setBusy(false);
     if (!r.ok) {
       if (!quiet) st.say(r.words);
@@ -33,9 +28,8 @@ export function CoachPanel({ st }: { st: Studio }) {
       { role: "student", text: q },
       { role: "coach", text: r.data.answer },
     ]);
-    const { first, more: rest } = splitAnswer(r.data.answer, r.data.core, fast);
-    setMore(rest);
-    st.say(rest ? `${first.replace(/[.!?]+$/, "")}. Press Say more for the rest.` : first);
+    // Point first: the coach's own core when the server sent one, else the first clause.
+    st.sayLong(r.data.answer, r.data.core);
     return null;
   };
 
@@ -62,31 +56,15 @@ export function CoachPanel({ st }: { st: Studio }) {
     st.say(m ? `Hint ${rung} of 3. ${hintFor(m.hints, rung)}` : failed);
   };
 
-  const onMore = () => {
-    if (!more) return st.say("There is nothing more to say yet. Ask a question first.");
-    st.say(more);
-    setMore("");
-  };
-
   return (
     <section className={s.panel} aria-labelledby="studio-coach">
       <h2 id="studio-coach">Ask your coach</h2>
-      <div className={s.row}>
-        <input id="studio-fast" type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} aria-describedby="studio-fast-help" />
-        <label htmlFor="studio-fast">Point first</label>
-        <span id="studio-fast-help">The coach says the point in a few words first. Press Say more for the rest.</span>
-      </div>
       <div className={s.row}>
         <label htmlFor="studio-question">Your question</label>
         <input id="studio-question" type="text" maxLength={300} value={question} onChange={(e) => setQuestion(e.target.value)} />
         <button type="button" onClick={onAsk} aria-disabled={busy}>
           Ask
         </button>
-        {fast ? (
-          <button type="button" onClick={onMore} aria-disabled={!more}>
-            Say more
-          </button>
-        ) : null}
       </div>
       <div className={s.row}>
         <label htmlFor="studio-part">Plan part</label>

@@ -22,7 +22,7 @@ export function TeachBack({ st }: { st: Studio }) {
     setBusy(true);
     const r = await coach({ mode: "teachback", concept: chosen.concept, words: w });
     setBusy(false);
-    st.say(r.ok ? r.data.said : `${r.words} ${wordsVerdict(chosen.rubric, w)}`);
+    st.sayLong(r.ok ? r.data.said : `${r.words} ${wordsVerdict(chosen.rubric, w)}`);
   };
 
   return (

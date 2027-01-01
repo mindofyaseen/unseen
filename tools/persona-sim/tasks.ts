@@ -72,6 +72,44 @@ export const TASKS: SimTask[] = [
     goal: "Choose the school audio library mission, then ask the coach why the worker part is in your plan, and answer with what the coach told you.",
     check: { heard: "audio library", answer: String.raw`work|request|code|run|answer|lesson|record|file` },
   },
+  // The four studio tools of Phase 34. Mental map, architect and Braille card run on the device with no AI;
+  // point first asks the coach live, the same way studio-mission does.
+  {
+    id: "studio-mental-map",
+    persona: PERSONAS.nvda,
+    start: "/v2/cloud/studio",
+    goal:
+      'Choose the school audio library mission. Put back the missing part: type CloudFront in "Find a part" and press "Add CloudFront". Then in the field "From" select Student, in the field "To" select CloudFront and press "Connect". Then select From CloudFront, To Recorded lessons and press "Connect" again. ' +
+      'Then press "Give me a path to walk". In "The path, part by part" type: Student then Library door then Library worker then Lesson list. Press "Check my path" and answer with what you heard.',
+    // The longest path to a data store in this plan is Student, Library door, Library worker, Lesson list (recall.ts).
+    // The good news about the filled hole may come first in the same announcement.
+    check: { heardMatch: String.raw`(^|whole again\. )Yes\. .*all real`, answer: String.raw`\byes\b` },
+  },
+  {
+    id: "studio-architect",
+    persona: PERSONAS.teacher,
+    start: "/v2/cloud/studio",
+    goal:
+      'Choose the school audio library mission. In "Order" type exactly: add SQS called Line after Library door. Press "Add order" once. Then press "Check the build" and answer with what you heard.',
+    // No friend builds the order, so the build lacks the new part. The list must hold exactly one order.
+    check: { heard: "Missing", treeMatch: String.raw`list "Orders for the builder":\n\s*- listitem: [^\n]*(\n(?!\s*- listitem)|$)` },
+  },
+  {
+    id: "studio-braille-card",
+    persona: PERSONAS.nvda,
+    start: "/v2/cloud/studio",
+    goal: 'Choose the school audio library mission, then activate the "Read the card" button in the Braille card section. Answer with the first words the card said.',
+    // The card starts with the title and the count of parts, which choosing the mission never says.
+    check: { heardMatch: String.raw`The school audio library\. \d+ parts? and \d+ links?`, answer: "audio library" },
+  },
+  {
+    id: "studio-point-first",
+    persona: PERSONAS.nvda,
+    start: "/v2/cloud/studio",
+    goal:
+      'Choose the school audio library mission. Turn on the "Point first" checkbox. In "Your question" type: Why is the Library worker in my plan? and press "Ask". When you hear the short point, press "Say more" and answer with what the coach told you.',
+    check: { heardMatch: String.raw`Press Say more for the rest\.`, answer: String.raw`work|request|code|run|answer|lesson|record|file` },
+  },
   {
     id: "desk-working",
     persona: PERSONAS.nvda,

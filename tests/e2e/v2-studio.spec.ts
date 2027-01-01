@@ -104,6 +104,36 @@ test.describe("cloud studio", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Point first: the mission's point first, then Say more for the rest", async ({ page }) => {
+    await page.route("**/api/cloud-coach", (r) => r.abort());
+    await page.reload();
+    const said = page.locator("main > p[role=status]");
+    // The setting is the first control on the page, before the missions.
+    const fast = page.getByRole("checkbox", { name: "Point first" });
+    const firstMission = page.getByRole("button", { name: library.title, exact: true });
+    expect((await fast.boundingBox())!.y).toBeLessThan((await firstMission.boundingBox())!.y);
+    await fast.focus();
+    await page.keyboard.press("Space");
+    await expect(fast).toBeChecked();
+
+    await press(page, library.title);
+    await expect(said).toContainText("Press Say more for the rest.");
+    await expect(said).not.toContainText("Your plan is missing");
+    await press(page, "Say more");
+    await expect(said).toContainText("Your plan is missing");
+    await expect(said).not.toContainText("Press Say more");
+
+    await press(page, "What is my plan?");
+    await expect(said).toContainText("Press Say more for the rest.");
+    await press(page, "Say more");
+    await expect(said).not.toContainText("Press Say more");
+    await expect(said).not.toHaveText("");
+
+    expect(await axeProblems(page)).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 800 });
+    expect(await tooWide(page)).toEqual([]);
+  });
+
   test("with no connection the mission, hints and fallbacks still work", async ({ page }) => {
     await page.route("**/api/cloud-coach", (r) => r.abort());
     await page.reload();

@@ -19,6 +19,12 @@ export type ClassroomOp = (typeof CLASSROOM_OPS)[number];
 export const PLAYGROUND_CONCEPTS = ["client", "server", "database", "cache", "queue", "load_balancer", "api_gateway", "function", "storage", "cdn", "stream", "worker"] as const;
 export type PlaygroundConcept = (typeof PLAYGROUND_CONCEPTS)[number];
 
+/** What the Cloud studio does by voice. They are playground actions that run only on the studio page. */
+export const STUDIO_OPS = ["walk_path", "check_path", "read_card", "say_more", "check_build"] as const;
+export type StudioOp = (typeof STUDIO_OPS)[number];
+export const STUDIO_ONLY_REPLY = "That works in the Cloud studio. Say open the studio first.";
+const isStudioOp = (op: string): op is StudioOp => (STUDIO_OPS as readonly string[]).includes(op);
+
 /** The scratchpad recalls steps one to nine by voice. */
 export const RECALL_MAX = 9;
 
@@ -34,7 +40,8 @@ export type BrainAction =
   | { kind: "playground"; op: "connect"; from: string; to: string }
   | { kind: "playground"; op: "run_simulation" }
   | { kind: "playground"; op: "what_if"; change: string }
-  | { kind: "playground"; op: "explain_node" };
+  | { kind: "playground"; op: "explain_node" }
+  | { kind: "playground"; op: StudioOp };
 
 /*
  * Every kind of the engine's whitelist. A Record, so a kind added to VoiceAction does not compile
@@ -71,6 +78,7 @@ export const BRAIN_LABELS = [
   "playground.run_simulation",
   "playground.what_if",
   "playground.explain_node",
+  ...STUDIO_OPS.map((op) => `playground.${op}` as const),
 ] as const;
 export type BrainActionLabel = (typeof BRAIN_LABELS)[number];
 
@@ -121,6 +129,7 @@ const NEW_ACTION_SCHEMAS = [
     .refine((a) => a.from.toLowerCase() !== a.to.toLowerCase(), { message: "a node cannot connect to itself" }),
   z.object({ kind: z.literal("playground"), op: z.enum(["run_simulation", "explain_node"]) }).strict(),
   z.object({ kind: z.literal("playground"), op: z.literal("what_if"), change: safeText(CHANGE_TEXT_MAX) }).strict(),
+  z.object({ kind: z.literal("playground"), op: z.enum(STUDIO_OPS) }).strict(),
 ] as const;
 
 /** The engine's own check decides every voice action, so the two lists can never drift apart. */
@@ -152,6 +161,8 @@ export function whyNotAllowed(action: BrainAction, ctx: BrainContext): string | 
       if (!ctx.classroom) return "You are not in a live class. Say join a class to join one.";
       return ctx.classroom.role === "student" ? null : "That is for students in the class. You are the teacher.";
     case "playground": {
+      // The studio keeps its own plan, so its actions need the studio page, not a playground.
+      if (isStudioOp(action.op)) return ctx.page === "studio" ? null : STUDIO_ONLY_REPLY;
       const pg = ctx.playground;
       if (!pg) return "There is no playground open.";
       if (action.op === "add_node") return pg.nodes < CONTEXT_LIMITS.nodes ? null : "The playground is full.";

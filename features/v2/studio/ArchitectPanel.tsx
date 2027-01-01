@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { beginPlan, compareBuild, giveOrder, orderListText, undoOrder, type ArchitectPlan } from "@/core/v2/cloud/coach";
-import { ENDING_TEXT, listen, useCanListen, type Listening } from "@/components/speak/recognition";
 import s from "../lab/v2.module.css";
+import { useDictate } from "./useDictate";
 import type { Studio } from "./useStudio";
+import { useStudioVoice } from "./voice";
+
+const INTRO =
+  "You are the architect. Give one order at a time and a friend at this screen builds it in the plan. The friend follows the order list and does not change anything else. When the friend is done, check the build.";
 
 /**
  * Architect and builder: the blind student gives the orders and a sighted friend at the same
@@ -14,10 +18,7 @@ export function ArchitectPanel({ st }: { st: Studio }) {
   const [plan, setPlan] = useState<ArchitectPlan | null>(null);
   const [words, setWords] = useState("");
   const [result, setResult] = useState("");
-  const [listening, setListening] = useState(false);
-  const canListen = useCanListen();
-  const mic = useRef<Listening | null>(null);
-  useEffect(() => () => mic.current?.cancel(), []);
+  const { listening, canListen, dictate } = useDictate(st.say, setWords);
 
   const add = (text = words) => {
     const w = text.trim();
@@ -46,39 +47,24 @@ export function ArchitectPanel({ st }: { st: Studio }) {
     if (!plan?.orders.length) return st.say("Give at least one order first.");
     const r = compareBuild(plan.intended, st.graph);
     setResult(r.said);
-    st.say(r.said);
+    st.sayLong(r.said);
   };
+  useStudioVoice("check_build", check);
 
   const readAll = () => st.say(plan?.orders.length ? orderListText(plan) : "There are no orders yet.");
 
-  const dictate = () => {
-    if (listening) return mic.current?.stop();
-    mic.current = listen({
-      language: "en",
-      onLive: () => {
-        setListening(true);
-        st.say("Listening. Say one order.");
-      },
-      onWords: (heard) => setWords(heard),
-      onEnd: (end) => {
-        setListening(false);
-        mic.current = null;
-        if (end.kind === "heard") setWords(end.guesses[0] ?? "");
-        else if (end.kind !== "stopped") st.say(ENDING_TEXT[end.kind]);
-      },
-    });
-    if (!mic.current) st.say("This browser cannot listen. Type the order instead.");
-  };
-
   const orders = plan?.orders ?? [];
+  const tools: [string, () => void][] = [
+    ["Undo last order", undo],
+    ["Read the orders", readAll],
+    ["Check the build", check],
+    ["Clear the orders", restart],
+  ];
 
   return (
     <section className={s.panel} aria-labelledby="studio-architect">
       <h2 id="studio-architect">Architect and builder</h2>
-      <p>
-        You are the architect. Give one order at a time and a friend at this screen builds it in the plan. The friend follows the order list and does not
-        change anything else. When the friend is done, check the build.
-      </p>
+      <p>{INTRO}</p>
       <div className={s.row}>
         <label htmlFor="studio-order">Order</label>
         <input
@@ -87,9 +73,7 @@ export function ArchitectPanel({ st }: { st: Studio }) {
           maxLength={300}
           value={words}
           onChange={(e) => setWords(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") add();
-          }}
+          onKeyDown={(e) => e.key === "Enter" && add()}
         />
         <button type="button" onClick={() => add()}>
           Add order
@@ -102,18 +86,11 @@ export function ArchitectPanel({ st }: { st: Studio }) {
         <p className={s.hint}>For example: add SQS called Line after Library door, link Student to Nearby copies, rename Lesson list to Index or remove CloudWatch.</p>
       </div>
       <div className={s.buttons}>
-        <button type="button" onClick={undo}>
-          Undo last order
-        </button>
-        <button type="button" onClick={readAll}>
-          Read the orders
-        </button>
-        <button type="button" onClick={check}>
-          Check the build
-        </button>
-        <button type="button" onClick={restart}>
-          Clear the orders
-        </button>
+        {tools.map(([name, run]) => (
+          <button key={name} type="button" onClick={run}>
+            {name}
+          </button>
+        ))}
       </div>
       <h3 id="studio-orders">Orders for the builder</h3>
       {orders.length ? (

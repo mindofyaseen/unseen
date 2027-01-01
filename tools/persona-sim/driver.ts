@@ -66,8 +66,14 @@ export function playwrightSimPage(page: Page): SimPage {
         const target = page.getByRole(action.role, { name: action.name }).first();
         if (action.role === "checkbox" || action.role === "radio") await target.check({ timeout: 3000 });
         else await target.click({ timeout: 3000 });
-      } else if (action.kind === "fill") await page.getByLabel(action.label).first().fill(action.text, { timeout: 3000 });
-      else await page.getByLabel(action.label).first().selectOption({ label: action.option }, { timeout: 3000 });
+      } else {
+        // A screen reader user picks the field whose label is exactly the one named: "To" must not land on
+        // "Story" or "Idea to explain", which a partial match finds first.
+        const exact = page.getByLabel(action.label, { exact: true });
+        const field = ((await exact.count()) > 0 ? exact : page.getByLabel(action.label)).first();
+        if (action.kind === "fill") await field.fill(action.text, { timeout: 3000 });
+        else await field.selectOption({ label: action.option }, { timeout: 3000 });
+      }
     },
   };
 }

@@ -1,7 +1,23 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { emptyGraph, loadProgress, newProgress, roleOf, validateGraph, type CloudGraph, type Concept, type Progress } from "@/core/v2/cloud";
-import { coachFacts, holeOut, isRestored, markByWords, missingWords, missionById, RUBRIC, rubricFor, type Mission, type RubricConcept } from "@/core/v2/cloud/coach";
+import { emptyGraph, loadProgress, newProgress, resolveNode, roleOf, validateGraph, type CloudGraph, type Concept, type Progress } from "@/core/v2/cloud";
+import {
+  coachFacts,
+  holeOut,
+  isRestored,
+  markByWords,
+  missingWords,
+  missionById,
+  pointFirst,
+  pointFirstWords,
+  RUBRIC,
+  rubricFor,
+  type Mission,
+  type PointFirst,
+  type RubricConcept,
+} from "@/core/v2/cloud/coach";
+import { partName } from "../cloud/plan";
 import type { Turn } from "./api";
+import { useFastListener } from "./fastListener";
 
 export const STUDIO_STORAGE_KEY = "unseen.v2.cloud.studio";
 /** How many turns the coach remembers. */
@@ -89,6 +105,28 @@ export function wordsVerdict(rubric: RubricConcept, text: string): string {
   const shown = markByWords(rubric, text);
   const next = points.find((p) => !shown.includes(p.id));
   return next ? `You said ${shown.length} of ${points.length} points. Add this: ${next.text}` : `You said all ${points.length} points. Well explained.`;
+}
+
+/** Every name a part of the plan goes by, so Point first never cuts one in half. */
+export function partNames(g: CloudGraph): string[] {
+  const out = new Set<string>();
+  for (const n of g.nodes) {
+    out.add(partName(n));
+    if (n.label) out.add(n.label);
+    const r = resolveNode(n);
+    if (r) out.add(r.kind === "service" ? r.service.name : r.actor.name);
+  }
+  return [...out];
+}
+
+/**
+ * A long message in Point first mode: the core now and the rest for Say more. A core from the
+ * coach's server wins; the whole answer is then the rest. With the mode off the whole message is said.
+ */
+export function splitLong(text: string, fast: boolean, names: readonly string[], core?: string): PointFirst {
+  if (!fast) return { core: text, rest: "" };
+  if (core?.trim()) return { core: core.trim(), rest: text };
+  return pointFirst(text, names);
 }
 
 /** The pure heart of the studio. Filling the hole marks the plan whole, once. */
@@ -220,7 +258,23 @@ export function useStudio() {
   }, []);
   const remember = useCallback((turns: Turn[]) => dispatch({ kind: "turns", turns }), []);
   const setChallenge = useCallback((challenge: StudioState["challenge"]) => dispatch({ kind: "challenge", challenge }), []);
-  return { ...state, said, say, setGraph, setProgress, open, hint, remember, setChallenge };
+  const [fast, setFast] = useFastListener();
+  // The rest of the last long message, said when the student presses Say more.
+  const [more, setMore] = useState("");
+  const sayLong = useCallback(
+    (text: string, core?: string) => {
+      const p = splitLong(text, fast, partNames(current().graph), core);
+      setMore(p.rest);
+      say(pointFirstWords(p));
+    },
+    [fast, say],
+  );
+  const sayMore = useCallback(() => {
+    if (!more) return say("There is nothing more to say yet.");
+    say(more);
+    setMore("");
+  }, [more, say]);
+  return { ...state, said, say, sayLong, sayMore, more, fast, setFast, setGraph, setProgress, open, hint, remember, setChallenge };
 }
 
 export type Studio = ReturnType<typeof useStudio>;

@@ -90,7 +90,9 @@ describe("actions allowed in a context", () => {
     expect(allowedActions(home)).toContain("navigate");
     expect(allowedActions(lab)).toEqual(expect.arrayContaining(["playground.add_node", "playground.connect", "playground.run_simulation"]));
     expect(allowedActions(lab)).not.toContain("playground.explain_node");
-    expect(BRAIN_LABELS.every((l) => allowedActions({ ...reading, ...pad, ...lab, document: reading.document, classroom: { code: "123456", role: "student" }, playground: { graphId: "g", nodes: 3, selectedNodeId: "n" } }).includes(l))).toBe(true);
+    expect(allowedActions(lab)).not.toContain("playground.check_path");
+    expect(allowedActions(initialContext("studio"))).toEqual(expect.arrayContaining(["playground.walk_path", "playground.check_path", "playground.read_card", "playground.say_more", "playground.check_build"]));
+    expect(BRAIN_LABELS.every((l) => allowedActions({ ...reading, ...pad, ...lab, page: "studio", document: reading.document, classroom: { code: "123456", role: "student" }, playground: { graphId: "g", nodes: 3, selectedNodeId: "n" } }).includes(l))).toBe(true);
   });
 });
 
@@ -128,6 +130,9 @@ describe("tier 2 reply check", () => {
     const clarify = { ok: false, reply: CLARIFY_REPLY };
     expect(parseGroundedReply({ action: "reader.resume_reading" }, home)).toEqual(clarify);
     expect(parseGroundedReply({ action: "playground.run_simulation" }, reading)).toEqual(clarify);
+    expect(parseGroundedReply({ action: "playground.read_card" }, reading)).toEqual(clarify);
+    expect(parseGroundedReply({ action: "playground.read_card" }, initialContext("studio"))).toEqual({ ok: true, action: { kind: "playground", op: "read_card" } });
+    expect(isBrainAction({ kind: "playground", op: "say_more", extra: 1 }, initialContext("studio"))).toBe(false);
     expect(parseGroundedReply({ action: "openTopic", topic: "g11-math-hyperbola" }, home)).toEqual(clarify);
     expect(parseGroundedReply({ action: "shell.exec", cmd: "rm" }, home)).toEqual(clarify);
     expect(parseGroundedReply({ action: "navigate", route: "https://evil.example" }, home)).toEqual(clarify);

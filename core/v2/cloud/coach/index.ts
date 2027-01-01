@@ -9,3 +9,4 @@ export * from "./hints";
 export * from "./card";
 export * from "./recall";
 export * from "./architect";
+export * from "./pointFirst";

@@ -96,6 +96,38 @@ describe("simulator notes (F20)", () => {
   });
 });
 
+describe("studio tool checks (Phase 34)", () => {
+  const page = (heard: string[], tree = "") => {
+    let h = heard;
+    return { observe: async () => { const o = { url: "http://h/v2/cloud/studio", title: "Cloud studio", tree, heard: h }; h = []; return o; }, act: async () => {} } as SimPage;
+  };
+  const run = (id: string, heard: string[], answer: string, tree = "") => runTask(TASKS.find((t) => t.id === id)!, page(heard, tree), scripted([{ kind: "done", answer }]));
+
+  it("mental map wants a verdict that starts with Yes", async () => {
+    const yes = "Yes. Student, then Library door, then Library worker, then Lesson list. 3 links, all real.";
+    expect((await run("studio-mental-map", [yes], "Yes, 3 links")).outcome).toBe("passed");
+    expect((await run("studio-mental-map", [`You found the missing part. Your plan is whole again. ${yes}`], "yes")).outcome).toBe("passed");
+    expect((await run("studio-mental-map", ["The Student is not linked to the Lesson list. Yes. all real"], "yes")).outcome).toBe("failed");
+  });
+
+  it("architect wants exactly one order in the list", async () => {
+    const one = '- heading "Orders for the builder" [level=3]\n- list "Orders for the builder":\n  - listitem: Add SQS, called Line, after Library door.\n- paragraph: Missing: Line.';
+    const two = '- list "Orders for the builder":\n  - listitem: Add SQS.\n  - listitem: Add SQS.';
+    expect((await run("studio-architect", ["Missing: Line."], "Missing", one)).outcome).toBe("passed");
+    expect((await run("studio-architect", ["Missing: Line."], "Missing", two)).outcome).toBe("failed");
+  });
+
+  it("braille card wants the card, not the mission story", async () => {
+    expect((await run("studio-braille-card", ["The school audio library. 6 parts and 4 links. Parts. Student"], "The school audio library")).outcome).toBe("passed");
+    expect((await run("studio-braille-card", ["The school audio library. Teachers at a school in Lahore"], "The school audio library")).outcome).toBe("failed");
+  });
+
+  it("point first wants the short point before Say more", async () => {
+    expect((await run("studio-point-first", ["It runs the code. Press Say more for the rest.", "The worker runs the code for each request."], "It runs the code for each request")).outcome).toBe("passed");
+    expect((await run("studio-point-first", ["The worker runs the code for each request."], "It runs the code")).outcome).toBe("failed");
+  });
+});
+
 describe("the score of every run is kept", () => {
   it("counts passes and runs per task over the history", async () => {
     const { passRates, simRun } = await import("./agent");

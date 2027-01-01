@@ -82,8 +82,12 @@ export interface SimTask {
   persona: string;
   start: string;
   goal: string;
-  /** The task succeeded when the model says done and this check passes: `answer` is a case blind regular expression. */
-  check: { heard?: string; path?: string; answer?: string; tree?: string };
+  /**
+   * The task succeeded when the model says done and this check passes. `answer` is a case blind regular
+   * expression. `heard` and `tree` are plain text; `heardMatch` is a case blind regular expression one
+   * announcement must match and `treeMatch` a regular expression the last accessibility tree must match.
+   */
+  check: { heard?: string; heardMatch?: string; path?: string; answer?: string; tree?: string; treeMatch?: string };
 }
 
 export interface StepRecord {
@@ -119,8 +123,10 @@ const passes = (task: SimTask, o: Observation, answer: string, heardAll: string[
   const c = task.check;
   if (c.path && new URL(o.url).pathname !== c.path) return false;
   if (c.heard && !heardAll.some((h) => h.toLowerCase().includes(c.heard!.toLowerCase()))) return false;
+  if (c.heardMatch && !heardAll.some((h) => new RegExp(c.heardMatch!, "i").test(h))) return false;
   if (c.answer && !new RegExp(c.answer, "i").test(answer)) return false;
   if (c.tree && !o.tree.includes(c.tree)) return false;
+  if (c.treeMatch && !new RegExp(c.treeMatch).test(o.tree)) return false;
   return true;
 };
 

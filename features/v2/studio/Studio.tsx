@@ -12,6 +12,7 @@ import { RecallPanel } from "./RecallPanel";
 import { TalkBuild } from "./TalkBuild";
 import { TeachBack } from "./TeachBack";
 import { planWords, useStudio } from "./useStudio";
+import { useStudioVoice } from "./voice";
 
 /**
  * Cloud studio: choose what to build, find the missing part, build by talking, ask the coach,
@@ -21,6 +22,7 @@ import { planWords, useStudio } from "./useStudio";
 export function Studio() {
   const st = useStudio();
   const props: PanelProps = { graph: st.graph, setGraph: st.setGraph, say: st.say, progress: st.progress, setProgress: st.setProgress };
+  useStudioVoice("say_more", st.sayMore);
 
   return (
     <main id="main" className={s.page}>
@@ -29,13 +31,21 @@ export function Studio() {
         The coach uses AI and needs a connection. Building, missions, hints and challenges work without one. This is a
         teaching model, never a real AWS account.
       </p>
+      <div className={s.row}>
+        <input id="studio-fast" type="checkbox" checked={st.fast} onChange={(e) => st.setFast(e.target.checked)} aria-describedby="studio-fast-help" />
+        <label htmlFor="studio-fast">Point first</label>
+        <span id="studio-fast-help">Every long message starts with its point in a few words. Press Say more, in Your plan, for the rest.</span>
+      </div>
       <IdeaPanel st={st} />
       <section className={s.panel} aria-labelledby="studio-plan">
         <h2 id="studio-plan">Your plan</h2>
         {st.title && <p>{st.missing.length > 0 && !st.whole ? `${st.title}. Find what is missing.` : `${st.title}. Your plan is whole.`}</p>}
         <div className={s.buttons}>
-          <button type="button" onClick={() => st.say(planWords(st.graph))}>
+          <button type="button" onClick={() => st.sayLong(planWords(st.graph))}>
             What is my plan?
+          </button>
+          <button type="button" onClick={st.sayMore} aria-disabled={!st.more}>
+            Say more
           </button>
         </div>
         <Builder {...props} heading="Add and link parts" />

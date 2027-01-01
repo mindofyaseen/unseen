@@ -4,6 +4,7 @@ import { useState } from "react";
 import { checkRecall, recallQuestion, recallTask, type RecallTask } from "@/core/v2/cloud/coach";
 import s from "../lab/v2.module.css";
 import type { Studio } from "./useStudio";
+import { useStudioVoice } from "./voice";
 
 /** Walk a path through the plan from memory. Pure code checks every link, so it works offline. */
 export function RecallPanel({ st }: { st: Studio }) {
@@ -16,14 +17,16 @@ export function RecallPanel({ st }: { st: Studio }) {
     setSeed(seed + 1);
     setTask(t);
     setWords("");
-    st.say(t ? recallQuestion(st.graph, t) : "Your plan has no path of two links yet. Choose a mission first.");
+    st.sayLong(t ? recallQuestion(st.graph, t) : "Your plan has no path of two links yet. Choose a mission first.");
   };
 
   const check = () => {
     if (!task) return st.say("Ask for a path to walk first.");
     if (!words.trim()) return st.say("Say the path first, part by part.");
-    st.say(checkRecall(st.graph, task, words).said);
+    st.sayLong(checkRecall(st.graph, task, words).said);
   };
+  useStudioVoice("walk_path", give);
+  useStudioVoice("check_path", check);
 
   return (
     <section className={s.panel} aria-labelledby="studio-recall">

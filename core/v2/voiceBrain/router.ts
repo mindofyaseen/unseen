@@ -1,5 +1,5 @@
 import { normalizePhrase, parseVoiceCommand, type VoiceOptions } from "@unseen/engine";
-import { CHANGE_TEXT_MAX, NODE_NAME, RECALL_MAX, STEP_TEXT_MAX, isBrainAction, isSafeText, whyNotAllowed, type BrainAction, type PlaygroundConcept } from "./actions";
+import { CHANGE_TEXT_MAX, NODE_NAME, RECALL_MAX, STEP_TEXT_MAX, isBrainAction, isSafeText, whyNotAllowed, type BrainAction, type PlaygroundConcept, type StudioOp } from "./actions";
 import type { BrainContext } from "./context";
 import { CLARIFY_REPLY, buildGroundedRequest, type GroundedRequest } from "./grounded";
 
@@ -56,6 +56,7 @@ const inDocument = (ctx: BrainContext) => Boolean(ctx.document) && !ctx.diagram;
 const strict = (action: BrainAction): Match => ({ action, strict: true });
 const soft = (action: BrainAction): Match => ({ action, strict: false });
 const reader = (op: Extract<BrainAction, { kind: "reader" }>["op"]): BrainAction => ({ kind: "reader", op });
+const studio = (op: StudioOp): BrainAction => ({ kind: "playground", op });
 
 /** The brain's phrases, in order. The first rule that matches wins. */
 const RULES: Rule[] = [
@@ -142,6 +143,15 @@ const RULES: Rule[] = [
     if (/^(explain|describe) (this|the|that) (node|part|component|block)$|^what does (this|that|the) (node|part|component) do$/.test(t)) return strict({ kind: "playground", op: "explain_node" });
     return /^(explain this|explain it|explain that)$/.test(t) && ctx.playground?.selectedNodeId ? soft({ kind: "playground", op: "explain_node" }) : null;
   },
+
+  // Cloud studio. Each runs only on the studio page; "say more" elsewhere falls through to the grammar.
+  (t) =>
+    /^(give me |start |open )?(a |the |my )?(path to walk|mental map)$|^(walk|give me) (a|the|my) path( to walk)?$|^let me walk a path$/.test(t) ? strict(studio("walk_path")) : null,
+  (t) => (/^check (my|the) (path|walk)$|^is my path right$/.test(t) ? strict(studio("check_path")) : null),
+  (t) =>
+    /^(read|say)( me)? (the|my) (braille |plan )?card( aloud| out loud)?$|^(the |my )?braille card$|^read (the |my )?braille$/.test(t) ? strict(studio("read_card")) : null,
+  (t) => (/^(say|tell me|give me) (more|the rest)$|^(say|tell me) more (about that|please)$/.test(t) ? soft(studio("say_more")) : null),
+  (t) => (/^check (the|my) (build|builder)$|^check what (they|my friend|the builder) built$/.test(t) ? strict(studio("check_build")) : null),
 ];
 
 /**
