@@ -146,6 +146,26 @@ export function dropClosingQuestion(answer: string): string {
   return sentences.join(" ");
 }
 
+/**
+ * The kind of part a question names that the plan does not have, such as "What does the queue do?" on
+ * a plan with no queue. The model then answers about a part that is not there and the grounding check
+ * rightly refuses, so the student hears plainly that the part is missing instead. A kind the mission
+ * took out is never named, so the answer to a mission stays hidden.
+ */
+export function absentPart(question: string, graph: Graph, hidden: readonly Concept[] = []): string | null {
+  const lower = ` ${question.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const have = new Set(graph.nodes.map((n) => (n.service ? defaultCatalog.byId(n.service)?.concept : undefined)).filter(Boolean));
+  for (const [concept, label] of Object.entries(CONCEPT_LABEL) as [Concept, string][]) {
+    if (have.has(concept) || hidden.includes(concept)) continue;
+    const bare = label.replace(/^(a|an) /, "");
+    const names = [bare, concept.replace(/-/g, " "), ...defaultCatalog.byConcept(concept).map((x) => x.name.toLowerCase().replace(/^(amazon|aws) /, ""))];
+    if (names.some((x) => x.length > 2 && lower.includes(` ${x.replace(/[^a-z0-9]+/g, " ").trim()} `))) {
+      return `Your plan has no ${bare} yet, so I cannot say what it does here. Ask me about a part that is in your plan, or add one.`;
+    }
+  }
+  return null;
+}
+
 const NOT_SURE = "I am not sure from your plan alone. Ask me about one part by its name, or run the plan and ask again.";
 
 /** The words that would give a mission's missing part away: its service names and its job's label. */
@@ -195,7 +215,10 @@ export async function askCoach(input: { graph: Graph; question: string; history:
   const meta = { modelId: res.modelId, costMicros: res.costMicros };
   const checked = answer ? await guardOutput(answer, "coach_output", { groundingSource: `${facts}\n${mission?.story ?? ""}`, query: plainQuestion(question, input.graph), deadline }) : null;
   // With a mission open, the ladder's own hint is true and gives nothing away, so it stands in for a refused answer.
-  if (!checked || checked.blocked) return { answer: mission && rung ? hintFor(mission.hints, rung) : NOT_SURE, outcome: "not_grounded", ...meta };
+  if (!checked || checked.blocked) {
+    const answer = mission && rung ? hintFor(mission.hints, rung) : (absentPart(question, input.graph, mission?.holes) ?? NOT_SURE);
+    return { answer, outcome: "not_grounded", ...meta };
+  }
   if (mission && rung && rung < 3) {
     const lower = checked.text.toLowerCase();
     if (secretWords(input.missionId, input.graph).some((w) => lower.includes(w.toLowerCase()))) {

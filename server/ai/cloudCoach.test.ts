@@ -208,6 +208,27 @@ describe("dropClosingQuestion", () => {
   });
 });
 
+describe("absentPart", () => {
+  it("names a kind of part the plan does not have, but never the mission's hidden one", async () => {
+    const { absentPart } = await import("./cloudCoach");
+    const library = MISSIONS.find((m) => m.id === "audio-library")!;
+    expect(absentPart("What does the queue do?", library.plan)).toContain("no queue");
+    expect(absentPart("What does SQS do here?", library.plan)).toContain("no queue");
+    expect(absentPart("Why keep files in storage?", library.plan)).toBeNull();
+    const half = holeOut(library.plan, [...library.holes]).half;
+    expect(absentPart("What does the content network do?", half, library.holes)).toBeNull();
+  });
+
+  it("is said when an answer about a missing part is refused", async () => {
+    converse.mockResolvedValue(reply({ answer: "The queue holds jobs." }));
+    guardOut.mockResolvedValue({ intervened: true, blocked: true, text: "", reasons: ["grounding"] });
+    const library = MISSIONS.find((m) => m.id === "audio-library")!;
+    const r = await askCoach({ graph: library.plan, question: "What does the queue do?", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("not_grounded");
+    expect(r.answer).toContain("Your plan has no queue yet");
+  });
+});
+
 describe("askCoach with a hint level", () => {
   it("says the mission's hint when the answer is not grounded", async () => {
     converse.mockResolvedValue(reply({ answer: "Something." }));
