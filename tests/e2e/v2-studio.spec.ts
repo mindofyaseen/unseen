@@ -73,6 +73,27 @@ test.describe("cloud studio", () => {
     await press(page, "Check my explanation");
     await expect(said).toHaveText("Coach marked: you said 1 of 3 points.");
 
+    // Mental map: a path from memory, checked by code with no connection.
+    await press(page, "Give me a path to walk");
+    await expect(said).toContainText("Without hearing your plan");
+    await type(page, "The path, part by part", "flying carpet");
+    await press(page, "Check my path");
+    await expect(said).toContainText('I did not find "flying carpet"');
+
+    // Architect and builder: an order is listed for the builder and the build is checked against it.
+    await type(page, "Order", "add SQS called Line after Library door");
+    await press(page, "Add order");
+    await expect(page.getByRole("list", { name: "Orders for the builder" }).getByRole("listitem")).toHaveCount(1);
+    await press(page, "Check the build");
+    await expect(said).toContainText("Missing");
+
+    // Braille card: read aloud and downloaded as BRF.
+    await press(page, "Read the card");
+    await expect(said).toContainText(library.title);
+    const download = page.waitForEvent("download");
+    await press(page, "Download BRF");
+    expect((await download).suggestedFilename()).toMatch(/\.brf$/);
+
     expect(await axeProblems(page)).toEqual([]);
     await page.setViewportSize({ width: 320, height: 800 });
     expect(await tooWide(page)).toEqual([]);

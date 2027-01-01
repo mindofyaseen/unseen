@@ -3,16 +3,20 @@
 import s from "../lab/v2.module.css";
 import { Builder } from "../cloud/Builder";
 import type { PanelProps } from "../cloud/useCloud";
+import { ArchitectPanel } from "./ArchitectPanel";
+import { BrailleCard } from "./BrailleCard";
 import { ChallengePanel } from "./ChallengePanel";
 import { CoachPanel } from "./CoachPanel";
 import { IdeaPanel } from "./IdeaPanel";
+import { RecallPanel } from "./RecallPanel";
 import { TalkBuild } from "./TalkBuild";
 import { TeachBack } from "./TeachBack";
 import { planWords, useStudio } from "./useStudio";
 
 /**
  * Cloud studio: choose what to build, find the missing part, build by talking, ask the coach,
- * take a challenge and teach it back. Every result is said in one polite live region.
+ * take a challenge and teach it back, walk a path from memory, lead a sighted builder and take the plan home
+ * as a Braille card. Every result is said in one polite live region.
  */
 export function Studio() {
   const st = useStudio();
@@ -40,6 +44,9 @@ export function Studio() {
       <CoachPanel st={st} />
       <ChallengePanel st={st} />
       <TeachBack st={st} />
+      <RecallPanel st={st} />
+      <ArchitectPanel st={st} />
+      <BrailleCard st={st} />
       <p aria-live="polite" role="status" className={s.sr}>
         {st.said}
       </p>

@@ -237,3 +237,54 @@ describe("askCoach with a hint level", () => {
     expect(r).toMatchObject({ outcome: "not_grounded", answer: mission.hints[1] });
   });
 });
+
+describe("askCoach for a fast listener", () => {
+  type Req = { system: { text: string }[]; toolConfig: { tools: { toolSpec: { inputSchema: { json: { properties: Record<string, unknown>; required: string[] } } } }[] } };
+  const request = () => (converse.mock.calls[0]![0] as { build: (m: string) => Req }).build("m");
+
+  it("asks for a core, checks it with the answer in one call and clips it to six words", async () => {
+    converse.mockResolvedValue(reply({ core: "The shelf keeps your files safe and sound forever", answer: "The shelf holds your files. Without it, files could be lost." }));
+    const r = await askCoach({ graph: mission.plan, question: "Why is the shelf here?", history: [], brief: true, deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "answered", core: "The shelf keeps your files safe", answer: "The shelf holds your files. Without it, files could be lost." });
+    expect(guardOut).toHaveBeenCalledTimes(1);
+    expect(guardOut.mock.calls[0]![0]).toBe("The shelf keeps your files safe\nThe shelf holds your files. Without it, files could be lost.");
+    const req = request();
+    expect(req.system[0]!.text).toContain("at most six words");
+    expect(req.toolConfig.tools[0]!.toolSpec.inputSchema.json.required).toEqual(["core", "answer"]);
+  });
+
+  it("withholds a core that gives the hidden part away below hint level 3", async () => {
+    const { half, removed } = holeOut(mission.plan, mission.holes);
+    const name = removed[0]!.service!;
+    converse.mockResolvedValue(reply({ core: `Add ${name}`, answer: "Students far away wait a long time. What could help?" }));
+    const r = await askCoach({ graph: half, question: "What is missing?", history: [], missionId: mission.id, rung: 1, brief: true, deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "withheld", answer: mission.hints[0] });
+    expect(r.core).toBeUndefined();
+  });
+
+  it("has no core on a fallback", async () => {
+    converse.mockResolvedValue(reply({ core: "Made up", answer: "Made up." }));
+    guardOut.mockResolvedValue({ intervened: true, blocked: true, text: "", reasons: ["grounding"] });
+    const r = await askCoach({ graph: mission.plan, question: "Why?", history: [], brief: true, deadline: deadline() });
+    expect(r.outcome).toBe("not_grounded");
+    expect(r.core).toBeUndefined();
+  });
+
+  it("asks for no core and returns none when brief is off", async () => {
+    converse.mockResolvedValue(reply({ core: "Ignored core", answer: "The kitchen does the work." }));
+    const r = await askCoach({ graph: mission.plan, question: "What does this part do?", history: [], deadline: deadline() });
+    expect(r.core).toBeUndefined();
+    expect(guardOut.mock.calls[0]![0]).toBe("The kitchen does the work.");
+    const req = request();
+    expect(req.toolConfig.tools[0]!.toolSpec.inputSchema.json.properties).not.toHaveProperty("core");
+    expect(req.system[0]!.text).not.toContain("at most six words");
+  });
+});
+
+describe("clipCore", () => {
+  it("keeps at most six words and ignores what is not text", async () => {
+    const { clipCore } = await import("./cloudCoach");
+    expect(clipCore("  one two   three four five six seven ")).toBe("one two three four five six");
+    expect(clipCore(42)).toBe("");
+  });
+});

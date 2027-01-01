@@ -190,8 +190,19 @@ const ASK_SYSTEM = `You are the coach in Cloud studio, where a blind student bui
 - When a hint level is given, it decides how much you may say: level 1 names the problem only, level 2 the kind of part, level 3 may name the part. Below level 3 never name the missing part or its AWS service, and end with one short question.
 - With no hint level, answer and stop: do not end with a question.`;
 
-/** Features 1, 4 and 6: a question about the student's own plan, with the hint ladder when a mission is open. */
-export async function askCoach(input: { graph: Graph; question: string; history: CoachTurn[]; missionId?: string; rung?: 1 | 2 | 3; deadline: number }): Promise<{ answer: string } & CoachMeta> {
+/** The most words a fast listener's core may have. */
+export const CORE_WORDS = 6;
+
+/** A core cut to at most six words in code: the model's own count is never trusted. */
+export function clipCore(v: unknown): string {
+  if (typeof v !== "string") return "";
+  return v.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).slice(0, CORE_WORDS).join(" ").slice(0, 80);
+}
+
+const BRIEF_RULE = `- The student listens fast. Also give the core: the point of your answer in at most six words, said first. The answer then says the rest.`;
+
+/** Features 1, 4 and 6: a question about the student's own plan, with the hint ladder when a mission is open. With brief, a core of at most six words is said first. */
+export async function askCoach(input: { graph: Graph; question: string; history: CoachTurn[]; missionId?: string; rung?: 1 | 2 | 3; brief?: boolean; deadline: number }): Promise<{ answer: string; core?: string } & CoachMeta> {
   const { deadline } = input;
   const question = clip(input.question, 300);
   const history = input.history.slice(-6).map((t) => ({ role: t.role, text: clip(t.text, 400) }));
@@ -208,24 +219,38 @@ export async function askCoach(input: { graph: Graph; question: string; history:
     ...history.map((t, i) => `${t.role === "student" ? "Student" : "Coach"}: ${masked[i] ?? t.text}`),
     `Student: ${masked[masked.length - 1] ?? question}`,
   ].filter(Boolean);
-  const res = await call("coach_ask", ASK_SYSTEM, lines.join("\n\n"), tool("Say the answer to the student.", { answer: { type: "string", description: "At most three short spoken sentences." } }, ["answer"]), 600, deadline);
+  const brief = input.brief === true;
+  const props: Record<string, unknown> = { answer: { type: "string", description: "At most three short spoken sentences." } };
+  if (brief) props.core = { type: "string", description: "The point of the answer in at most six words." };
+  const system = brief ? `${ASK_SYSTEM}\n${BRIEF_RULE}` : ASK_SYSTEM;
+  const res = await call("coach_ask", system, lines.join("\n\n"), tool("Say the answer to the student.", props, brief ? ["core", "answer"] : ["answer"]), 600, deadline);
   const said = text(res.input.answer, 600);
   // The guardrail checks exactly the words the student will hear.
   const answer = mission && rung ? said : dropClosingQuestion(said);
+  const core = brief && answer ? clipCore(res.input.core) : "";
   const meta = { modelId: res.modelId, costMicros: res.costMicros };
-  const checked = answer ? await guardOutput(answer, "coach_output", { groundingSource: `${facts}\n${mission?.story ?? ""}`, query: plainQuestion(question, input.graph), deadline }) : null;
+  // One check for both: the core on the first line, the answer after it, so the cost does not double.
+  const spoken = core ? `${core}\n${answer}` : answer;
+  const checked = answer ? await guardOutput(spoken, "coach_output", { groundingSource: `${facts}\n${mission?.story ?? ""}`, query: plainQuestion(question, input.graph), deadline }) : null;
   // With a mission open, the ladder's own hint is true and gives nothing away, so it stands in for a refused answer.
   if (!checked || checked.blocked) {
     const answer = mission && rung ? hintFor(mission.hints, rung) : (absentPart(question, input.graph, mission?.holes) ?? NOT_SURE);
     return { answer, outcome: "not_grounded", ...meta };
   }
+  // The hidden part stays hidden in the core too: the whole checked text is searched.
   if (mission && rung && rung < 3) {
     const lower = checked.text.toLowerCase();
     if (secretWords(input.missionId, input.graph).some((w) => lower.includes(w.toLowerCase()))) {
       return { answer: hintFor(mission.hints, rung), outcome: "withheld", ...meta };
     }
   }
-  return { answer: checked.text, outcome: "answered", ...meta };
+  if (!core) return { answer: checked.text, outcome: "answered", ...meta };
+  // A masked text that lost its line break is said whole, with no core: a core is never guessed.
+  const cut = checked.text.indexOf("\n");
+  const rest = cut < 0 ? "" : checked.text.slice(cut + 1).trim();
+  if (!rest) return { answer: checked.text.trim(), outcome: "answered", ...meta };
+  const outCore = clipCore(checked.text.slice(0, cut));
+  return { answer: rest, ...(outCore ? { core: outCore } : {}), outcome: "answered", ...meta };
 }
 
 /** "Why is this here?" with no AI: the playground's own explanation of one part. */

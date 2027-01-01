@@ -14,7 +14,7 @@ const Plan = CloudGraph.refine((g) => g.nodes.length <= 30 && g.edges.length <= 
 const Turn = z.object({ role: z.enum(["student", "coach"]), text: z.string().min(1).max(600) });
 
 const Body = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("ask"), graph: Plan, question: z.string().min(1).max(300), history: z.array(Turn).max(6).default([]), missionId: z.string().max(40).optional(), rung: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }),
+  z.object({ mode: z.literal("ask"), graph: Plan, question: z.string().min(1).max(300), history: z.array(Turn).max(6).default([]), missionId: z.string().max(40).optional(), rung: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), brief: z.boolean().optional() }),
   z.object({ mode: z.literal("idea"), idea: z.string().min(1).max(300).optional(), missionId: z.string().max(40).optional() }),
   z.object({ mode: z.literal("build"), graph: Plan, words: z.string().min(1).max(300) }),
   z.object({ mode: z.literal("challenge"), before: Plan, after: Plan }),
@@ -36,7 +36,7 @@ export const POST = route(
     switch (body.mode) {
       case "ask": {
         const r = await askCoach({ ...body, deadline });
-        return json({ answer: r.answer, outcome: r.outcome });
+        return json({ answer: r.answer, ...(r.core ? { core: r.core } : {}), outcome: r.outcome });
       }
       case "idea": {
         const r = await ideaToPlan({ idea: body.idea, missionId: body.missionId, deadline });

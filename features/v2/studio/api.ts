@@ -4,13 +4,14 @@ import type { CloudGraph, Concept } from "@/core/v2/cloud";
 export type Turn = { role: "student" | "coach"; text: string };
 
 export type CoachRequest =
-  | { mode: "ask"; graph: CloudGraph; question: string; history: Turn[]; missionId?: string; rung?: 1 | 2 | 3 }
+  | { mode: "ask"; graph: CloudGraph; question: string; history: Turn[]; missionId?: string; rung?: 1 | 2 | 3; brief?: boolean }
   | { mode: "idea"; idea?: string; missionId?: string }
   | { mode: "build"; graph: CloudGraph; words: string }
   | { mode: "challenge"; before: CloudGraph; after: CloudGraph }
   | { mode: "teachback"; concept: Concept; words: string };
 
-export type AskReply = { answer: string; outcome: string };
+/** With brief, `core` is the point first: at most six words. It is absent on a fallback. */
+export type AskReply = { answer: string; core?: string; outcome: string };
 export type IdeaReply = { title: string; half: CloudGraph; full: CloudGraph; holes: Concept[]; missing: string[]; from: "ai" | "mission"; missionId: string | null; said: string; outcome: string };
 export type BuildReply = { graph: CloudGraph; done: string[]; refused: { reason: string }[]; said: string; outcome: string };
 export type ChallengeReply = { challenge: { id: string; title: string }; fixed: boolean; better: string[]; worse: string[]; said: string; outcome: string };
