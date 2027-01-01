@@ -1,0 +1,38 @@
+name: ZAP baseline
+
+# Review 2026-12-31 F08: a dynamic scan of the running site. The OWASP ZAP baseline scan spiders the
+# preview environment and reports passive findings only: it sends no attacks, so it is safe to run
+# against a live environment. Free on GitHub Actions for this public repo.
+
+on:
+  schedule:
+    # Mondays at 04:17 UTC, a quiet hour for the preview environment.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+# The action writes no issue (allow_issue_writing is false) and uploads its report as a build artifact,
+# which needs no extra permission.
+permissions:
+  contents: read
+
+concurrency:
+  group: zap
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Checked out so a .zap/rules.tsv can be added later to ignore a known false positive, with its reason.
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: https://preview-ovj3--unseen.amplify.app
+          allow_issue_writing: false
+          # Fails the job only on FAIL level rules: -I keeps WARN level alerts in the report without failing.
+          fail_action: true
+          cmd_options: "-I"
+          artifact_name: zap-baseline

@@ -93,9 +93,12 @@ Resources:
             AllowedHeaders: ["*"]
             ExposedHeaders: [ETag]
             MaxAge: 3600
+      # Review 2026-12-31 F12: uploaded photos and PDF pages may show a student's work
+      # (docs/ops/DATA_CLASSIFICATION.md).
       Tags:
         - { Key: app, Value: !Ref AppName }
         - { Key: env, Value: !Ref EnvName }
+        - { Key: Classification, Value: student-data }
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -133,9 +136,11 @@ Resources:
           - AuthType: AWS_IAM
         DefaultSubscribeAuthModes:
           - AuthType: API_KEY
+      # F12: live class events carry students' first names and drill fixes in transit.
       Tags:
         - { Key: app, Value: !Ref AppName }
         - { Key: env, Value: !Ref EnvName }
+        - { Key: Classification, Value: student-data }
 
   EventsApiKey:
     Type: AWS::AppSync::ApiKey
