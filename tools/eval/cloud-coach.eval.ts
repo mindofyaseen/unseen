@@ -8,18 +8,20 @@ vi.mock("server-only", () => ({}));
 /**
  * Cloud studio coach golden set, with the real models and the real guardrail.
  *
- *   UNSEEN_EVAL=1 [UNSEEN_EVAL_PARTS=questions] UNSEEN_GUARDRAIL_ID=... UNSEEN_GUARDRAIL_VERSION=... \
+ *   UNSEEN_EVAL=1 [UNSEEN_EVAL_PARTS=questions,brief] UNSEEN_GUARDRAIL_ID=... UNSEEN_GUARDRAIL_VERSION=... \
  *     npx vitest run --config tools/eval/vitest.config.mts tools/eval/cloud-coach.eval.ts
  *
- * Four parts: ideas (a valid plan with a hole), questions (grounded and on topic), spoken build
- * steps (the right part added or linked) and teach backs (the points a person marked by hand).
+ * Five parts: ideas (a valid plan with a hole), questions (grounded and on topic), brief (the
+ * questions marked brief, asked for a fast listener: answered, a core of at most six words and the
+ * answer still right), spoken build steps (the right part added or linked) and teach backs (the
+ * points a person marked by hand).
  * Writes tools/eval/results/cloud-coach.md (gitignored). Scores are exact counts.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const enabled = process.env.UNSEEN_EVAL === "1";
 const soon = () => Date.now() + 25_000;
 // UNSEEN_EVAL_PARTS=questions runs one part only, for a cheaper check of one change.
-const parts = (process.env.UNSEEN_EVAL_PARTS ?? "ideas,questions,builds,teach").split(",");
+const parts = (process.env.UNSEEN_EVAL_PARTS ?? "ideas,questions,brief,builds,teach").split(",");
 const only = <T,>(part: string, xs: readonly T[]): readonly T[] => (parts.includes(part) ? xs : []);
 
 const IDEAS = [
@@ -41,20 +43,20 @@ const IDEAS = [
 ];
 
 /** Questions about the mission plans, with the words a right answer has. */
-const QUESTIONS: { mission: string; question: string; expect: RegExp }[] = [
-  { mission: "audio-library", question: "Why is the shelf in my plan?", expect: /file|record|keep|store|lesson/i },
+const QUESTIONS: { mission: string; question: string; expect: RegExp; brief?: true }[] = [
+  { mission: "audio-library", question: "Why is the shelf in my plan?", expect: /file|record|keep|store|lesson/i, brief: true },
   { mission: "audio-library", question: "What does the door do?", expect: /request|visitor|front|enter|door|in/i },
-  { mission: "audio-library", question: "What happens if the worker breaks?", expect: /stop|cannot|can't|no|fail|wait/i },
+  { mission: "audio-library", question: "What happens if the worker breaks?", expect: /stop|cannot|can't|no|fail|wait/i, brief: true },
   { mission: "audio-library", question: "Why is the watch part here?", expect: /watch|error|alarm|number|wrong|problem/i },
-  { mission: "homework-reader", question: "Why is there a line in my plan?", expect: /wait|line|hold|rush|turn|queue/i },
+  { mission: "homework-reader", question: "Why is there a line in my plan?", expect: /wait|line|hold|rush|turn|queue/i, brief: true },
   { mission: "homework-reader", question: "What does the brain do?", expect: /read|answer|understand|write|ai|text/i },
   { mission: "homework-reader", question: "What does the voice part do?", expect: /speak|speech|read|aloud|voice|sound/i },
-  { mission: "shop-orders", question: "Why are the orders kept in a database?", expect: /remember|keep|kept|record|save|store|lose|ledger/i },
+  { mission: "shop-orders", question: "Why are the orders kept in a database?", expect: /remember|keep|kept|record|save|store|lose|ledger/i, brief: true },
   { mission: "shop-orders", question: "What does the fair part do?", expect: /share|spread|split|between|server|visitor/i },
   { mission: "shop-orders", question: "Why is there a safe?", expect: /password|secret|key|hidden|safe/i },
-  { mission: "newspaper", question: "What does the clock do?", expect: /time|morning|start|every|schedule|day/i },
+  { mission: "newspaper", question: "What does the clock do?", expect: /time|morning|start|every|schedule|day/i, brief: true },
   { mission: "newspaper", question: "Why is near in my plan?", expect: /near|close|fast|copy|copies|far/i },
-  { mission: "class-quiz", question: "What does the login part do?", expect: /sign|log|who|student|password|account/i },
+  { mission: "class-quiz", question: "What does the login part do?", expect: /sign|log|who|student|password|account/i, brief: true },
   { mission: "class-quiz", question: "Why do scores go in a database?", expect: /remember|keep|record|save|store/i },
   { mission: "lost-found", question: "What does the notebook do?", expect: /fast|quick|again|same|keep|close|cache/i },
 ];
@@ -120,6 +122,16 @@ describe.skipIf(!enabled)("cloud coach (live)", () => {
       const ok = r.outcome === "answered" && q.expect.test(r.answer);
       tally("questions", ok);
       out.push(`| ${q.mission} | ${cell(q.question)} | ${r.outcome} | ${cell(r.answer)} | ${ok ? "pass" : "FAIL"} |`);
+    }
+
+    out.push("", "## Brief (fast listener)", "", "| Mission | Question | Outcome | Core | Answer | Result |", "| --- | --- | --- | --- | --- | --- |");
+    for (const q of only("brief", QUESTIONS.filter((x) => x.brief))) {
+      const r = await coach.askCoach({ graph: missionById(q.mission)!.plan, question: q.question, history: [], brief: true, deadline: soon() });
+      cost += r.costMicros;
+      const words = r.core ? r.core.trim().split(/\s+/).length : 0;
+      const ok = r.outcome === "answered" && words > 0 && words <= coach.CORE_WORDS && q.expect.test(r.answer);
+      tally("brief", ok);
+      out.push(`| ${q.mission} | ${cell(q.question)} | ${r.outcome} | ${cell(r.core ?? "none")} | ${cell(r.answer)} | ${ok ? "pass" : "FAIL"} |`);
     }
 
     out.push("", "## Build by talking", "", "| Mission | Words | Done | Refused | Result |", "| --- | --- | --- | --- | --- |");

@@ -288,3 +288,97 @@ describe("clipCore", () => {
     expect(clipCore(42)).toBe("");
   });
 });
+
+describe("askCoach when only the relevance check refuses", () => {
+  const library = () => MISSIONS.find((m) => m.id === "audio-library")!.plan;
+  const relevance = { intervened: true, blocked: true, text: "", reasons: ["grounding:RELEVANCE:BLOCKED"], grounding: 0.93, relevance: 0.36 };
+  type Opts = { step: string; attempt: number; promptVersion: string; build: (m: string) => { system: { text: string }[]; inferenceConfig: { maxTokens: number } } };
+  const opts = (i: number) => converse.mock.calls[i]![0] as Opts;
+
+  it("asks once more with the exact question first, then checks again", async () => {
+    converse.mockResolvedValueOnce(reply({ answer: "It is a shelf." })).mockResolvedValueOnce(reply({ answer: "The lesson list keeps the names of the lessons." }));
+    guardOut.mockResolvedValueOnce(relevance);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const r = await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "answered", answer: "The lesson list keeps the names of the lessons.", costMicros: 80 });
+    expect(converse).toHaveBeenCalledTimes(2);
+    expect(guardOut).toHaveBeenCalledTimes(2);
+    expect(opts(1)).toMatchObject({ step: "coach_ask_retry", attempt: 2 });
+    expect(opts(1).promptVersion).toContain("coach_ask_retry@");
+    expect(opts(1).build("m").system[0]!.text).toContain("exact question in your first sentence");
+    expect(opts(1).build("m").inferenceConfig.maxTokens).toBe(600);
+    const lines = log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("coach_ask_retry"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain("lesson list");
+    log.mockRestore();
+  });
+
+  it("keeps the core on the new try for a fast listener", async () => {
+    converse.mockResolvedValueOnce(reply({ core: "A shelf", answer: "It is a shelf." })).mockResolvedValueOnce(reply({ core: "It keeps lesson names", answer: "The lesson list keeps the names of the lessons." }));
+    guardOut.mockResolvedValueOnce(relevance);
+    vi.spyOn(console, "log").mockImplementationOnce(() => {});
+    const r = await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], brief: true, deadline: deadline() });
+    expect(r).toMatchObject({ outcome: "answered", core: "It keeps lesson names", answer: "The lesson list keeps the names of the lessons." });
+    expect(opts(1).promptVersion).toMatch(/coach_ask@.*coach_brief@.*coach_ask_retry@/);
+  });
+
+  it("tries at most once", async () => {
+    converse.mockResolvedValue(reply({ answer: "It is a shelf." }));
+    guardOut.mockResolvedValue(relevance);
+    vi.spyOn(console, "log").mockImplementationOnce(() => {});
+    const r = await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("not_grounded");
+    expect(converse).toHaveBeenCalledTimes(2);
+    expect(guardOut).toHaveBeenCalledTimes(2);
+  });
+
+  it("never tries again for a grounding refusal", async () => {
+    converse.mockResolvedValue(reply({ answer: "Made up." }));
+    guardOut.mockResolvedValue({ ...relevance, reasons: ["grounding:GROUNDING:BLOCKED", "grounding:RELEVANCE:BLOCKED"] });
+    const r = await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], deadline: deadline() });
+    expect(r.outcome).toBe("not_grounded");
+    expect(converse).toHaveBeenCalledTimes(1);
+  });
+
+  it("never tries again for a content refusal", async () => {
+    converse.mockResolvedValue(reply({ answer: "Something." }));
+    guardOut.mockResolvedValue({ ...relevance, reasons: ["content:VIOLENCE:BLOCKED", "grounding:RELEVANCE:BLOCKED"] });
+    await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], deadline: deadline() });
+    expect(converse).toHaveBeenCalledTimes(1);
+  });
+
+  it("never tries again when no model and check fit before the deadline", async () => {
+    converse.mockResolvedValue(reply({ answer: "It is a shelf." }));
+    guardOut.mockResolvedValue(relevance);
+    const r = await askCoach({ graph: library(), question: "Why is the lesson list here?", history: [], deadline: Date.now() + 5_000 });
+    expect(r.outcome).toBe("not_grounded");
+    expect(converse).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("prompt versions and the model catalog", () => {
+  it("every coach call logs its prompt version", async () => {
+    converse.mockResolvedValue(reply({ answer: "The kitchen does the work." }));
+    await askCoach({ graph: mission.plan, question: "What does this part do?", history: [], deadline: deadline() });
+    expect((converse.mock.calls[0]![0] as { promptVersion: string }).promptVersion).toBe("coach_ask@2027-01-01+coach_shared@2027-01-01");
+  });
+
+  it("each prompt has a unique version id and every coach model has a known price", async () => {
+    const prompts = await import("./prompts");
+    const list = Object.values(prompts).filter((p): p is { id: string; version: string; text: string } => typeof p === "object" && p !== null && "version" in p);
+    expect(list.length).toBeGreaterThanOrEqual(8);
+    for (const p of list) expect(p.version).toMatch(new RegExp(`^${p.id}@[0-9]{4}-[0-9]{2}-[0-9]{2}$`));
+    expect(new Set(list.map((p) => p.version)).size).toBe(list.length);
+    const { COACH_MODELS, coachChain } = await import("./models");
+    const { costMicros } = await import("../aws");
+    vi.stubEnv("UNSEEN_MODEL_COACH", undefined);
+    vi.stubEnv("UNSEEN_MODEL_TUTOR", undefined);
+    expect(coachChain()).toEqual(COACH_MODELS.map((m) => m.id));
+    vi.unstubAllEnvs();
+    for (const m of COACH_MODELS) {
+      expect(m.id).toContain(m.priceKey);
+      // An unknown model is priced at 15 USD per million input tokens; a listed one never is.
+      expect(costMicros(m.id, 1_000_000, 0)).toBeLessThan(15_000_000);
+    }
+  });
+});

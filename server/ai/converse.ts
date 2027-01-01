@@ -24,6 +24,8 @@ export interface CallLog {
   step: string;
   modelId: string;
   attempt: number;
+  /** The version id of the prompt the request used, when the caller gives one. */
+  promptVersion?: string;
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
@@ -63,6 +65,8 @@ export interface CallOptions {
   minTimeMs?: number;
   /** Which logical attempt of the step this is (a repair round is attempt 2). */
   attempt?: number;
+  /** The version id of the prompt `build` uses, written to each log line. */
+  promptVersion?: string;
   send?: Sender;
   log?: (line: CallLog) => void;
 }
@@ -84,7 +88,7 @@ export async function converseWithFallback(options: CallOptions): Promise<CallRe
     const last = i === chain.length - 1;
     const time = !last && left * (1 - SHARE) >= minTimeMs ? left * SHARE : left;
     const started = Date.now();
-    const line = { msg: "bedrock call" as const, jobId: options.jobId ?? null, step: options.step, modelId, attempt: options.attempt ?? 1 };
+    const line = { msg: "bedrock call" as const, jobId: options.jobId ?? null, step: options.step, modelId, attempt: options.attempt ?? 1, ...(options.promptVersion ? { promptVersion: options.promptVersion } : {}) };
     try {
       const response = await send(options.build(modelId), AbortSignal.timeout(Math.floor(time)));
       const inputTokens = response.usage?.inputTokens ?? 0;
