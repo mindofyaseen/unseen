@@ -2,6 +2,12 @@
 
 This file gives a project partner and their coding agent (such as Claude Code) the exact current state of Unseen, what is already built, what is temporary, and how to collaborate safely without breaking the core system.
 
+## 0. Update of 2027-01-02 (read this first)
+
+- The state below is of 2026-12-11. For the current state, the reasons behind the rules and the open work, read [docs/THINKING.md](THINKING.md), then [docs/API_HANDOFF.md](API_HANDOFF.md) (its section "NO UI YET: FOR THE FRONTEND PARTNER" lists what needs a screen).
+- Tests on 2027-01-01: `npm run check` 1839 unit tests pass (8 skipped) in 205 files; Playwright 160 pass (18 skipped); production latency 21 of 21 pages inside target.
+- Production has the Cloud studio at /v2/cloud/studio with the AI coach and its four blind-first tools, and the judges' demo at /demo.
+
 ## 1. Current snapshot (verified 2026-12-11)
 
 - **Main repository:** `mindofyaseen/unseen` (branch `main`). A temporary copy was also shared on `mindofyaseen/zariya-ai` (branch `unseen`).
